@@ -695,7 +695,7 @@ r-37 with 6,000 waiting               1,488 - 3,000 = -1,512   -&gt; r-12 is cho
 </tbody>
 </table>
 <p>With "first come, first served", B would wait behind all 12,000 tokens of A. Here, B is finished after four turns. Customer A does not lose anything: when the others are done, A gets everything.</p>
-<p>There is one trap. A customer who was away for an hour has received almost nothing. With this rule, that customer would be first for a long time. So when a customer comes back, we do not start at zero. We start at the same level as the lowest active customer.</p>
+<p>There is one trap. A customer who was away for an hour has received almost nothing. With this rule, that customer would be first for a long time. So when a customer comes back, we do not start at <button type="button" class="tm" data-n="ZeRO / FSDP" data-x="The copies of a model in training divide the memory that they need, and do not all store the same.">zero</button>. We start at the same level as the lowest active customer.</p>
 <p><strong>Why reject at all?</strong> Say we can serve 1,000 per second, and 1,300 arrive. The queue grows by 300 every second. After 30 seconds, new users wait 9 seconds. Most of them leave, and the GPUs write answers that nobody reads. If we reject 300 per second instead, the other 1,000 get a good service.</p>
 <pre data-lang="text" data-file="Example: the refusal rule"><code>expected wait = tokens waiting ahead / tokens this pool reads per second
 If expected wait &gt; 0.5 s for an interactive request, return 429 with Retry-After

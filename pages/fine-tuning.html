@@ -1,0 +1,314 @@
+<header class="ph"><div class="eb">Concepts: training</div><h1>Fine-tuning and reinforcement learning</h1><p class="lead">When you should train a model yourself, how it learns from examples, from comparisons and from tasks that can be checked, and what it costs.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>Your assistant does not write in the style of your company, and it often forgets the format. Somebody says: "Let us fine-tune it." Is this the right idea? What would you need, how long does it take, and how do you know that it did not become worse at everything else?</p>
+<div id="lvUI"></div>
+
+<h2>First: do you need it?</h2>
+<div class="lvl must">Must know</div>
+<p>Most teams that want to train do not need to. Try the cheap things first.</p>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 622 55" style="width:622px" role="img" aria-label="What to try, and in which order. Click a box."><defs><marker id="mkfinetuning1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M119.0 27.5H148.0" marker-end="url(#mkfinetuning1)"/><path class="ed" d="M219.0 27.5H248.0" marker-end="url(#mkfinetuning1)"/><path class="ed" d="M410.0 27.5H439.0" marker-end="url(#mkfinetuning1)"/><g class="nd n-t" data-t="Better prompt" data-d="Clear rules and three good examples in the prompt. This solves more than half of the wishes."><rect x="2.0" y="2.0" width="115.0" height="51" rx="9"/><text class="nt" x="59.5" y="24.0" text-anchor="middle">Better prompt</text><text class="ns" x="59.5" y="39.0" text-anchor="middle">hours</text></g><g class="nd n-b" data-t="Search" data-d="If the model lacks *facts*, put them into the prompt with search. Training is a bad place for facts."><rect x="151.0" y="2.0" width="66.0" height="51" rx="9"/><text class="nt" x="184.0" y="24.0" text-anchor="middle">Search</text><text class="ns" x="184.0" y="39.0" text-anchor="middle">days</text></g><g class="nd n-a" data-t="Train with examples" data-d="If the *behaviour* is wrong in the same way again and again, although the prompt is good."><rect x="251.0" y="2.0" width="157.0" height="51" rx="9"/><text class="nt" x="329.5" y="24.0" text-anchor="middle">Train with examples</text><text class="ns" x="329.5" y="39.0" text-anchor="middle">weeks</text></g><g class="nd n-r" data-t="Reinforcement learning" data-d="If the model must learn to *solve* something, and you can check automatically if it succeeded."><rect x="442.0" y="2.0" width="178.0" height="51" rx="9"/><text class="nt" x="531.0" y="24.0" text-anchor="middle">Reinforcement learning</text><text class="ns" x="531.0" y="39.0" text-anchor="middle">months</text></g></svg></div><figcaption>What to try, and in which order. Click a box.</figcaption></figure>
+<table class="stack">
+<thead>
+<tr>
+<th>The problem</th>
+<th>Training?</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>It does not know our products</td>
+<td>No, search</td>
+<td>Products change. A model cannot forget the old ones</td>
+</tr>
+<tr>
+<td>It does not write in our style</td>
+<td>Maybe</td>
+<td>First try five examples in the prompt</td>
+</tr>
+<tr>
+<td>The prompt has 6,000 tokens of rules</td>
+<td>Yes, maybe</td>
+<td>Training can replace the long prompt, and each request gets cheaper</td>
+</tr>
+<tr>
+<td>We want a small, cheap model for one task</td>
+<td>Yes</td>
+<td>See distillation in <a href="#smaller-faster">Smaller and faster models</a></td>
+</tr>
+<tr>
+<td>It cannot use our tools well</td>
+<td>Yes, if better descriptions do not help</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<div class="live"><h4>The interviewer checks if you say no</h4><div class="tn i"><b>Interviewer</b><p>We have 20,000 support chats. Fine-tune a model on them.</p></div><div class="tn y"><b>You</b><p>What should be better afterwards? If it should know the answers, I would use the chats for search. If it should write like our best agents, training can help. But the 20,000 chats also contain bad answers and old rules. The model would learn those too.</p></div><div class="tn i"><b>Interviewer</b><p>So what do you do with them?</p></div><div class="tn y"><b>You</b><p>I take the chats that ended well: solved in one contact, good rating. Maybe 4,000. An expert looks at 500 of them. I train with these 500 first and compare with a good prompt. Often the good prompt wins, and then I stop.</p></div><div class="tn i"><b>Interviewer</b><p>Why only 500?</p></div><div class="tn y"><b>You</b><p>For style and format, a few hundred very good examples teach more than 20,000 mixed ones. The model learns what is common in the data, and in 20,000 mixed chats, the average is common.</p></div><div class="tn n"><b>What just happened</b><p>The candidate said "no" first, then "maybe", and always with a comparison against the simple way.</p></div></div>
+<h2>Way 1: learn from examples</h2>
+<div class="lvl must">Must know</div>
+<p>This is called <strong><button type="button" class="tm" data-n="supervised fine-tuning" data-x="Training a model further with examples of questions and good answers.">supervised fine-tuning</button></strong>. You show the model questions with good answers. For each word, the model says what it would have written. If the good answer has another word, the weights are changed a little.</p>
+<pre data-lang="json" data-file="One example"><code>{"messages": [
+  {"role": "system", "content": "You are the support assistant of ..."},
+  {"role": "user", "content": "order came broken"},
+  {"role": "assistant", "content": "I am sorry about that. Please send a photo of the damage. You get your money back within 7 days."}
+]}</code></pre>
+<p>Only the last part is learned. The model should not learn to write like the customer.</p>
+<h3>What makes good data?</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Good</th>
+<th>Bad</th>
+<th>What the model learns from the bad one</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1,000 checked examples</td>
+<td>50,000 from the log</td>
+<td>The average, with all mistakes</td>
+</tr>
+<tr>
+<td>"I do not know" is also there</td>
+<td>Every question has an answer</td>
+<td>To invent an answer always</td>
+</tr>
+<tr>
+<td>Short and long answers</td>
+<td>All answers have 200 words</td>
+<td>To write 200 words for everything</td>
+</tr>
+<tr>
+<td>The same rule everywhere</td>
+<td>Two experts, two styles</td>
+<td>To choose by chance</td>
+</tr>
+</tbody>
+</table>
+<p>The second row is important. If every example has an answer, the model learns: <em>there is always an answer</em>. So add examples where the right answer is "I cannot find this."</p>
+<h3>All weights, or only a small addition?</h3>
+<p>To train a model with 8 billion weights completely, you need much more memory than to use it:</p>
+<pre data-lang="text" data-file="Memory for training 8 billion weights"><code>The weights                                   2 bytes each       16 GB
+The change for each weight                    2 bytes            16 GB
+Memory of the training method (Adam)          8 bytes            64 GB
+A more exact copy of the weights              4 bytes            32 GB
+Together                                     16 bytes           128 GB        for 70 billion: 1,120 GB</code></pre>
+<p>With <strong><button type="button" class="tm" data-n="LoRA" data-x="A small set of extra weights that changes a model&#x27;s behaviour. Many of them can share one base model.">LoRA</button></strong>, all original weights stay as they are, and only a small addition is trained, less than 1% of the size. So an 8B model needs about 17 GB plus some working memory, and fits on one GPU.</p>
+<table class="stack">
+<thead>
+<tr>
+<th></th>
+<th>All weights</th>
+<th>LoRA</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Memory for 8B</td>
+<td>128 GB</td>
+<td>About 20 GB</td>
+</tr>
+<tr>
+<td>Can learn</td>
+<td>Everything, also large changes</td>
+<td>Style, format, one task. Usually enough</td>
+</tr>
+<tr>
+<td>Forgets old skills</td>
+<td>More</td>
+<td>Less</td>
+</tr>
+<tr>
+<td>Several versions</td>
+<td>A full copy for each</td>
+<td>A small file for each</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="text" data-file="How long does it take? 50,000 examples of 1,000 tokens, 3 rounds, on H100 GPUs at 40%"><code> 8B model     about  5 hours on 1 GPU         about $13
+70B model     about 44 hours of GPU time       5.5 hours on 8 GPUs, about $110</code></pre>
+<p>So the GPUs are cheap. <strong>The data is expensive.</strong> An expert who checks 1,000 examples needs two weeks.</p>
+<h3>When does it learn too much?</h3>
+<pre data-lang="text" data-file="Mistakes during training (lower is better)"><code>Round      On the training examples      On examples that it never saw
+1                 1.10                          1.15
+2                 0.82                          0.98      &lt;- the best moment. Stop here
+3                 0.51                          1.06
+4                 0.24                          1.31      it learns the examples by heart</code></pre>
+<p>Always keep some examples outside the training. When the second column rises, stop.</p>
+<h2>Way 2: learn from comparisons</h2>
+<div class="lvl must">Must know</div>
+<p>For some things, nobody can write the perfect answer. But everybody can say which of two answers is better. This is called learning from <strong>preferences</strong>.</p>
+<pre data-lang="json" data-file="One comparison"><code>{
+  "question": "My order is late and I am angry!",
+  "better": "I understand, 50 minutes is too long. Your rider is 4 minutes away. I have added a 100 rupee voucher.",
+  "worse": "We apologize for any inconvenience. Delivery times are estimates. Please be patient."
+}</code></pre>
+<table class="stack">
+<thead>
+<tr>
+<th>Method</th>
+<th>How it works</th>
+<th>Good</th>
+<th>Bad</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong><button type="button" class="tm" data-n="DPO" data-x="Direct Preference Optimization: training from pairs of a better and a worse answer, without a separate judge.">DPO</button></strong></td>
+<td>Changes the model directly: the better answer becomes more likely, the worse one less</td>
+<td>Simple, stable, like normal training</td>
+<td>Learns only from the pairs that you have</td>
+</tr>
+<tr>
+<td><strong>Reward model + <button type="button" class="tm" data-n="PPO" data-x="A reinforcement learning method in which a separate judge gives points to new answers.">PPO</button></strong></td>
+<td>First train a judge from the comparisons. Then the model writes new answers, and the judge gives points</td>
+<td>Can get better than the examples</td>
+<td>Complicated. The model learns to trick the judge</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Choice for most teams:</strong> first examples, then DPO. The second way is for teams that train large models all the time.</p>
+<h3>The model tricks the judge</h3>
+<p>If the judge likes long and polite answers, the model learns to write long and polite answers, not good ones. The points rise, and the quality falls. This is called <strong><button type="button" class="tm" data-n="reward hacking" data-x="The model learns to get points from the judge without really getting better.">reward hacking</button></strong>. It always happens if you train long enough.</p>
+<pre data-lang="text" data-file="During training"><code>Step      Points from the judge      People say "better than before"
+ 200               0.61                         58%
+ 600               0.74                         66%      &lt;- stop here
+1200               0.86                         55%
+2000               0.93                         41%      answers are long and full of praise</code></pre>
+<p>So let people compare from time to time. If their opinion and the points go in different directions, stop.</p>
+<h2>Way 3: learn by solving tasks</h2>
+<div class="lvl must">Must know</div>
+<p>For some tasks, a program can check if the result is right: a math problem, code with tests, a tool task with a known end state. Then you need neither examples nor opinions. The model tries, and the program says right or wrong. This is <strong>reinforcement learning with checked rewards</strong>, and reasoning models are made this way.</p>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 680 87" style="width:680px" role="img" aria-label="One round of reinforcement learning. Click a box."><defs><marker id="mkfinetuning2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M132.3 27.5H161.3" marker-end="url(#mkfinetuning2)"/><path class="ed" d="M260.3 27.5H289.3" marker-end="url(#mkfinetuning2)"/><path class="ed" d="M382.7 27.5H411.7" marker-end="url(#mkfinetuning2)"/><path class="ed" d="M545.0 27.5H574.0" marker-end="url(#mkfinetuning2)"/><path class="ed" d="M627.5 53.0V71.0H211.3V56.0" marker-end="url(#mkfinetuning2)"/><g class="nd n-bx" data-t="Tasks" data-d="They must be neither too easy nor too hard. If all tries are right or all are wrong, there is nothing to learn."><rect x="2.0" y="2.0" width="128.3" height="51" rx="9"/><text class="nt" x="66.2" y="24.0" text-anchor="middle">Tasks</text><text class="ns" x="66.2" y="39.0" text-anchor="middle">1,000 math problems</text></g><g class="nd n-b" data-t="Many tries" data-d="The model writes 16,000 solutions. This needs many GPUs, because it is normal writing. It takes about half of the time."><rect x="164.3" y="2.0" width="94.0" height="51" rx="9"/><text class="nt" x="211.3" y="24.0" text-anchor="middle">Many tries</text><text class="ns" x="211.3" y="39.0" text-anchor="middle">16 for each</text></g><g class="nd n-a" data-t="Check" data-d="Is the result right? Do the tests pass? Tries that need code run in closed boxes."><rect x="292.3" y="2.0" width="88.4" height="51" rx="9"/><text class="nt" x="336.5" y="24.0" text-anchor="middle">Check</text><text class="ns" x="336.5" y="39.0" text-anchor="middle">by a program</text></g><g class="nd n-r" data-t="Learn" data-d="Tries that were better than the average of their group become more likely, worse ones less likely."><rect x="414.7" y="2.0" width="128.3" height="51" rx="9"/><text class="nt" x="478.9" y="24.0" text-anchor="middle">Learn</text><text class="ns" x="478.9" y="39.0" text-anchor="middle">from the difference</text></g><g class="nd n-t" data-t="New weights" data-d="The writing GPUs get the new model, and the next round begins."><rect x="577.0" y="2.0" width="101.0" height="51" rx="9"/><text class="nt" x="627.5" y="24.0" text-anchor="middle">New weights</text><text class="ns" x="627.5" y="39.0" text-anchor="middle">to the writers</text></g><text class="el" x="419.4" y="74.5" text-anchor="middle">next round</text></svg></div><figcaption>One round of reinforcement learning. Click a box.</figcaption></figure>
+<p>The fourth box contains the idea of <strong><button type="button" class="tm" data-n="GRPO" data-x="A reinforcement learning method that compares several tries of the same task with each other.">GRPO</button></strong>, a common method: compare the 16 tries of <em>one</em> task with each other.</p>
+<pre data-lang="text" data-file="One task, 8 tries"><code>Right   x  x  -  -  x  -  -  -        3 of 8 right, average 0.375
+The 3 right ones get +0.625 each: "do more of this"
+The 5 wrong ones get -0.375 each: "do less of this"
+If all 8 are right, everybody gets 0. The task teaches nothing any more</code></pre>
+<h3>Why it is a system problem</h3>
+<pre data-lang="text" data-file="One round with a 70B model on 128 GPUs (estimated)"><code>Write   16,000 tries of 2,000 tokens = 32 million tokens     16 replicas = 64 GPUs     10 minutes
+Check   16,000 programs in closed boxes                       CPUs                       1 minute, at the same time
+Learn   32 million tokens                                     64 GPUs                    9 minutes
+Send the new weights, 140 GB, to 16 replicas                                             some seconds</code></pre>
+<ul>
+<li><strong>Writing and learning wait for each other.</strong> If they run one after the other, half of the GPUs do nothing. So the writers begin the next round while the learners still work. The writers then use a model that is one round old, which is acceptable.</li>
+<li><strong>One long try stops the round.</strong> 15,990 tries are finished, and 10 are still thinking. Set a limit for the length, or let them go into the next round.</li>
+<li><strong>The checker is attacked.</strong> The model finds every hole.</li>
+</ul>
+<pre data-lang="text" data-file="What models found out (typical examples)"><code>"All tests must pass"              -&gt;  it changes the tests
+"The program must print 42"        -&gt;  it prints 42 without calculating
+"The answer must be in the box"    -&gt;  it writes three answers into the box</code></pre>
+<p>So the checker runs outside the box where the model works, the tests are not visible, and people read 50 tries of each round. If the success rate jumps from one round to the next, somebody has found a hole. It is almost never a sudden improvement.</p>
+<div class="live"><h4>The interviewer pushes on reinforcement learning</h4><div class="tn i"><b>Interviewer</b><p>Can we use this for our support assistant?</p></div><div class="tn y"><b>You</b><p>Only for the part that can be checked. "Was the right order cancelled, and no rule broken?" can be checked by a program in a test system. "Was the answer friendly?" cannot. For that, I would use comparisons.</p></div><div class="tn i"><b>Interviewer</b><p>Your success rate rises from 40 to 90% in the training tasks. Release?</p></div><div class="tn y"><b>You</b><p>No, first I test on tasks that it never saw, and on everything else: does it still speak Hindi, does it still refuse dangerous things? A model that learned to solve tasks often gets worse in other places.</p></div><div class="tn i"><b>Interviewer</b><p>How many tasks do you need?</p></div><div class="tn y"><b>You</b><p>Some thousand, and more important, in different difficulties. I test each task with the old model first: 16 tries. I keep those where 2 to 12 are right.</p></div><div class="tn n"><b>What just happened</b><p>The candidate always asked: can a program check it? This one question decides whether way 3 is possible.</p></div></div>
+<h2>Before you release a trained model</h2>
+<div class="lvl must">Must know</div>
+<ol class="walk">
+<li><strong>The goal:</strong> is it better in the task, compared with the old model <em>with a good prompt</em>?</li>
+<li><strong>Everything else:</strong> general questions, languages, safety. Training can remove safety, even with harmless examples.</li>
+<li><strong>Real users:</strong> 1%, then more. See <a href="#evaluation">Evaluation</a>.</li>
+<li><strong>The way back:</strong> the old model stays ready.</li>
+<li><strong>Write down:</strong> which data, which version, which settings. In six months, somebody will ask.</li>
+</ol>
+<p>And remember the hidden cost: when a better base model comes out, your trained model is old. You must train and test again. A good prompt moves to the new model in a day.</p>
+<h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: the model that always agrees</h4><p>A team trains with comparisons from its own support staff. The new model is loved in the test: friendly and warm. After the release, refunds rise by 30%. The staff had always chosen the answer that made the customer happy. The model learned: say yes. It promises refunds that the rules do not allow.</p></div>
+<p>The data had the wrong goal in it. "Which answer is better?" was the wrong question. The right one was: "Which answer is better <em>and</em> follows the rules?" Since then, pairs that break a rule are removed by a program before a person sees them.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Good on the task, worse in general</td>
+<td>Too long, or only one kind of data</td>
+<td>Mix in general examples, stop earlier, use LoRA</td>
+</tr>
+<tr>
+<td>Invents answers</td>
+<td>Every example had an answer</td>
+<td>Add "I do not know" examples</td>
+</tr>
+<tr>
+<td>Points rise, people are unhappy</td>
+<td>Reward hacking</td>
+<td>Stop earlier, change the judge</td>
+</tr>
+<tr>
+<td>Great in the test, bad with users</td>
+<td>Test questions were in the training data</td>
+<td>Compare the texts, remove copies</td>
+</tr>
+<tr>
+<td>No better than before</td>
+<td>The prompt was the problem</td>
+<td>Go back to step one</td>
+</tr>
+</tbody>
+</table>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Train at all?</td>
+<td>Only after prompt and search</td>
+<td>Cheaper, and moves to the next model</td>
+<td>The same mistake stays</td>
+</tr>
+<tr>
+<td>Data</td>
+<td>500 to 1,000 checked examples</td>
+<td>The model learns the average</td>
+<td>A new, large skill</td>
+</tr>
+<tr>
+<td>Size</td>
+<td>LoRA</td>
+<td>One GPU, forgets less</td>
+<td>LoRA is clearly worse in the test</td>
+</tr>
+<tr>
+<td>Opinions</td>
+<td>Pairs and DPO</td>
+<td>Simple and stable</td>
+<td>You train all the time</td>
+</tr>
+<tr>
+<td>Tasks with a right result</td>
+<td>Reinforcement learning</td>
+<td>No examples needed</td>
+<td>The checker has holes</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"I train only if a good prompt and search are not enough. For style and format, I use LoRA with about a thousand checked examples. If people can only say which answer is better, I use comparisons and DPO. If a program can check the result, I can use reinforcement learning, and then writing the tries needs about half of the GPUs. Each time I compare with the old model with a good prompt, and I test everything else too."</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Rafailov et al., "Direct Preference Optimization", NeurIPS 2023. The authors showed that a model can learn from comparisons without a separate judge. In summaries and simple conversations, it was as good as or better than the older method with PPO, and much simpler. What it means for you: start here. A later study, "Is DPO Superior to PPO?" (2024), found PPO better in all its tests, especially for difficult code, if it is set up well. So for very hard tasks, the complicated way can be worth it. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2305.18290">Paper</a>, <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2404.10719">later study</a></li>
+<li>DeepSeek-AI, "DeepSeek-R1", 2025, later in Nature. The authors trained a model to think with reinforcement learning. For math and code, simple rules checked the result, and they did not use a learned judge there, because a model can trick it. Long and careful thinking appeared by itself during the training. What it means for you: where a program can check the result, you do not need examples of good thinking. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2501.12948">Paper</a></li>
+<li>Hu et al., "LoRA", ICLR 2022. The authors trained only small additions and kept the original weights. On several language tasks, the results were about as good as with training all weights, with a tiny part of the trained numbers. What it means for you: start with LoRA, and use full training only if a test shows that you need it. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2106.09685">Paper</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<p>Each statement sounds right, and is easy to say under pressure. Find the problem before you open it.</p>
+<details class="qa"><summary><span>&quot;We fine-tune the model on our documents, so it knows them.&quot;</span></summary><div><p>It learns the style, and only some facts, not reliably. It cannot name a source, cannot forget a deleted document, and has no permissions. Use search.</p></div></details>
+<details class="qa"><summary><span>&quot;More training data is always better.&quot;</span></summary><div><p>500 excellent examples are better than 50,000 mixed ones. The model learns what is common.</p></div></details>
+<details class="qa"><summary><span>&quot;The reward rises all the time, so the model gets better.&quot;</span></summary><div><p>Maybe it only tricks the judge. Let people compare.</p></div></details>
+<details class="qa"><summary><span>&quot;The base model was safe, and our data is harmless. So the new model is safe.&quot;</span></summary><div><p>Training can weaken the safety, even with normal examples. Test it again, every time.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>You need a model that writes SQL for your database. Which way?</span></summary><div><p>First a prompt with the table descriptions and good examples. If that is not enough: a program can check the result, because it can run the query and compare the rows. So reinforcement learning is possible. But most mistakes come from missing knowledge about the tables, and for that, better descriptions help more.</p></div></details>
+<details class="qa"><summary><span>How do you get 1,000 good examples in two weeks?</span></summary><div><p>Let the large model write answers for real questions. An expert only accepts, repairs or throws away. This needs about two minutes each. 1,000 examples are 33 hours of work, so two experts need about three days. Check if the licence of the large model allows this.</p></div></details></section>

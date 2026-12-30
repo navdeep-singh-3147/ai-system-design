@@ -5,16 +5,20 @@ lead: The terms that are special to LLM serving and GPU scheduling, each in one 
 ## All words
 | Word | In plain language |
 |---|---|
+| **activation checkpointing** | Results between the layers are thrown away and calculated again later. Less memory, more calculation. |
 | **all-reduce** | All GPUs add up their partial results, and each one receives the total. |
 | **backfill** | Small jobs may use reserved servers, if they will finish before the reservation starts. |
 | **best of two** | Pick two workers at random and use the less busy one. Also known as "power of two choices". |
 | **BM25** | The usual method for word search. Rare words count more, and long texts do not win only because they are long. |
 | **chunked prefill** | A long prompt is read in pieces, one piece per step, so that other users keep getting their tokens. |
+| **circuit breaker** | A switch that stops calls to a service for some time after many errors. |
+| **compaction** | The old part of a long context is replaced by a short summary. |
 | **constrained decoding** | Before each token, only tokens that fit the required format are allowed. The form is then always correct. |
 | **continuous batching** | The batch is decided again after every token. A finished request leaves at once and a waiting one takes its place. |
 | **copy-on-write** | Two requests share a memory page until one of them changes it. Only then is the page copied. |
 | **decode** | The model writes the output, one token per step. Each step reads all the weights, so it is limited by memory speed. |
 | **disaggregation** | Prefill and decode run on separate groups of GPUs, and the KV cache is sent from one to the other. |
+| **DPO** | Direct Preference Optimization: training from pairs of a better and a worse answer, without a separate judge. |
 | **draft model** | The small model that guesses the next tokens in speculative decoding. |
 | **embedding** | A list of numbers that stands for the meaning of a text. Similar meanings have similar numbers. |
 | **epoch** | Not a training epoch. Here it is a number that rises with each start of a job, so an old copy can be recognized. |
@@ -22,29 +26,42 @@ lead: The terms that are special to LLM serving and GPU scheduling, each in one 
 | **fragmentation** | Free GPUs that cannot be used, because they are scattered over many servers. |
 | **gang scheduling** | A job gets all its GPUs in one step, or none. |
 | **goodput** | Requests per second that meet all latency targets. Late answers do not count. |
+| **gradients** | Numbers that say how much each weight should change after a training step. |
 | **grouped-query attention** | Several attention heads share one set of keys and values. The KV cache gets much smaller, with little loss of quality. |
+| **GRPO** | A reinforcement learning method that compares several tries of the same task with each other. |
 | **hedged request** | The same call is sent to a second server if the first one is late. The faster answer is used. |
 | **HNSW** | A search index in which each text is linked to its nearest neighbours. The search jumps from neighbour to neighbour. |
 | **hybrid search** | Search by meaning and by exact words together. |
+| **idempotent** | Doing it twice has the same effect as doing it once. |
 | **ITL** | Inter-token latency: the time between two output tokens. |
 | **KV cache** | The stored keys and values of all earlier tokens. It saves reading them again at each step, and it grows with the text. |
 | **latent attention** | The model stores a short summary and calculates the keys and values from it when they are needed. |
 | **Little's law** | Number inside the system = arrival rate x time each one stays. |
 | **LoRA** | A small set of extra weights that changes a model's behaviour. Many of them can share one base model. |
+| **MCP** | Model Context Protocol: an open standard for connecting tools to assistants. |
 | **MIG** | Multi-Instance GPU: the hardware splits one GPU into up to seven parts, each with its own memory. |
 | **mixture of experts** | A model with many specialist parts, of which only a few are used for each token. All must still be in memory. |
 | **PagedAttention** | The KV cache is stored in small pages, given out as the text grows. This avoids reserved but unused memory. |
 | **pipeline parallelism** | The layers are divided between servers: the first ones on one server, the rest on the next. |
+| **PPO** | A reinforcement learning method in which a separate judge gives points to new answers. |
 | **preemption** | Stopping a running job to give its GPUs to a job with more right to them. |
 | **prefill** | The model reads the whole prompt in one pass, before the first output token. Limited by calculation speed. |
+| **prompt injection** | A text that the model reads, such as a web page or an email, contains hidden instructions, and the model follows them. |
 | **quantization** | Storing the weights with fewer bits, such as 8 and not 16. Less memory to read, with a possible small quality loss. |
 | **rarest first** | Each server asks first for the piece that the fewest others have, so everybody always has something to share. |
 | **reciprocal rank fusion** | Combines several result lists by position: each text gets 1 / (60 + position) from each list. |
 | **reranker** | A model that reads the question and one text together and says how well the text answers it. |
+| **reward hacking** | The model learns to get points from the judge without really getting better. |
+| **saga** | A long process of small steps, where each step has an action that takes it back. |
+| **sandbox** | A small, closed computer that lives for one task, so that code cannot do harm outside. |
 | **semantic cache** | Returns a stored answer for a similar question. Different from prompt caching, which only skips repeated reading. |
+| **silent data corruption** | A GPU calculates a wrong result without reporting an error. |
 | **speculative decoding** | A small model guesses a few tokens ahead, and the large model checks all of them in one pass. |
+| **supervised fine-tuning** | Training a model further with examples of questions and good answers. |
 | **tensor parallelism** | Every layer is split over several GPUs. They must combine their results twice per layer. |
 | **thrashing** | The system is busy repeating work that it had to throw away, so little gets finished. |
+| **token bucket** | A limit that fills up slowly and evenly. Each request takes something out. |
 | **TTFT** | Time to first token: from sending the request to seeing the first word. |
 | **weighted fair queueing** | The next turn goes to the user with the lowest usage, where usage is divided by the user's weight. |
 | **Young's formula** | Best time between two saves = square root of (2 x time to save x time between failures). |
+| **ZeRO / FSDP** | The copies of a model in training divide the memory that they need, and do not all store the same. |

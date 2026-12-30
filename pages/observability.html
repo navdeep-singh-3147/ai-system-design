@@ -1,0 +1,313 @@
+<header class="ph"><div class="eb">Concepts: quality</div><h1>Observability</h1><p class="lead">A user says &quot;the answer yesterday was wrong&quot;. How to find out within five minutes what happened, and how to notice it before the user does.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>A normal service that is broken shows errors. A service with a language model can be broken while everything is green: fast, no errors, and the answers are wrong. What must you store and measure, so that you can see it? And how do you do this without collecting the private data of your users?</p>
+<div id="lvUI"></div>
+
+<h2>Follow one request through all steps</h2>
+<div class="lvl must">Must know</div>
+<p>One question to an assistant causes ten or twenty steps: search, check rights, sort, call the model, call a tool, call the model again. For each request, we store a <strong>trace</strong>: a tree of all steps, with times, inputs and results. Each step in it is called a <strong>span</strong>.</p>
+<pre data-lang="text" data-file="One trace, as a developer sees it"><code>answer_question                                     2,140 ms     $0.0021
+  read_groups                                          12 ms
+  repair_question      model small-3                  240 ms     180 in / 22 out
+  search_vectors       filter 3 groups                 38 ms     100 found
+  search_words                                         21 ms      64 found
+  live_check           50 asked, 2 removed             24 ms
+  rerank               50 -&gt; 5                         81 ms     best score 0.91
+  write_answer         model medium-7, prompt v31   1,690 ms     4,020 in / 211 out, first word 390 ms
+  check_answer         3 sentences, 1 not supported   +520 ms    after the text was shown</code></pre>
+<p>With this picture, the question "Why was it slow?" needs ten seconds and not a day. And "Why was it wrong?" too: you see which five pieces the model got. If the right one is missing, the model is not the problem.</p>
+<h3>What must be stored for each step?</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Always</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Id of the request, the conversation and the user group</td>
+<td>To find it again</td>
+</tr>
+<tr>
+<td>Version of the prompt, the model, the index and the program</td>
+<td>"What changed on Tuesday?"</td>
+</tr>
+<tr>
+<td>Tokens in, out and from the cache</td>
+<td>Cost and speed</td>
+</tr>
+<tr>
+<td>Times: queue, first word, end</td>
+<td>To find the slow part</td>
+</tr>
+<tr>
+<td>Why the text ended</td>
+<td><code>length</code> means that it was cut off</td>
+</tr>
+<tr>
+<td>Ids of the documents that were used</td>
+<td>To find the reason for a wrong answer, and to delete later</td>
+</tr>
+</tbody>
+</table>
+<p>The second line is forgotten most often, and it is the most valuable. If the version is missing, you can never connect a problem with a change.</p>
+<div class="live"><h4>The interviewer pushes on traces</h4><div class="tn i"><b>Interviewer</b><p>200,000 questions a day with 20 steps. Do you store everything?</p></div><div class="tn y"><b>You</b><p>The numbers and ids, yes. That is about 2 KB per step, so 8 GB a day. That is nothing. The full texts are larger and private, so I store them only for some: all errors, all bad ratings, and 1% of the rest. For 14 days.</p></div><div class="tn i"><b>Interviewer</b><p>A user complains about an answer that is not in your 1%.</p></div><div class="tn y"><b>You</b><p>I have the ids of the documents and all versions. So I can repeat the request with the same versions and see almost the same. And if the user presses "report a problem", they agree that the text is stored.</p></div><div class="tn i"><b>Interviewer</b><p>How do you connect the steps, when they run on ten different services?</p></div><div class="tn y"><b>You</b><p>The first service creates an id, and every call passes it on. There is a standard for this, OpenTelemetry. So I do not build my own.</p></div><div class="tn n"><b>What just happened</b><p>The candidate separated numbers from texts. Numbers are small and harmless, so keep all. Texts are large and private, so keep few.</p></div></div>
+<h2>Four things to watch</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Group</th>
+<th>Examples</th>
+<th>Typical alarm</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Does it work?</strong></td>
+<td>Errors, timeouts, broken JSON, answers cut off</td>
+<td>More than 1% in five minutes</td>
+</tr>
+<tr>
+<td><strong>Is it fast?</strong></td>
+<td>First word, time per token, time in the queue</td>
+<td>p95 above the promise for ten minutes</td>
+</tr>
+<tr>
+<td><strong>What does it cost?</strong></td>
+<td>Tokens per task, cached share, money per customer</td>
+<td>Twice as much as in the same hour last week</td>
+</tr>
+<tr>
+<td><strong>Is it good?</strong></td>
+<td>Share of supported answers, repeated questions, "I do not know"</td>
+<td>A clear change compared with last week</td>
+</tr>
+</tbody>
+</table>
+<p>The first three are the same as in other services. The fourth is special, and it is the difficult one.</p>
+<h3>How do you measure "good" without reading everything?</h3>
+<ol class="walk">
+<li><strong>Cheap signs for every answer.</strong> Length, language, "I do not know", number of sources, did the user ask again within two minutes?</li>
+<li><strong>A judge for 5%.</strong> The same judge as in the tests, so that the numbers can be compared. See <a href="#evaluation">Evaluation</a>.</li>
+<li><strong>A few fixed questions every ten minutes.</strong> 20 questions with known answers go through the real system. If three of them fail, something is broken. Nobody had to complain.</li>
+<li><strong>People for 50 a week.</strong> Take them from the strange ones, not by chance.</li>
+</ol>
+<p>The third one is the best alarm for the money. It finds a bad index, a wrong prompt and a broken tool within minutes.</p>
+<pre data-lang="text" data-file="Cheap signs that found real problems (invented examples)"><code>Average answer length falls from 180 to 60 tokens          the output limit was changed by mistake
+"I do not know" rises from 9% to 24%                       the import of one source has stopped
+Share of English answers to Hindi questions rises          a new prompt has only English examples
+Users who ask again: 12% -&gt; 21%, only in one department    their documents were moved</code></pre>
+<div class="live"><h4>The interviewer pushes on quality alarms</h4><div class="tn i"><b>Interviewer</b><p>The share of good answers falls from 88 to 84% on Monday. Do you wake somebody up?</p></div><div class="tn y"><b>You</b><p>Not at once. First: is it real? With 500 judged answers, 88 can easily be 85. Second: is it the mix? On Monday, maybe more people ask about taxes, and tax questions were always worse. I look at each topic alone.</p></div><div class="tn i"><b>Interviewer</b><p>Each topic alone is also worse.</p></div><div class="tn y"><b>You</b><p>Then I look at what changed: prompt, model, index, or the judge itself. The versions are in the traces. If the fall begins exactly with prompt v32, I go back to v31 and look later.</p></div><div class="tn i"><b>Interviewer</b><p>Nothing changed on our side.</p></div><div class="tn y"><b>You</b><p>Then something changed outside: the provider updated the model, or the users ask new things, for example because a new product started. The fixed questions tell me which. They are always the same. If they are worse, it is the system. If not, it is the users.</p></div><div class="tn n"><b>What just happened</b><p>Real or chance, mix or quality, inside or outside. Three questions in a good order.</p></div></div>
+<h2>From an alarm to the cause</h2>
+<div class="lvl must">Must know</div>
+<p>At 14:20 there is an alarm: "Supported answers fell from 96% to 71%".</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Time</th>
+<th>What you look at</th>
+<th>What you see</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>14:20</td>
+<td>By topic</td>
+<td>Only "travel" is bad</td>
+</tr>
+<tr>
+<td>14:22</td>
+<td>Traces of travel questions</td>
+<td>The five pieces are about "travel insurance", not about the travel policy</td>
+</tr>
+<tr>
+<td>14:24</td>
+<td>What changed?</td>
+<td>The index of HR documents got a new version at 13:50</td>
+</tr>
+<tr>
+<td>14:26</td>
+<td>The import of 13:50</td>
+<td>340 documents fewer than before. The folder was renamed</td>
+</tr>
+<tr>
+<td>14:28</td>
+<td>Repair</td>
+<td>Back to the index version of 13:49. Answers are good again</td>
+</tr>
+<tr>
+<td>Later</td>
+<td>Prevent it</td>
+<td>The import stops if more than 2% of the documents disappear</td>
+</tr>
+</tbody>
+</table>
+<p>Eight minutes. This was possible because of three things: the judge ran all the time, each trace had the version of the index, and the old index was still there. Without the versions, this search takes days.</p>
+<h2>Private data</h2>
+<div class="lvl must">Must know</div>
+<p>Prompts are the most private data that you have. People write about their health, their salary and their boss.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Rule</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Store little</td>
+<td>Numbers for all, texts for few</td>
+</tr>
+<tr>
+<td>Remove names before storing</td>
+<td>A program replaces emails, phone numbers and ids. It does not find everything</td>
+</tr>
+<tr>
+<td>Delete soon</td>
+<td>Texts after 14 days, numbers after a year</td>
+</tr>
+<tr>
+<td>Few people may read</td>
+<td>With a reason, and every reading is recorded</td>
+</tr>
+<tr>
+<td>Same rights as the documents</td>
+<td>A log with a secret text is a secret text</td>
+</tr>
+<tr>
+<td>The customer decides</td>
+<td>Some companies allow no texts at all. Then only numbers</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="json" data-file="Before and after"><code>{"text": "I am Priya K., 98450 xxxxx, and I need sick leave for an operation"}
+{"text": "I am [NAME], [PHONE], and I need sick leave for an operation", "removed": 2}</code></pre>
+<p>Look at the second line. The name is gone, but it still says something about health. That is why the other rules are needed too.</p>
+<section class="xtra"><h2>Watching agents</h2>
+<div class="lvl extra">Extra depth</div>
+<p>One agent task can have 60 steps. Three extra numbers help:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Number</th>
+<th>What it shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Steps per task, compared with the usual</td>
+<td>An agent that runs in circles</td>
+</tr>
+<tr>
+<td>Same call with the same fields</td>
+<td>A tool whose error message does not help</td>
+</tr>
+<tr>
+<td>Cost of the most expensive 1% of tasks</td>
+<td>One strange task can cost more than 500 normal ones</td>
+</tr>
+</tbody>
+</table>
+<p>And store the reason for each end: finished, limit reached, given to a person, stopped by the user. If "limit reached" rises, look there first.</p>
+</section><h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: the green dashboard</h4><p>For three weeks, the assistant gives shorter and worse answers. All dashboards are green: fast, cheap, no errors. It is even <em>faster</em> than before. The reason: a new tool list made the prompt longer. The program cuts the prompt if it is too long, and it cuts at the end. The documents stood at the end. So the model answered from its own knowledge.</p></div>
+<p>Nobody saw it, because nobody measured quality. But there were two cheap signs: the number of tokens in had not grown although the tool list was longer, and answers without sources rose from 4% to 60%. Since then, the team has an alarm for each of them. And the program now reports an error if it must cut something. It never cuts quietly.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>All green, users are angry</td>
+<td>Quality is not measured</td>
+<td>A judge for 5%, 20 fixed questions</td>
+</tr>
+<tr>
+<td>200 alarms a day</td>
+<td>Limits are too tight</td>
+<td>An alarm only if a person must act now</td>
+</tr>
+<tr>
+<td>"It was better last week"</td>
+<td>No versions in the traces</td>
+<td>Store all four versions</td>
+</tr>
+<tr>
+<td>The bill is twice as high</td>
+<td>One customer or one agent in a loop</td>
+<td>Cost per customer and per task</td>
+</tr>
+<tr>
+<td>Logs contain passwords</td>
+<td>Users wrote them</td>
+<td>Remove them before storing</td>
+</tr>
+</tbody>
+</table>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Numbers</td>
+<td>Store all</td>
+<td>Small and harmless</td>
+<td>Never</td>
+</tr>
+<tr>
+<td>Texts</td>
+<td>Errors, bad ratings and 1%, for 14 days</td>
+<td>Large and private</td>
+<td>Customers forbid it: none</td>
+</tr>
+<tr>
+<td>Versions</td>
+<td>Prompt, model, index, program, in every trace</td>
+<td>Every search for a cause begins here</td>
+<td>Never</td>
+</tr>
+<tr>
+<td>Quality</td>
+<td>Cheap signs, judge for 5%, fixed questions</td>
+<td>Errors do not show wrong answers</td>
+<td>The judge is not checked any more</td>
+</tr>
+<tr>
+<td>Alarms</td>
+<td>Only if somebody must act</td>
+<td>People stop reading the others</td>
+<td>Weekly</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"Each request has a trace with all steps, times, tokens and the versions of prompt, model and index. I store the numbers for all and the texts only for a few, without names. Next to errors, speed and cost, I measure quality: cheap signs for every answer, a judge for 5%, and 20 fixed questions every ten minutes. When quality falls, I ask: is it real, which group, and what changed?"</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>OpenTelemetry, "Semantic conventions for generative AI". An open standard that says how the steps of a request are named and stored, for example the model, the tokens and the reason for the end. What it means for you: use these names, and you can change the tool for viewing later without changing your program. Parts of it are still new and may change. <a target="_blank" rel="noopener" href="https://opentelemetry.io/docs/specs/semconv/gen-ai/">Docs</a></li>
+<li>Tools such as Langfuse show these traces for language model applications and connect them with tests and ratings. What it means for you: do not build the viewer yourself. <a target="_blank" rel="noopener" href="https://langfuse.com/docs">Docs</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<p>Each statement sounds right, and is easy to say under pressure. Find the problem before you open it.</p>
+<details class="qa"><summary><span>&quot;No errors and good speed, so the service is healthy.&quot;</span></summary><div><p>A wrong answer is not an error for the program. Measure quality too.</p></div></details>
+<details class="qa"><summary><span>&quot;We store all prompts, because we may need them later.&quot;</span></summary><div><p>You also store all secrets, and must protect and delete them. Store what you need for a clear reason, and only for a short time.</p></div></details>
+<details class="qa"><summary><span>&quot;Quality fell by 3 points today, so the new prompt is bad.&quot;</span></summary><div><p>It can be chance, or other questions than yesterday. Compare by topic, and look if the fall begins with the change.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>Your provider changes the model without telling you. How do you notice?</span></summary><div><p>The 20 fixed questions. Their length, their wording and their results change on the same day. Also fix the version of the model where the provider allows it.</p></div></details>
+<details class="qa"><summary><span>Which single number would you show the head of the company?</span></summary><div><p>How many people solved their problem without asking a person, per week. Speed, tokens and judge scores are for the team.</p></div></details></section>

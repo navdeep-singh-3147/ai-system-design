@@ -1,0 +1,331 @@
+<header class="ph"><div class="eb">Concepts: systems</div><h1>Rate limits and many customers</h1><p class="lead">How thousands of customers share the same GPUs, how nobody can take everything, and how each one pays exactly for what they used.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>Your API has 5,000 customers. On Monday, one of them starts a program with a mistake: it sends 4,000 requests per second. How do you make sure that the other 4,999 notice nothing? And what do you tell the one with the mistake?</p>
+<div id="lvUI"></div>
+
+<h2>Three different questions</h2>
+<div class="lvl must">Must know</div>
+<p>People mix up three things. Each one needs its own tool.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Question</th>
+<th>Tool</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>How much may one customer send?</td>
+<td><strong>Limit</strong></td>
+<td>600,000 tokens per minute</td>
+</tr>
+<tr>
+<td>Who is served first, if many wait?</td>
+<td><strong>Fair queue</strong></td>
+<td>The customer who got the least so far</td>
+</tr>
+<tr>
+<td>How much must be paid?</td>
+<td><strong>Counting for the bill</strong></td>
+<td>2.4 million tokens in December</td>
+</tr>
+</tbody>
+</table>
+<p>A limit protects <em>against</em> a customer. A fair queue decides <em>between</em> customers. You need both: 200 customers can all be inside their limits and still be too many together.</p>
+<h2>What do you count?</h2>
+<div class="lvl must">Must know</div>
+<p>Requests per minute is the usual way for APIs. Here it does not work:</p>
+<pre data-lang="text" data-file="Two customers, 100 requests per minute each"><code>Customer A     100 x    200 tokens  =     20,000 tokens per minute
+Customer B     100 x 50,000 tokens  =  5,000,000 tokens per minute        250 times more work</code></pre>
+<p>So count tokens. And count them by what they cost:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Kind of token</th>
+<th>Counts as</th>
+<th>Because</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Read, new</td>
+<td>1</td>
+<td>Normal work</td>
+</tr>
+<tr>
+<td>Read, from the cache</td>
+<td>0.1</td>
+<td>Almost no work</td>
+</tr>
+<tr>
+<td>Written</td>
+<td>5</td>
+<td>About five times more GPU time, see <a href="#latency-cost">Latency and cost</a></td>
+</tr>
+</tbody>
+</table>
+<p>One more limit is often forgotten: the number of requests <strong>at the same time</strong>. A customer with 500 long answers at once holds a lot of <button type="button" class="tm" data-n="KV cache" data-x="The stored keys and values of all earlier tokens. It saves reading them again at each step, and it grows with the text.">KV memory</button>, even if the tokens per minute are few.</p>
+<h2>The bucket</h2>
+<div class="lvl must">Must know</div>
+<p>The usual method is a <strong><button type="button" class="tm" data-n="token bucket" data-x="A limit that fills up slowly and evenly. Each request takes something out.">token bucket</button></strong>. Each customer has a bucket. It fills up slowly, and each request takes something out.</p>
+<pre data-lang="text" data-file="600,000 tokens per minute = 10,000 per second. Bucket size 100,000"><code>Time     What happens                              In the bucket
+0 s      nothing was sent for a while                100,000        full
+0 s      a request for 60,000                         40,000        accepted
+1 s      10,000 come back                             50,000
+1 s      a request for 80,000                         50,000        refused: "try again in 3 s"
+4 s      3 x 10,000 come back                         80,000        now it fits</code></pre>
+<p>The <strong>size</strong> of the bucket decides how large a sudden peak may be. The <strong>speed</strong> decides how much is possible over a long time. A customer who sends everything at the start of each minute needs a large bucket.</p>
+<h3>The length of the answer is unknown</h3>
+<p>When the request arrives, you do not know how many tokens it will write. So:</p>
+<ol class="walk">
+<li><strong>Reserve the maximum.</strong> The prompt has 2,000 tokens, and the customer allowed 1,000 for the answer. Written tokens count five times. Take 2,000 + 5,000 = 7,000 out of the bucket.</li>
+<li><strong>Give back the rest.</strong> The answer had 200 tokens. Real cost: 2,000 + 1,000 = 3,000. So 4,000 go back.</li>
+</ol>
+<p>This also teaches customers something: if they always allow 8,000 tokens but use 200, they reach their limit much earlier. Tell them this in the documentation, because they will ask.</p>
+<h3>Tell the customer clearly</h3>
+<pre data-lang="json" data-file="A good refusal"><code>{
+  "error": {
+    "type": "rate_limit",
+    "message": "You used 598,000 of 600,000 tokens in this minute. Try again in 3 seconds.",
+    "limit": "tokens_per_minute",
+    "retry_after_seconds": 3
+  }
+}</code></pre>
+<p>And show the remaining tokens in <em>every</em> answer, not only when it is too late. Then good programs slow down by themselves.</p>
+<div class="live"><h4>The interviewer pushes on limits</h4><div class="tn i"><b>Interviewer</b><p>You have 20 gateways. Each one sees only a part of the traffic. How do you keep one limit?</p></div><div class="tn y"><b>You</b><p>A shared counter in Redis, and "check and take" is one step, so two gateways cannot both take the last tokens. That costs about one millisecond for each request, which is fine for an answer that takes seconds.</p></div><div class="tn i"><b>Interviewer</b><p>A customer with 10,000 requests per second. All go to the same counter.</p></div><div class="tn y"><b>You</b><p>Then each gateway takes a larger piece in advance, for example 50,000 tokens, and gives them out by itself. It asks Redis only when they are used up. The limit is then a little less exact, maybe 2% too high. For protection that is no problem.</p></div><div class="tn i"><b>Interviewer</b><p>Redis is down.</p></div><div class="tn y"><b>You</b><p>Each gateway continues with its own small limit: the customer's limit divided by 20. So the service works, and nobody can take everything. For the bill, it does not matter, because the bill does not come from this counter.</p></div><div class="tn n"><b>What just happened</b><p>Exact, fast, and safe in a failure. The candidate said which one they give up, how much, and why it does not hurt.</p></div></div>
+<h2>Fair, when many wait</h2>
+<div class="lvl must">Must know</div>
+<p>At 19:30, more arrives than the GPUs can do. Everybody is inside their limit. Who is first?</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Rule</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>First come, first served</td>
+<td>A customer with 5,000 requests at once fills the queue. All others wait behind them</td>
+</tr>
+<tr>
+<td>One request for each customer in turn</td>
+<td>Better. But a request with 100,000 tokens counts like one with 100</td>
+</tr>
+<tr>
+<td><strong>The one who got the fewest tokens so far</strong></td>
+<td>Everybody gets the same amount of work</td>
+</tr>
+</tbody>
+</table>
+<p>The third rule is simple: count for each customer how many tokens they got. The next free place goes to the lowest count. If a customer paid for four times more, divide their count by four. <a href="#case-inference">Case 1</a> shows this step by step, with the trap of the customer who comes back after a break.</p>
+<h3>Different promises</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Class</th>
+<th>Who</th>
+<th>At overload</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reserved</td>
+<td>Pays for a fixed amount, used or not</td>
+<td>Always gets this amount</td>
+</tr>
+<tr>
+<td>Normal</td>
+<td>Pays for what is used</td>
+<td>Fair queue</td>
+</tr>
+<tr>
+<td>Batch</td>
+<td>Pays half, result within 24 hours</td>
+<td>Waits until there is room</td>
+</tr>
+<tr>
+<td>Free</td>
+<td>Pays nothing</td>
+<td>Is refused first</td>
+</tr>
+</tbody>
+</table>
+<p>"Reserved" is a promise. So the sum of all reserved amounts must be smaller than what you really have, even if one server room fails. Otherwise you sold something that you do not own.</p>
+<div class="live"><h4>The interviewer pushes on fairness</h4><div class="tn i"><b>Interviewer</b><p>One customer pays 40% of our income. Give them priority.</p></div><div class="tn y"><b>You</b><p>They get a reserved part that they pay for. Inside this part, nobody can disturb them. But above it, they stand in the same queue as others. If they were always first, one mistake in their program would stop everybody, and we would lose all the others.</p></div><div class="tn i"><b>Interviewer</b><p>Inside one company there are 50 teams. One team takes everything.</p></div><div class="tn y"><b>You</b><p>So limits have levels: company, team, key. A request must fit into all of them. The company can set the limits of its teams itself, so they do not have to call us.</p></div><div class="tn i"><b>Interviewer</b><p>Most customers use only 5% of their limit. So you sold much more than you have.</p></div><div class="tn y"><b>You</b><p>Yes, on purpose. If I only sold what I have, most GPUs would do nothing. I look at the real use at the peak, and keep a reserve. And if all want everything at once, there is a clear order of who waits. That order is in the contract.</p></div><div class="tn n"><b>What just happened</b><p>Selling more than you have is normal, for airlines and for clouds. It is only honest if the rule for the bad day is known.</p></div></div>
+<h2>Keeping customers apart</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>What</th>
+<th>Shared</th>
+<th>Separate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GPUs and model</td>
+<td>Usually shared</td>
+<td>For customers with strict rules or very high volume</td>
+</tr>
+<tr>
+<td>Prompt cache</td>
+<td><strong>Never between customers</strong></td>
+<td>Always separate, see <a href="#prompt-caching">Prompt caching</a></td>
+</tr>
+<tr>
+<td>Data in the database</td>
+<td>One table with a customer id</td>
+<td>One database per customer</td>
+</tr>
+<tr>
+<td>Keys for encryption</td>
+<td>-</td>
+<td>One for each customer</td>
+</tr>
+</tbody>
+</table>
+<p>The most frequent serious mistake is simple: a query without the customer id.</p>
+<pre data-lang="sql" data-file="One line is missing, and a customer sees everybody&#x27;s data"><code>SELECT * FROM conversations WHERE id = 771                            -- wrong
+SELECT * FROM conversations WHERE id = 771 AND customer = 'acme'      -- right</code></pre>
+<p>Do not depend on people who remember this in every query. Let the database check it: the connection carries the customer id, and rows of others are invisible. And one test tries to read the data of customer B with the key of customer A, for every address of the API, every night.</p>
+<h2>The bill</h2>
+<div class="lvl must">Must know</div>
+<p>The counter for the limits and the counting for the bill look the same. They are not.</p>
+<table class="stack">
+<thead>
+<tr>
+<th></th>
+<th>Limit</th>
+<th>Bill</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Must be</td>
+<td>Fast</td>
+<td>Exact</td>
+</tr>
+<tr>
+<td>A mistake of 2%</td>
+<td>No problem</td>
+<td>A problem with a customer</td>
+</tr>
+<tr>
+<td>If the system is down</td>
+<td>Continue with an estimate</td>
+<td>Store and count later. Lose nothing</td>
+</tr>
+<tr>
+<td>Lives for</td>
+<td>A minute</td>
+<td>Years</td>
+</tr>
+</tbody>
+</table>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 442 55" style="width:442px" role="img" aria-label="From an answer to the bill. Click a box."><defs><marker id="mklimitstenancy1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M115.2 27.5H144.2" marker-end="url(#mklimitstenancy1)"/><path class="ed" d="M209.1 27.5H238.1" marker-end="url(#mklimitstenancy1)"/><path class="ed" d="M320.1 27.5H349.1" marker-end="url(#mklimitstenancy1)"/><g class="nd n-r" data-t="Engine" data-d="At the end of each answer, also of a cancelled one, the engine writes how many tokens were read, found in the cache and written."><rect x="2.0" y="2.0" width="111.2" height="51" rx="9"/><text class="nt" x="57.6" y="24.0" text-anchor="middle">Engine</text><text class="ns" x="57.6" y="39.0" text-anchor="middle">knows the tokens</text></g><g class="nd n-a" data-t="Log" data-d="The entry is stored safely before the answer counts as finished. It has an id, so it cannot count twice."><rect x="147.2" y="2.0" width="59.9" height="51" rx="9"/><text class="nt" x="177.1" y="24.0" text-anchor="middle">Log</text><text class="ns" x="177.1" y="39.0" text-anchor="middle">on disk</text></g><g class="nd n-b" data-t="Add up" data-d="Entries are added for each customer, model and day. The same id is counted only once."><rect x="241.1" y="2.0" width="77.0" height="51" rx="9"/><text class="nt" x="279.6" y="24.0" text-anchor="middle">Add up</text><text class="ns" x="279.6" y="39.0" text-anchor="middle">every hour</text></g><g class="nd n-t" data-t="Bill" data-d="Tokens x price of that day. The customer can see the numbers every hour."><rect x="352.1" y="2.0" width="88.4" height="51" rx="9"/><text class="nt" x="396.3" y="24.0" text-anchor="middle">Bill</text><text class="ns" x="396.3" y="39.0" text-anchor="middle">once a month</text></g></svg></div><figcaption>From an answer to the bill. Click a box.</figcaption></figure>
+<pre data-lang="json" data-file="One entry"><code>{"id": "req_7f3a", "customer": "acme", "team": "support", "model": "medium-7",
+ "read": 553, "read_cached": 1488, "written": 211, "price_list": "2026-12", "time": "2026-12-31T19:42:07+05:30"}</code></pre>
+<p>Two details that show experience. The entry stores <strong>which price list</strong> was valid, because prices change. And every night, a second program compares the bill with another source: the tokens that the engines counted in total. If they differ by more than 0.1%, somebody looks at it.</p>
+<p><strong>A spending limit protects customers from themselves.</strong> A program with a mistake can use a monthly budget in one night. So customers can set a limit in money, with an email at 80%.</p>
+<h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: the top of the minute</h4><p>Limits are counted for each full minute: 600,000 tokens from 10:00:00 to 10:00:59. Many customers have programs that wait until the next minute begins. At 10:01:00, 900 programs start at the same moment. Each second at the start of a minute has 20 times the normal load. The other 55 seconds are quiet.</p></div>
+<p>The rule created the peak. With a bucket that fills up all the time, there is no "next minute", and the load is even. Also, the number in <code>retry_after_seconds</code> gets a small random part.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Peaks at each full minute</td>
+<td>Limits for fixed minutes</td>
+<td>A bucket</td>
+</tr>
+<tr>
+<td>A customer is slow, but inside the limit</td>
+<td>Too much for all together</td>
+<td>Fair queue, more capacity</td>
+</tr>
+<tr>
+<td>The bill is too high after a failure</td>
+<td>Repeated entries counted twice</td>
+<td>An id for each entry</td>
+</tr>
+<tr>
+<td>Large customers are refused, although GPUs are free</td>
+<td>Limits are too strict at quiet times</td>
+<td>Allow more when there is room, without a promise</td>
+</tr>
+<tr>
+<td>One customer sees data of another</td>
+<td>An id is missing in a query or a cache key</td>
+<td>Checks in the database, a test every night</td>
+</tr>
+</tbody>
+</table>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Count</td>
+<td>Tokens, weighted by cost, and requests at the same time</td>
+<td>Requests have very different sizes</td>
+<td>Never</td>
+</tr>
+<tr>
+<td>Method</td>
+<td>Bucket</td>
+<td>No peak at the full minute</td>
+<td>Never</td>
+</tr>
+<tr>
+<td>Unknown length</td>
+<td>Reserve the maximum, give back the rest</td>
+<td>Safe, and fair</td>
+<td>Estimates are very good</td>
+</tr>
+<tr>
+<td>Order</td>
+<td>Fewest tokens so far, by weight</td>
+<td>A large customer cannot fill the queue</td>
+<td>Only one customer</td>
+</tr>
+<tr>
+<td>Bill</td>
+<td>From a safe log, not from the limit counter</td>
+<td>Exact, and nothing is lost</td>
+<td>Never</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"Limits count tokens and not requests, because one request can cost 250 times more than another. I use a bucket for each customer, reserve the longest possible answer and give back the rest. When many wait, the customer who got the fewest tokens is next. The limits may be a few percent wrong, but the bill may not. So it comes from a separate log, where each entry has an id. And caches and data are always separate for each customer."</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Sheng et al., "Fairness in Serving Large Language Models", OSDI 2024. The authors say that simple limits waste free GPUs, and that first come, first served is unfair. Their method counts the tokens that each customer received and always serves the one with the fewest. They proved a limit for how different two waiting customers can be, and tested it with real and artificial traffic. What it means for you: the third rule on this page is a studied method, and it works inside <button type="button" class="tm" data-n="continuous batching" data-x="The batch is decided again after every token. A finished request leaves at once and a waiting one takes its place.">continuous batching</button>. <a target="_blank" rel="noopener" href="https://www.usenix.org/conference/osdi24/presentation/sheng">Paper</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<p>Each statement sounds right, and is easy to say under pressure. Find the problem before you open it.</p>
+<details class="qa"><summary><span>&quot;Each customer has a limit, so the service cannot be overloaded.&quot;</span></summary><div><p>The sum of all limits is almost always larger than your capacity. You also need a rule for the moment when many customers come at once.</p></div></details>
+<details class="qa"><summary><span>&quot;We use the limit counter for the bill. One system less.&quot;</span></summary><div><p>The counter may lose something or estimate in a failure. A bill must be exact. Two purposes, two systems.</p></div></details>
+<details class="qa"><summary><span>&quot;A cancelled answer costs nothing.&quot;</span></summary><div><p>The GPU worked for it. Count the tokens until the moment of the stop, and say this in the price list.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>A customer says: &quot;I was refused, but I was at 40% of my limit.&quot; What do you check?</span></summary><div><p>Which limit it was: tokens, requests at the same time, team or company. Then their maximum for the answer: if it is 8,000 and they use 200, we reserve far too much. The error message should have told them. If it did not, improve the message.</p></div></details>
+<details class="qa"><summary><span>How do you change the price without trouble?</span></summary><div><p>Each entry stores the price list that was valid. The new list begins at a fixed time, for example midnight UTC on the first of the month. A long answer that runs over midnight counts with the price of its start.</p></div></details></section>

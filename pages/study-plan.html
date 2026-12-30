@@ -1,4 +1,4 @@
-<header class="ph"><div class="eb">Start here</div><h1>Study plan</h1><p class="lead">Four weeks for the pages that are ready now, about one hour a day. Each day ends with something you do, not something you read.</p><div class="meta"></div></header>
+<header class="ph"><div class="eb">Start here</div><h1>Study plan</h1><p class="lead">Eight weeks for the pages that are ready now, about one hour a day. If you have less time, look at the short plan at the end. Each day ends with something you do, not something you read.</p><div class="meta"></div></header>
 <h2>How to read a page</h2>
 <ol class="walk">
 <li><strong>First time:</strong> press "Must know only". Answer the interviewer's questions before you read the blue answers.</li>
@@ -182,9 +182,164 @@
 </tr>
 </tbody>
 </table>
+<h2>Weeks 5 and 6: retrieval and agents</h2>
+<table class="stack">
+<thead>
+<tr>
+<th>Day</th>
+<th>Read</th>
+<th>Then do this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>29</td>
+<td><a href="#vector-search">Embeddings and vector search</a></td>
+<td>Work out the memory for 200 million texts</td>
+</tr>
+<tr>
+<td>30</td>
+<td><a href="#hybrid-search">Chunking, hybrid search and reranking</a></td>
+<td>Take a document from your work and cut it well</td>
+</tr>
+<tr>
+<td>31</td>
+<td><a href="#access-freshness">Permissions and freshness</a></td>
+<td>List all places where a deleted document can still live</td>
+</tr>
+<tr>
+<td>32</td>
+<td><a href="#case-rag">Case 2</a>, only the live interview</td>
+<td>Mark honestly what you missed</td>
+</tr>
+<tr>
+<td>33</td>
+<td>Case 2, up to the first deep dive</td>
+<td>Draw both paths from memory</td>
+</tr>
+<tr>
+<td>34</td>
+<td>Case 2, the rest</td>
+<td>Its design review, aloud</td>
+</tr>
+<tr>
+<td>35</td>
+<td>Nothing new</td>
+<td>Case 2 in 45 minutes with a timer</td>
+</tr>
+<tr>
+<td>36</td>
+<td><a href="#agent-loop">Tools and the agent loop</a></td>
+<td>Turn five small tools of a system you know into two good ones</td>
+</tr>
+<tr>
+<td>37</td>
+<td><a href="#agent-memory">Context and memory</a></td>
+<td>Write the summary of your last long task in the form on the page</td>
+</tr>
+<tr>
+<td>38</td>
+<td><a href="#agent-state">Saving state and recovery</a></td>
+<td>Explain the four crash places without looking</td>
+</tr>
+<tr>
+<td>39</td>
+<td><a href="#agent-safety">Safety and prompt injection</a></td>
+<td>Check an assistant that you use for the three dangerous things</td>
+</tr>
+<tr>
+<td>40 to 42</td>
+<td>Nothing new</td>
+<td>"Spot the mistake" on the seven pages. Case 2 again</td>
+</tr>
+</tbody>
+</table>
+<h2>Weeks 7 and 8: quality, systems and training</h2>
+<table class="stack">
+<thead>
+<tr>
+<th>Day</th>
+<th>Read</th>
+<th>Then do this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>43</td>
+<td><a href="#evaluation">Evaluation</a></td>
+<td>Write ten test cases with must and must not</td>
+</tr>
+<tr>
+<td>44</td>
+<td><a href="#observability">Observability</a></td>
+<td>Draw the trace of one request in a system you know</td>
+</tr>
+<tr>
+<td>45</td>
+<td><a href="#queues-failures">Queues, retries and failures</a></td>
+<td>Explain why a healthy service does not recover</td>
+</tr>
+<tr>
+<td>46</td>
+<td><a href="#limits-tenancy">Rate limits and many customers</a></td>
+<td>Calculate the bucket example with other numbers</td>
+</tr>
+<tr>
+<td>47</td>
+<td><a href="#fine-tuning">Fine-tuning and reinforcement learning</a></td>
+<td>Say for three wishes of your team: prompt, search or training?</td>
+</tr>
+<tr>
+<td>48</td>
+<td><a href="#training-scale">Training across many GPUs</a></td>
+<td>Work out the time for a 13B model with 3 trillion tokens</td>
+</tr>
+<tr>
+<td>49 to 56</td>
+<td>Nothing new</td>
+<td>One case each day with a timer, and "Spot the mistake" on the weak pages</td>
+</tr>
+</tbody>
+</table>
+<h2>Short plan: ten days</h2>
+<table class="stack">
+<thead>
+<tr>
+<th>Day</th>
+<th>Read</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 and 2</td>
+<td>How to answer, How LLMs generate text, GPU and capacity math</td>
+</tr>
+<tr>
+<td>3 and 4</td>
+<td><button type="button" class="tm" data-n="KV cache" data-x="The stored keys and values of all earlier tokens. It saves reading them again at each step, and it grows with the text.">KV cache</button> and batching, Prompt caching, then Case 1</td>
+</tr>
+<tr>
+<td>5 and 6</td>
+<td>The three retrieval pages, then Case 2</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Tools and the agent loop, Safety and <button type="button" class="tm" data-n="prompt injection" data-x="A text that the model reads, such as a web page or an email, contains hidden instructions, and the model follows them.">prompt injection</button></td>
+</tr>
+<tr>
+<td>8</td>
+<td>Evaluation, Queues, retries and failures</td>
+</tr>
+<tr>
+<td>9 and 10</td>
+<td>Case 1 and Case 2 with a timer</td>
+</tr>
+</tbody>
+</table>
+<p>Use "Must know only" on each page.</p>
 <h2>How to know that you are ready</h2>
 <ul>
-<li>You can start any of the three cases without notes and reach the first deep dive within 18 minutes.</li>
+<li>You can start any of the four cases without notes and reach the first deep dive within 18 minutes.</li>
 <li>For each choice you can say what you gave up.</li>
 <li>You can answer "why?" three times in a row on batching, routing and failure.</li>
 <li>When you do not know a number, you say how you would measure it.</li>

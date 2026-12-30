@@ -1,0 +1,312 @@
+<header class="ph"><div class="eb">Concepts: agents</div><h1>Saving state and recovery</h1><p class="lead">An agent works for 20 minutes, and in step 17 the server restarts. How it continues, and why it must not pay the same invoice twice.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>An agent books a business trip: flight, hotel, taxi. It has paid for the flight. Then the server restarts. When it comes back, should it start from the beginning? Then it buys a second ticket. Should it continue? Then it must know exactly what was done. How do you build this?</p>
+<div id="lvUI"></div>
+
+<h2>Write down every step</h2>
+<div class="lvl must">Must know</div>
+<p>A normal program keeps its state in memory. If it stops, everything is lost. For a task of 20 minutes, that is not acceptable. So after each step, we write into a database what happened. This list only grows, and nothing in it is ever changed.</p>
+<pre data-lang="text" data-file="The list of one task"><code> 1  task started        "Book a trip to Delhi, 12 to 14 January"          Priya, 10:00:00
+ 2  tool planned        search_flights(BLR, DEL, 2027-01-12)             10:00:04
+ 3  tool finished       6 flights found                                  10:00:07
+ 4  tool planned        book_flight(AI-804)     id = t-51-step-4         10:00:15
+ 5  tool finished       booked, ticket 098-2231, 7,400 rupees            10:00:21
+ 6  tool planned        search_hotels(Delhi, 2 nights)                   10:00:26
+    --- the server restarts here ---</code></pre>
+<p>When the agent comes back, it reads this list and knows: the flight is booked, the hotel search has no result yet. So it repeats only line 6. Searching twice does no harm.</p>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 580 87" style="width:580px" role="img" aria-label="How a task survives a restart. Click a box."><defs><marker id="mkagentstate1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M109.5 27.5H152.9" marker-end="url(#mkagentstate1)"/><path class="ed" d="M257.7 27.5H306.7" marker-end="url(#mkagentstate1)"/><path class="ed" d="M426.7 27.5H492.5" marker-end="url(#mkagentstate1)"/><path class="ed" d="M536.9 53.0V71.0H367.2V56.0" marker-end="url(#mkagentstate1)"/><g class="nd n-bx" data-t="Queue" data-d="A task is a row in a database, not a running program. If nobody works on it, it simply waits."><rect x="2.0" y="2.0" width="105.5" height="51" rx="9"/><text class="nt" x="54.8" y="24.0" text-anchor="middle">Queue</text><text class="ns" x="54.8" y="39.0" text-anchor="middle">tasks that wait</text></g><g class="nd n-b" data-t="Worker" data-d="Holds the task for 60 seconds and extends this while it works. If the worker dies, the time runs out and another worker can take the task."><rect x="155.9" y="2.0" width="99.8" height="51" rx="9"/><text class="nt" x="205.8" y="24.0" text-anchor="middle">Worker</text><text class="ns" x="205.8" y="39.0" text-anchor="middle">takes one task</text></g><g class="nd n-r" data-t="List of steps" data-d="The worker writes &quot;planned&quot; before an action, and &quot;finished&quot; after it. This order is the important part."><rect x="309.7" y="2.0" width="115.0" height="51" rx="9"/><text class="nt" x="367.2" y="24.0" text-anchor="middle">List of steps</text><text class="ns" x="367.2" y="39.0" text-anchor="middle">in the database</text></g><g class="nd n-a" data-t="Tools" data-d="Each call carries an id. The same id is executed only once."><rect x="495.5" y="2.0" width="82.7" height="51" rx="9"/><text class="nt" x="536.9" y="24.0" text-anchor="middle">Tools</text><text class="ns" x="536.9" y="39.0" text-anchor="middle">do the work</text></g><text class="el" x="131.2" y="21.5" text-anchor="middle">take</text><text class="el" x="282.2" y="21.5" text-anchor="middle">write</text><text class="el" x="459.6" y="21.5" text-anchor="middle">then act</text><text class="el" x="452.0" y="74.5" text-anchor="middle">result</text></svg></div><figcaption>How a task survives a restart. Click a box.</figcaption></figure>
+<h3>Why "planned" and "finished"?</h3>
+<p>Between the two lines, the dangerous thing happens. Look at a crash at each place:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>The server stops</th>
+<th>What the list says</th>
+<th>What really happened</th>
+<th>What the new worker does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Before "planned"</td>
+<td>Nothing</td>
+<td>Nothing</td>
+<td>Continue normally</td>
+</tr>
+<tr>
+<td>After "planned", before the action</td>
+<td>Planned</td>
+<td>Nothing</td>
+<td>Send it again. This is the first time</td>
+</tr>
+<tr>
+<td><strong>After the action, before "finished"</strong></td>
+<td>Planned</td>
+<td><strong>The flight is booked</strong></td>
+<td>Send it again, with the same id. The airline says: "already done, ticket 098-2231"</td>
+</tr>
+<tr>
+<td>After "finished"</td>
+<td>Finished</td>
+<td>The flight is booked</td>
+<td>Next step</td>
+</tr>
+</tbody>
+</table>
+<p>In row 2 and row 3 the list looks the same. The worker <em>cannot know</em> which one it is. That is why the action itself must be safe to repeat.</p>
+<h2>Safe to repeat</h2>
+<div class="lvl must">Must know</div>
+<p>An action is safe to repeat if doing it twice has the same effect as doing it once. The technical word is <strong><button type="button" class="tm" data-n="idempotent" data-x="Doing it twice has the same effect as doing it once.">idempotent</button></strong>.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Action</th>
+<th>Safe to repeat?</th>
+<th>How to make it safe</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Read an order</td>
+<td>Yes</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Set the status to "cancelled"</td>
+<td>Yes</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Add 540 rupees</td>
+<td><strong>No</strong></td>
+<td>An id for each payment. The payment system refuses the same id</td>
+</tr>
+<tr>
+<td>Send an email</td>
+<td><strong>No</strong></td>
+<td>An id, and a table "already sent"</td>
+</tr>
+<tr>
+<td>Call an old system without ids</td>
+<td><strong>No</strong></td>
+<td>First look if it already happened, then act</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="text" data-file="The id comes from the task, not from chance"><code>Wrong    id = random number               after a crash, the new worker creates a new one: two payments
+Right    id = task 51, step 4             after a crash, it is the same: one payment</code></pre>
+<div class="live"><h4>The interviewer pushes on the id</h4><div class="tn i"><b>Interviewer</b><p>The hotel system is old and knows no ids. Now what?</p></div><div class="tn y"><b>You</b><p>Then I look before I act. After a crash with "planned", the worker first asks: "Is there a booking for Priya, 12 to 14 January, made in the last ten minutes?" If yes, it takes that one. If no, it books.</p></div><div class="tn i"><b>Interviewer</b><p>And if the hotel system needs two minutes until a booking is visible?</p></div><div class="tn y"><b>You</b><p>Then I wait these two minutes after a crash, before I look. It happens rarely, so the time does not matter. And if I am still not sure, a person decides. An unclear payment must never be decided by chance.</p></div><div class="tn i"><b>Interviewer</b><p>Can you promise that something is done exactly once?</p></div><div class="tn y"><b>You</b><p>Not for the message itself. I can send it at least once, and the receiver ignores repeats. The effect is then exactly once. Without help from the receiver, nobody can promise it.</p></div><div class="tn n"><b>What just happened</b><p>"Exactly once" is a favourite trap. The right answer is: send at least once, and make the effect happen once.</p></div></div>
+<h2>The model is not repeatable</h2>
+<div class="lvl must">Must know</div>
+<p>There is a special problem with agents. A normal program does the same thing again after a restart. A model may decide differently.</p>
+<pre data-lang="text" data-file="Wrong: ask the model again after a crash"><code>Before the crash    the model chose flight AI-804, and it was booked
+After the restart   the model reads the same text and chooses flight 6E-201. Now there are two flights</code></pre>
+<pre data-lang="text" data-file="Right: the model&#x27;s decision is also in the list"><code> 4  model decided      book_flight(AI-804)        &lt;- stored before anything is done
+After the restart, the worker does not ask the model again. It continues with the stored decision</code></pre>
+<p>So every answer of the model is written down <em>before</em> it is used. This also saves money, because long model calls are not repeated.</p>
+<h2>Waiting for a person, for hours</h2>
+<div class="lvl must">Must know</div>
+<p>"The flight costs 18,000 rupees. Your limit is 15,000. Shall I ask your manager?" The manager answers tomorrow.</p>
+<p>The wrong way is a program that waits for 20 hours. It keeps memory, and every new release would stop it. The right way: write "waiting for approval" into the list and stop. The task is now only a row in the database. When the manager presses "yes", this is a new line in the list, and the task goes back into the queue.</p>
+<pre data-lang="json" data-file="The waiting task"><code>{
+  "task": 51,
+  "status": "waiting_for_approval",
+  "question": "Flight AI-804 on 12 January costs 18,000 rupees. The limit is 15,000. Book it?",
+  "asked": "ravi.m",
+  "expires": "2026-12-31T18:00:00+05:30",
+  "if_expired": "cancel"
+}</code></pre>
+<p>Two details show experience. <strong>Time runs out:</strong> what happens if nobody answers? <strong>The world changes:</strong> tomorrow the flight may cost 24,000. So after the "yes", check the price again. The approval was for 18,000, not for any price.</p>
+<h2>Undoing</h2>
+<div class="lvl must">Must know</div>
+<p>The flight is booked. Now no hotel is free. The trip makes no sense any more. A database could take everything back in one step. But an airline is not in our database.</p>
+<p>So each action gets a second action that takes it back:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Step</th>
+<th>Take back</th>
+<th>Possible?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Book flight</td>
+<td>Cancel flight</td>
+<td>For 24 hours free, then it costs money</td>
+</tr>
+<tr>
+<td>Book taxi</td>
+<td>Cancel taxi</td>
+<td>Free</td>
+</tr>
+<tr>
+<td>Send email to the team</td>
+<td>Send a correction</td>
+<td>Never completely</td>
+</tr>
+</tbody>
+</table>
+<ol class="walk">
+<li>Do the steps that are easy to take back <strong>first</strong>.</li>
+<li>Do the step that is hard to take back <strong>last</strong>. Send the email only when everything is booked.</li>
+<li>If a step fails and cannot be repaired, run the "take back" actions in the opposite order.</li>
+<li>If taking back fails too, a person gets the case with the full list.</li>
+</ol>
+<p>This pattern is called a <strong><button type="button" class="tm" data-n="saga" data-x="A long process of small steps, where each step has an action that takes it back.">saga</button></strong>. For the trip: first <em>reserve</em> flight and hotel, which is free. Then pay for both. Then write the email.</p>
+<div class="live"><h4>The interviewer pushes on undoing</h4><div class="tn i"><b>Interviewer</b><p>The agent sent a wrong price to 300 customers. Undo it.</p></div><div class="tn y"><b>You</b><p>That cannot be undone. So the design must prevent it: messages to many people need a yes from a person, and the first ten go out alone. Then we wait an hour.</p></div><div class="tn i"><b>Interviewer</b><p>Would you let the model decide how to undo something?</p></div><div class="tn y"><b>You</b><p>No. For each tool that changes something, a developer writes the undo action, or marks it as "cannot be undone". The model may choose <em>that</em> we undo. How it is done is code.</p></div><div class="tn i"><b>Interviewer</b><p>Two agents work for the same customer at the same time.</p></div><div class="tn y"><b>You</b><p>One task per customer at a time, with a lock. And each change checks the version of the order: "cancel it if it is still version 7". If somebody else changed it, the call fails, and the agent reads the order again.</p></div><div class="tn n"><b>What just happened</b><p>Three problems, three tools: prevent, prepare, and check the version.</p></div></div>
+<section class="xtra"><h2>Releasing a new version while tasks are running</h2>
+<div class="lvl extra">Extra depth</div>
+<p>On Monday, tasks are running that take three days. On Tuesday, you release a new version with other steps. What happens to the old tasks?</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Way</th>
+<th>Good</th>
+<th>Bad</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Old tasks finish on the old version</td>
+<td>Safe</td>
+<td>Two versions run for some days</td>
+</tr>
+<tr>
+<td>Old tasks change to the new version</td>
+<td>Only one version</td>
+<td>The list of steps may not fit the new program</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Choice:</strong> the version is stored with each task, and old tasks finish on the old one. Only for a dangerous mistake do we move them, and then with a test on copies of real tasks.</p>
+</section><h2>Do you build this yourself?</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Way</th>
+<th>Good for</th>
+<th>You give up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A table in your database and a few workers</td>
+<td>Some thousand tasks a day, simple steps</td>
+<td>You must write waiting, repeating and versions yourself</td>
+</tr>
+<tr>
+<td>A workflow system, such as Temporal</td>
+<td>Long tasks, waiting for days, many steps</td>
+<td>One more system, and rules for how you write code</td>
+</tr>
+<tr>
+<td>The saving function of an agent framework</td>
+<td>A quick start</td>
+<td>Check what it really promises after a crash between two steps</td>
+</tr>
+</tbody>
+</table>
+<p>In the interview, name one, but explain the list, the two lines and the ids. The interviewer wants to see that you understand what these systems do.</p>
+<h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: the update at noon</h4><p>An agent pays supplier invoices. At 12:00, a new version is released, and all workers restart. 60 tasks are between "planned" and "finished". The new workers see "planned" and pay. For 41 invoices, the first payment had already gone out. The id was created with a random number, so the bank saw two different payments. Suppliers get 41 invoices paid twice.</p></div>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Something was done twice after a restart</td>
+<td>Random ids</td>
+<td>Ids from task and step</td>
+</tr>
+<tr>
+<td>Tasks that never end</td>
+<td>The worker died and nobody took the task</td>
+<td>Holding time with an end, and an alarm for old tasks</td>
+</tr>
+<tr>
+<td>The agent does something else after a restart</td>
+<td>The model was asked again</td>
+<td>Store the decision before acting</td>
+</tr>
+<tr>
+<td>Approved, but at the wrong price</td>
+<td>The world changed while waiting</td>
+<td>Check again after the yes</td>
+</tr>
+<tr>
+<td>Many workers on the same task</td>
+<td>The holding time is too short</td>
+<td>Extend it during long steps</td>
+</tr>
+</tbody>
+</table>
+<h3>How do you test it?</h3>
+<p>Stop the worker on purpose, at every place in the table above. In a test system, run 1,000 tasks and kill a random worker every few seconds. At the end, count: is each invoice paid exactly once? This test finds almost all of these mistakes, and very few teams have it.</p>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Where state lives</td>
+<td>A list in a database</td>
+<td>Any worker can continue</td>
+<td>The task takes seconds only</td>
+</tr>
+<tr>
+<td>Order</td>
+<td>Write "planned", act, write "finished"</td>
+<td>You know what is unclear after a crash</td>
+<td>Never</td>
+</tr>
+<tr>
+<td>Ids</td>
+<td>From task and step</td>
+<td>The same after a restart</td>
+<td>Never</td>
+</tr>
+<tr>
+<td>Model answers</td>
+<td>Store before use</td>
+<td>A second answer can be different</td>
+<td>Never</td>
+</tr>
+<tr>
+<td>Waiting</td>
+<td>Stop, and wake up by an event</td>
+<td>No program waits for days</td>
+<td>The answer comes within seconds</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"A task is a list of steps in a database, not a running program. Before each action I write what I plan, and after it what happened. If a worker dies, another one reads the list and continues. An action that was planned but not confirmed is sent again with the same id, and the receiver executes each id only once. The model's decisions are stored too, because it could decide differently the second time."</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Garcia-Molina and Salem, "Sagas", SIGMOD 1987. The authors looked at database operations that take hours. They split them into small steps, each with an action that takes it back. If one step fails, the earlier ones are taken back in the opposite order. What it means for you: the problem of long agents is almost 40 years old, and the solution still works. <a target="_blank" rel="noopener" href="https://www.cs.cornell.edu/andru/cs711/2002fa/reading/sagas.pdf">Paper</a></li>
+<li>Temporal documentation. The system stores each step of a long process as an event and rebuilds the state from this list after a crash. What it means for you: it is a good example of the ideas on this page in a real product. <a target="_blank" rel="noopener" href="https://docs.temporal.io/">Docs</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<p>Each statement sounds right, and is easy to say under pressure. Find the problem before you open it.</p>
+<details class="qa"><summary><span>&quot;We save the state after each action, so nothing can happen twice.&quot;</span></summary><div><p>If the server stops after the action and before saving, it happens again. You need an id that the receiver checks.</p></div></details>
+<details class="qa"><summary><span>&quot;After a crash, the agent reads the conversation and continues.&quot;</span></summary><div><p>The conversation does not say if the last payment really went out. You need the list with "planned" and "finished".</p></div></details>
+<details class="qa"><summary><span>&quot;The manager approved it, so we book.&quot;</span></summary><div><p>The approval was for a price and a time. Check both again.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>Is it enough to store only the last state, and not the whole list?</span></summary><div><p>For continuing, often yes. But with the list you can also answer "why did the agent do this?", repeat a run for a test, and find the step where it went wrong. The list costs little, so keep it.</p></div></details>
+<details class="qa"><summary><span>A tool runs for 30 minutes. The worker holds the task for 60 seconds. What happens?</span></summary><div><p>After 60 seconds, a second worker takes the task and starts the same tool again. Either the worker extends the time every 20 seconds, or, better, the tool only returns a job id and the task waits without a worker.</p></div></details></section>

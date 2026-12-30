@@ -1,6 +1,6 @@
 group: Start here
 title: Study plan
-lead: Four weeks for the pages that are ready now, about one hour a day. Each day ends with something you do, not something you read.
+lead: Eight weeks for the pages that are ready now, about one hour a day. If you have less time, look at the short plan at the end. Each day ends with something you do, not something you read.
 ---
 ## How to read a page
 @steps
@@ -50,8 +50,47 @@ lead: Four weeks for the pages that are ready now, about one hour a day. Each da
 | 27 | - | Case 6 in 45 minutes |
 | 28 | - | All three: ten minutes each, only the math and the hardest deep dive |
 
+## Weeks 5 and 6: retrieval and agents
+| Day | Read | Then do this |
+|---|---|---|
+| 29 | [Embeddings and vector search](#vector-search) | Work out the memory for 200 million texts |
+| 30 | [Chunking, hybrid search and reranking](#hybrid-search) | Take a document from your work and cut it well |
+| 31 | [Permissions and freshness](#access-freshness) | List all places where a deleted document can still live |
+| 32 | [Case 2](#case-rag), only the live interview | Mark honestly what you missed |
+| 33 | Case 2, up to the first deep dive | Draw both paths from memory |
+| 34 | Case 2, the rest | Its design review, aloud |
+| 35 | Nothing new | Case 2 in 45 minutes with a timer |
+| 36 | [Tools and the agent loop](#agent-loop) | Turn five small tools of a system you know into two good ones |
+| 37 | [Context and memory](#agent-memory) | Write the summary of your last long task in the form on the page |
+| 38 | [Saving state and recovery](#agent-state) | Explain the four crash places without looking |
+| 39 | [Safety and prompt injection](#agent-safety) | Check an assistant that you use for the three dangerous things |
+| 40 to 42 | Nothing new | "Spot the mistake" on the seven pages. Case 2 again |
+
+## Weeks 7 and 8: quality, systems and training
+| Day | Read | Then do this |
+|---|---|---|
+| 43 | [Evaluation](#evaluation) | Write ten test cases with must and must not |
+| 44 | [Observability](#observability) | Draw the trace of one request in a system you know |
+| 45 | [Queues, retries and failures](#queues-failures) | Explain why a healthy service does not recover |
+| 46 | [Rate limits and many customers](#limits-tenancy) | Calculate the bucket example with other numbers |
+| 47 | [Fine-tuning and reinforcement learning](#fine-tuning) | Say for three wishes of your team: prompt, search or training? |
+| 48 | [Training across many GPUs](#training-scale) | Work out the time for a 13B model with 3 trillion tokens |
+| 49 to 56 | Nothing new | One case each day with a timer, and "Spot the mistake" on the weak pages |
+
+## Short plan: ten days
+| Day | Read |
+|---|---|
+| 1 and 2 | How to answer, How LLMs generate text, GPU and capacity math |
+| 3 and 4 | KV cache and batching, Prompt caching, then Case 1 |
+| 5 and 6 | The three retrieval pages, then Case 2 |
+| 7 | Tools and the agent loop, Safety and prompt injection |
+| 8 | Evaluation, Queues, retries and failures |
+| 9 and 10 | Case 1 and Case 2 with a timer |
+
+Use "Must know only" on each page.
+
 ## How to know that you are ready
-- You can start any of the three cases without notes and reach the first deep dive within 18 minutes.
+- You can start any of the four cases without notes and reach the first deep dive within 18 minutes.
 - For each choice you can say what you gave up.
 - You can answer "why?" three times in a row on batching, routing and failure.
 - When you do not know a number, you say how you would measure it.

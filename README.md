@@ -1,26 +1,29 @@
 # GenAI System Design
 
-Interview-depth system designs for GenAI. LLM serving, GPU platforms and retrieval are ready; more is added step by step. Each case is worked through the way a 45-minute interview runs, and the concepts behind it are explained separately, in simple English.
+Interview-depth system designs for GenAI. All concept pages and four of the twenty cases are ready. Each case is worked through the way a 45-minute interview runs, and the concepts behind it are explained separately, in simple English.
 
 **Read it here: https://navdeep-singh-3147.github.io/ai-system-design/**
 
 ## What is ready
 
-| Concepts | Cases |
+| Group | Concept pages |
 |---|---|
-| How LLMs generate text | 1. LLM inference API with batching |
-| GPU and capacity math | 4. GPU scheduling platform |
-| Latency and cost | 6. Sending model weights to many GPUs |
-| KV cache and batching | |
-| Prompt caching | |
-| Models across many GPUs | |
-| Streaming | |
-| Smaller and faster models | |
-| Embeddings and vector search | 2. Enterprise RAG with permissions |
-| Chunking, hybrid search and reranking | |
-| Permissions and freshness | |
+| Foundations | How LLMs generate text, GPU and capacity math, Latency and cost |
+| Serving | KV cache and batching, Prompt caching, Models across many GPUs, Streaming, Smaller and faster models |
+| Retrieval | Embeddings and vector search, Chunking and hybrid search and reranking, Permissions and freshness |
+| Agents | Tools and the agent loop, Context and memory, Saving state and recovery |
+| Quality | Evaluation, Safety and prompt injection, Observability |
+| Systems | Queues and retries and failures, Rate limits and many customers |
+| Training | Fine-tuning and reinforcement learning, Training across many GPUs |
 
-There is also a method for the 45 minutes, a four-week study plan, coding round practice and a list of technical terms. The site lists 20 designs in total. The other 16 are planned.
+| Cases | |
+|---|---|
+| 1 | LLM inference API with batching |
+| 2 | Enterprise RAG with permissions |
+| 4 | GPU scheduling platform |
+| 6 | Sending model weights to many GPUs |
+
+There is also a method for the 45 minutes, an eight-week and a ten-day study plan, coding round practice and a list of technical terms. The site lists 20 designs in total. The other 16 are planned.
 
 Every case has a live interview with weak and strong answers, a clickable architecture, a request followed step by step, deep dives, a flawed design to review, a decision log and follow-up questions.
 

@@ -1,0 +1,288 @@
+<header class="ph"><div class="eb">Concepts: training</div><h1>Training across many GPUs</h1><p class="lead">How 16,000 GPUs work on one model at the same time, why they wait for each other, and what happens when one of them breaks every three hours.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>A company wants to train a model with 70 billion weights from the beginning, on 15 trillion tokens. One GPU would need about 500 years. With 16,384 GPUs, it could be ready in two weeks. But one GPU breaks every few hours, and all of them must work together, step by step. How do you organize this?</p>
+<div id="lvUI"></div>
+
+<h2>How long does it take?</h2>
+<div class="lvl must">Must know</div>
+<p>Training has three parts for each token: go through the model, compare the result, and go back to change the weights. Together this is about 6 operations for each weight and each token.</p>
+<pre data-lang="text" data-file="70 billion weights, 15 trillion tokens"><code>Work          6 x 70 billion x 15 trillion       = 6.3 x 10^24 operations
+One H100      989 trillion per second in 16 bits, of which about 40% are really used
+Time          4.4 million GPU-hours
+On 16,384 GPUs                                   = 11 days
+At $2.50 an hour (assumed)                       = $11 million</code></pre>
+<p><strong>Is this realistic?</strong> Meta reported about 6.5 million GPU-hours for the 70B model of Llama 3, with about this amount of text. That is 17 days on 16,384 GPUs, and it means that about 27% of the speed was used, not 40. So the method is right, and our 40% is too friendly. Say this in the interview: "My formula gives 4.4 million. Real projects need maybe 1.5 times more, because of waiting, failures and tests."</p>
+<h2>Three ways to divide the work</h2>
+<div class="lvl must">Must know</div>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 324 189" style="width:324px" role="img" aria-label="Which split solves which problem. Click a box."><defs><marker id="mktrainingscale1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M154.0 94.5C168.5 94.5 168.5 27.5 183.0 27.5" marker-end="url(#mktrainingscale1)"/><path class="ed" d="M154.0 94.5H183.0" marker-end="url(#mktrainingscale1)"/><path class="ed" d="M154.0 94.5C168.5 94.5 168.5 161.5 183.0 161.5" marker-end="url(#mktrainingscale1)"/><g class="nd n-bx" data-t="What is too large?" data-d="Usually all three are needed at the same time."><rect x="2.0" y="69.0" width="150.0" height="51" rx="9"/><text class="nt" x="77.0" y="91.0" text-anchor="middle">What is too large?</text><text class="ns" x="77.0" y="106.0" text-anchor="middle">look first</text></g><g class="nd n-t" data-t="Too much text" data-d="Each group of GPUs has the complete model and reads other texts. After each step, all compare what they learned."><rect x="186.0" y="2.0" width="136.0" height="51" rx="9"/><text class="nt" x="254.0" y="24.0" text-anchor="middle">Too much text</text><text class="ns" x="254.0" y="39.0" text-anchor="middle">copies</text></g><g class="nd n-b" data-t="Layers too large" data-d="Each GPU holds a part of each layer. They exchange data in every layer, so it must be in one server."><rect x="186.0" y="69.0" width="136.0" height="51" rx="9"/><text class="nt" x="254.0" y="91.0" text-anchor="middle">Layers too large</text><text class="ns" x="254.0" y="106.0" text-anchor="middle">inside a server</text></g><g class="nd n-a" data-t="Too many layers" data-d="Server 1 has layers 1 to 20, server 2 has 21 to 40, and so on."><rect x="186.0" y="136.0" width="136.0" height="51" rx="9"/><text class="nt" x="254.0" y="158.0" text-anchor="middle">Too many layers</text><text class="ns" x="254.0" y="173.0" text-anchor="middle">between servers</text></g></svg></div><figcaption>Which split solves which problem. Click a box.</figcaption></figure>
+<p>The second and third are the same as in <a href="#multi-gpu">Models across many GPUs</a>. The first is special for training, and it is the most important one.</p>
+<h3>Copies that learn together</h3>
+<pre data-lang="text" data-file="One step with 4 copies"><code>Copy 1 reads text A     "weight 17 should grow by 0.03"
+Copy 2 reads text B     "weight 17 should grow by 0.01"
+Copy 3 reads text C     "weight 17 should fall by 0.02"
+Copy 4 reads text D     "weight 17 should grow by 0.02"
+
+All exchange their numbers. The average is +0.01
+All four change weight 17 by the same amount. So the four copies stay the same</code></pre>
+<p>The numbers "how much should each weight change" are called <strong><button type="button" class="tm" data-n="gradients" data-x="Numbers that say how much each weight should change after a training step.">gradients</button></strong>. There is one for each weight. So for a 70B model, 140 GB must be exchanged in every step. This exchange is the reason why the network is so important in training.</p>
+<h3>The memory problem</h3>
+<p>Each weight needs 16 bytes during training, not 2. For 70 billion weights, that is 1,120 GB, and one GPU has 80. The main idea to solve this is called <strong><button type="button" class="tm" data-n="ZeRO / FSDP" data-x="The copies of a model in training divide the memory that they need, and do not all store the same.">ZeRO</button></strong> or <strong>FSDP</strong>: the copies do not all store the same things.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What is stored</th>
+<th>In every copy</th>
+<th>Divided over 64 GPUs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Weights</td>
+<td>140 GB each</td>
+<td>2.2 GB each</td>
+</tr>
+<tr>
+<td>Gradients</td>
+<td>140 GB each</td>
+<td>2.2 GB each</td>
+</tr>
+<tr>
+<td>Memory of the training method and exact weights</td>
+<td>840 GB each</td>
+<td>13 GB each</td>
+</tr>
+<tr>
+<td>Together</td>
+<td>1,120 GB. Impossible</td>
+<td>17.5 GB. It fits</td>
+</tr>
+</tbody>
+</table>
+<p>The price: when a GPU needs a layer, it must collect the weights from the others, use them, and throw them away again. So you pay with network traffic for memory.</p>
+<p>There is a second way to save memory. During the way through the model, all results between the layers must be kept for the way back. You can throw most of them away and calculate them again later. This needs about 30% more calculation and much less memory. It is called <strong><button type="button" class="tm" data-n="activation checkpointing" data-x="Results between the layers are thrown away and calculated again later. Less memory, more calculation.">activation checkpointing</button></strong>.</p>
+<div class="live"><h4>The interviewer pushes on the split</h4><div class="tn i"><b>Interviewer</b><p>You have 512 GPUs, 64 servers with 8 each. How do you divide a 70B model?</p></div><div class="tn y"><b>You</b><p>I split each layer over the 8 GPUs of one server, because only there the connection is fast enough. The weights with their training memory need 1,120 GB, and one server has 640. So I split the layers over two servers, 40 each. That makes 16 GPUs for one copy, and 32 copies. The memory is tight, so the copies also divide the training memory between them.</p></div><div class="tn i"><b>Interviewer</b><p>Why not simply give every GPU a piece of everything, with ZeRO, and no other split?</p></div><div class="tn y"><b>You</b><p>That also works and is simpler to program. But then each layer is collected over the network again and again. With 512 GPUs it is still possible. With 16,000, the exchange gets too slow, so large projects combine all three.</p></div><div class="tn i"><b>Interviewer</b><p>You double the number of GPUs. Is it twice as fast?</p></div><div class="tn y"><b>You</b><p>No. If I keep the amount of text for each GPU, one step does more, but the model does not learn twice as much from twice the text. If I divide the same text over more GPUs, each one has less to calculate, and the exchange stays the same. At some point, everybody only waits.</p></div><div class="tn n"><b>What just happened</b><p>The candidate knew both limits: the network, and the fact that very large steps teach less.</p></div></div>
+<h2>All wait for the slowest</h2>
+<div class="lvl must">Must know</div>
+<p>After each step, all GPUs exchange their numbers. So a step is as long as the <em>slowest</em> GPU needs.</p>
+<pre data-lang="text" data-file="16,384 GPUs, one step normally takes 5 seconds"><code>One GPU is 20% slower, because it is too hot      -&gt;  every step takes 6 seconds
+Loss: 16,384 GPUs x 1 second in every step        =  17% of the whole machine, because of one GPU</code></pre>
+<p>So a large training needs a program that only looks for slow GPUs. It compares the time of each one, <em>before</em> the exchange. After the exchange, all have the same time, and you see nothing. A slow GPU is replaced at the next save.</p>
+<p>Other reasons for waiting:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Reason</th>
+<th>How you notice it</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reading the text is too slow</td>
+<td>GPUs are idle at the start of each step</td>
+<td>Prepare several steps in advance</td>
+</tr>
+<tr>
+<td>A network cable is bad</td>
+<td>One group is always late</td>
+<td>Remove this server</td>
+</tr>
+<tr>
+<td>Saving takes too long</td>
+<td>Every 30 minutes, a long pause</td>
+<td>Copy to memory first, write to storage in the background</td>
+</tr>
+</tbody>
+</table>
+<h2>One failure every three hours</h2>
+<div class="lvl must">Must know</div>
+<p>With 16,384 GPUs, something breaks every few hours. All GPUs need each other, so the whole training stops.</p>
+<pre data-lang="text" data-file="What one failure costs"><code>Notice that something is wrong               1 minute
+Find the bad server and take a spare one     3 minutes
+Load the last save on all GPUs               3 minutes
+Repeat the work since the last save         10 minutes on average, if you save every 20 minutes
+Together                                    17 minutes x 16,384 GPUs = 4,600 GPU-hours = $11,600</code></pre>
+<p>With eight failures a day, this is 2.3 hours, or almost 10% of the time. So there are three things to improve: save more often, notice faster, and start faster.</p>
+<p><strong>How often should you save?</strong> <a href="#case-gpu-scheduler">GPU scheduling</a> shows the formula. The save itself has about 12 bytes for each weight, 840 GB. If all servers write their part at the same time, it takes less than a minute. If it is copied to the memory of the servers first, the GPUs wait only some seconds.</p>
+<h3>Is the save complete?</h3>
+<pre data-lang="text" data-file="A save that looks fine and is broken"><code>2,048 servers write their part. Server 811 fails in the middle
+The folder "step-48000" exists, and 2,047 parts are there
+Next day: a failure. The training loads step-48000 ... and stops, because a part is missing</code></pre>
+<p>The rule is the same as for <a href="#case-weights">model weights</a>: each part has a hash, and a small file "complete" is written at the very end, when all parts are checked. A save without this file does not exist. And keep the last three, because the newest one can also contain a <em>wrong</em> model.</p>
+<h2>When nothing breaks, but the result is wrong</h2>
+<div class="lvl must">Must know</div>
+<p>The most dangerous failures do not stop anything.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What happens</th>
+<th>How you notice it</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The error suddenly jumps up</td>
+<td>A curve that everybody watches</td>
+<td>Go back to a save from before, skip these texts, go on with smaller steps</td>
+</tr>
+<tr>
+<td>A number becomes infinite</td>
+<td>A check after each step</td>
+<td>Skip this step</td>
+</tr>
+<tr>
+<td>One GPU calculates wrong, without an error</td>
+<td>Two GPUs calculate the same thing from time to time. Compare</td>
+<td>Remove the GPU, go back to before</td>
+</tr>
+<tr>
+<td>The model learns something bad from the data</td>
+<td>Tests every few hours, not only at the end</td>
+<td>Repair the data</td>
+</tr>
+</tbody>
+</table>
+<p>The third is called <strong><button type="button" class="tm" data-n="silent data corruption" data-x="A GPU calculates a wrong result without reporting an error.">silent data corruption</button></strong>. It is rare for one GPU. With 16,000 GPUs over two months, you must expect it.</p>
+<div class="live"><h4>The interviewer pushes on a bad night</h4><div class="tn i"><b>Interviewer</b><p>03:00. The error jumps up. What do you do?</p></div><div class="tn y"><b>You</b><p>A program should do the first part without me: stop, go back to the save from 30 minutes before the jump, and skip the texts in between. If it runs well, I look at it in the morning.</p></div><div class="tn i"><b>Interviewer</b><p>It jumps again, at the same place.</p></div><div class="tn y"><b>You</b><p>Then it is not the texts, because I skipped them. I look for a GPU that calculates wrong: start again on other servers. If it is gone, one of the old ones was bad.</p></div><div class="tn i"><b>Interviewer</b><p>And if it jumps on other servers too?</p></div><div class="tn y"><b>You</b><p>Then it is the settings: the steps are too large for this phase. I make them smaller and continue from an older save. That costs a day, but not the whole training.</p></div><div class="tn n"><b>What just happened</b><p>Three possible causes: text, machine, settings. The candidate changed only one thing at a time, so each try taught something.</p></div></div>
+<section class="xtra"><h2>The text</h2>
+<div class="lvl extra">Extra depth</div>
+<p>15 trillion tokens are about 60 TB of text. What happens before the training decides more about the quality than the GPUs.</p>
+<ol class="walk">
+<li><strong>Collect:</strong> web pages, books, code, with the rights to use them.</li>
+<li><strong>Remove copies.</strong> The same text a thousand times is learned by heart. Similar texts are found with short fingerprints.</li>
+<li><strong>Remove bad text:</strong> advertising, broken pages, private data. A small model gives points for quality.</li>
+<li><strong>Remove the test questions.</strong> If they are in the training, all later tests are worthless.</li>
+<li><strong>Mix:</strong> how much code, how much Hindi, how much mathematics. This is tested with small models first.</li>
+</ol>
+<p>During the training, each GPU reads its own part, in an order that is fixed before. The save also stores the <em>position in the text</em>. Without it, after a restart, some texts are read twice and others never.</p>
+</section><h2>Do you really need this?</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>What you want</th>
+<th>What you need</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Another style, one task</td>
+<td><button type="button" class="tm" data-n="LoRA" data-x="A small set of extra weights that changes a model&#x27;s behaviour. Many of them can share one base model.">LoRA</button>, 1 GPU</td>
+<td>Some dollars</td>
+</tr>
+<tr>
+<td>A strong small model for one task</td>
+<td>Distillation, 8 GPUs</td>
+<td>Some hundred dollars</td>
+</tr>
+<tr>
+<td>A model that knows a field, such as law</td>
+<td>Continue the training of an open model with your texts</td>
+<td>Thousands to a million</td>
+</tr>
+<tr>
+<td>A new model from the beginning</td>
+<td>Thousands of GPUs, a team of experts</td>
+<td>Many millions</td>
+</tr>
+</tbody>
+</table>
+<p>For almost every company, one of the first three rows is right. In an interview at an AI lab, the last row is the question.</p>
+<h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: the training that was too good</h4><p>A team continues the training of an open model with legal texts. The test results rise from 61 to 89%. The head of the company announces it. Then a customer tries it, and it is not better than before. The legal test questions came from a public website, and this website was in the training texts.</p></div>
+<p>The model had learned the answers by heart. Since then, all texts are compared with all test questions before each training, and a part of the test is written new and never leaves the team.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Every step is a little slower than last week</td>
+<td>One slow GPU</td>
+<td>Compare the times before the exchange</td>
+</tr>
+<tr>
+<td>After a restart, the error is higher</td>
+<td>Position in the text or the training memory was not saved</td>
+<td>Save everything, test a restart in the first hour</td>
+</tr>
+<tr>
+<td>GPUs are 100% busy, but tokens per second are low</td>
+<td>They wait for data from others</td>
+<td>Measure tokens per second, never "busy"</td>
+</tr>
+<tr>
+<td>Too good to be true</td>
+<td>Test questions in the training text</td>
+<td>Compare and remove</td>
+</tr>
+</tbody>
+</table>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Split</td>
+<td>Layers inside a server, groups of layers between servers, many copies</td>
+<td>Each split uses the connection that fits</td>
+<td>The model fits on one server</td>
+</tr>
+<tr>
+<td>Memory</td>
+<td>Divide training memory over the copies</td>
+<td>16 bytes for each weight</td>
+<td>Small models</td>
+</tr>
+<tr>
+<td>Save</td>
+<td>Every 20 to 30 minutes, first to memory, with a "complete" mark</td>
+<td>A failure every few hours</td>
+<td>Failures become rare</td>
+</tr>
+<tr>
+<td>Slow GPUs</td>
+<td>Look for them all the time</td>
+<td>One slows down all</td>
+<td>Never</td>
+</tr>
+<tr>
+<td>Small tests first</td>
+<td>Train a 1B model with the same settings</td>
+<td>Mistakes are cheap there</td>
+<td>Never</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"The work is 6 operations for each weight and token, which gives about 4.4 million GPU-hours here, and in real life more. I split each layer inside a server, groups of layers between servers, and then run many copies on different texts. After each step, all exchange what they learned, so the slowest GPU decides the speed. With 16,000 GPUs, something fails every few hours. So I save every 20 to 30 minutes, keep spare servers, and test a restart before I start."</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Meta, "The Llama 3 Herd of Models", 2024. The authors describe the training of a 405B model on 16,384 H100 GPUs. In 54 days, there were 419 unplanned stops, about one every three hours, and more than half came from GPUs and their memory. Still, more than 90% of the time was used for training, because almost all restarts were automatic. What it means for you: failures are normal, and automatic repair decides how much of your money is used well. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2407.21783">Paper</a></li>
+<li>Rajbhandari et al., "ZeRO", SC 2020. The authors saw that each copy stores the same training memory, and divided it over all copies. With this, they trained models with 100 billion weights on 400 GPUs, about eight times larger than what was possible before. What it means for you: today's tools have this built in. You should know what it exchanges: memory for network traffic. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/1910.02054">Paper</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<p>Each statement sounds right, and is easy to say under pressure. Find the problem before you open it.</p>
+<details class="qa"><summary><span>&quot;The model has 70 billion weights at 2 bytes, so 140 GB are enough for training.&quot;</span></summary><div><p>Training needs about 16 bytes for each weight, 1,120 GB, and more for the results between the layers.</p></div></details>
+<details class="qa"><summary><span>&quot;With twice the GPUs, we need half the time.&quot;</span></summary><div><p>The exchange between the GPUs stays, more GPUs mean more failures, and very large steps teach less. Expect clearly less than twice the speed.</p></div></details>
+<details class="qa"><summary><span>&quot;One GPU of 16,000 is 20% slower. That is not important.&quot;</span></summary><div><p>All others wait for it in every step. You lose about 17% of everything.</p></div></details>
+<details class="qa"><summary><span>&quot;We save every six hours to save time.&quot;</span></summary><div><p>With a failure every three hours, you may never reach the next save. You would repeat the same hours again and again.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>How would you test the restart before a training of two months?</span></summary><div><p>Train for one hour, stop one server on purpose, let the system restart, and compare the curve with a run without a stop. They must be almost the same. Then do it during a save. This test costs a few hundred GPU-hours and can save millions.</p></div></details>
+<details class="qa"><summary><span>Why not use cheaper GPUs that the provider can take away at any time?</span></summary><div><p>For one large training, all GPUs must run together. If the provider takes 8 of 1,000, all stop. For many small, independent trainings, such GPUs are good: each one only loses its own last minutes.</p></div></details></section>

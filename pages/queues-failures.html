@@ -1,0 +1,302 @@
+<header class="ph"><div class="eb">Concepts: systems</div><h1>Queues, retries and failures</h1><p class="lead">Why &quot;just try again&quot; can destroy a healthy service, when a queue helps, and how a system stays useful when a part of it is broken.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>A service stops for ten seconds. Then it starts again, completely healthy. But ten minutes later it still does not work. Nothing is broken. What keeps it down? The answer is: its own users, who try again and again. This page explains how that happens and how to prevent it.</p>
+<div id="lvUI"></div>
+
+<h2>What a queue is for</h2>
+<div class="lvl must">Must know</div>
+<p>A <strong>queue</strong> holds work that nobody is doing yet. It helps in three situations and harms in one.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Situation</th>
+<th>Example</th>
+<th>Queue?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Short peak</td>
+<td>1,300 requests for two seconds, room for 1,000</td>
+<td>Yes, a short one. It is empty again soon</td>
+</tr>
+<tr>
+<td>Work that can wait</td>
+<td>Create a report, import a document</td>
+<td>Yes, and it must survive a crash</td>
+</tr>
+<tr>
+<td>Different speeds</td>
+<td>Fast import, slow <button type="button" class="tm" data-n="embedding" data-x="A list of numbers that stands for the meaning of a text. Similar meanings have similar numbers.">embedding</button></td>
+<td>Yes, between the two</td>
+</tr>
+<tr>
+<td><strong>Permanent overload</strong></td>
+<td>1,300 per second all evening, room for 1,000</td>
+<td><strong>No.</strong> It only grows. Refuse instead</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#latency-cost">Latency and cost</a> shows the last row second by second.</p>
+<h3>What happens to a piece of work</h3>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 673 87" style="width:673px" role="img" aria-label="The life of a job in a queue. Click a box."><defs><marker id="mkqueuesfailures1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M92.4 27.5H121.4" marker-end="url(#mkqueuesfailures1)"/><path class="ed" d="M220.5 27.5H280.7" marker-end="url(#mkqueuesfailures1)"/><path class="ed" d="M171.5 53.0V71.0H467.4V56.0" marker-end="url(#mkqueuesfailures1)"/><path class="ed" d="M513.6 27.5H573.8" marker-end="url(#mkqueuesfailures1)"/><g class="nd n-bx" data-t="Waiting" data-d="The job is stored on disk, so a crash does not lose it."><rect x="2.0" y="2.0" width="88.4" height="51" rx="9"/><text class="nt" x="46.2" y="24.0" text-anchor="middle">Waiting</text><text class="ns" x="46.2" y="39.0" text-anchor="middle">in the queue</text></g><g class="nd n-b" data-t="Taken" data-d="A worker takes it. It is not deleted. It is only invisible to others for a time."><rect x="124.4" y="2.0" width="94.1" height="51" rx="9"/><text class="nt" x="171.5" y="24.0" text-anchor="middle">Taken</text><text class="ns" x="171.5" y="39.0" text-anchor="middle">for 5 minutes</text></g><g class="nd n-t" data-t="Done" data-d="Only now is it removed from the queue."><rect x="283.7" y="2.0" width="105.5" height="51" rx="9"/><text class="nt" x="336.5" y="24.0" text-anchor="middle">Done</text><text class="ns" x="336.5" y="39.0" text-anchor="middle">worker confirms</text></g><g class="nd n-a" data-t="Failed" data-d="If the worker dies, nobody confirms. After 5 minutes the job is visible again, and another worker takes it."><rect x="423.2" y="2.0" width="88.4" height="51" rx="9"/><text class="nt" x="467.4" y="24.0" text-anchor="middle">Failed</text><text class="ns" x="467.4" y="39.0" text-anchor="middle">time is over</text></g><g class="nd n-r" data-t="Set aside" data-d="A job that fails three times goes into a separate list. A person looks at it. Without this, one bad job blocks workers forever."><rect x="576.8" y="2.0" width="94.1" height="51" rx="9"/><text class="nt" x="623.9" y="24.0" text-anchor="middle">Set aside</text><text class="ns" x="623.9" y="39.0" text-anchor="middle">after 3 tries</text></g><text class="el" x="250.6" y="21.5" text-anchor="middle">confirm</text><text class="el" x="319.4" y="74.5" text-anchor="middle">no answer</text><text class="el" x="543.7" y="21.5" text-anchor="middle">3 times</text></svg></div><figcaption>The life of a job in a queue. Click a box.</figcaption></figure>
+<p>Because a job can be taken twice, each job must be safe to repeat. <a href="#agent-state">Saving state and recovery</a> explains how.</p>
+<div class="live"><h4>The interviewer pushes on the queue</h4><div class="tn i"><b>Interviewer</b><p>How long may a job be invisible?</p></div><div class="tn y"><b>You</b><p>Longer than the job normally needs. If p99 is two minutes, I take five. If it is too short, a second worker starts the same job. If it is too long, a job of a dead worker waits for nothing. For jobs with very different lengths, the worker extends the time while it works.</p></div><div class="tn i"><b>Interviewer</b><p>The list of jobs that were set aside grows. Who looks at it?</p></div><div class="tn y"><b>You</b><p>An alarm on its size, and each entry has the last error. Often 500 entries have the same reason, for example a new file type. We repair it once and send all of them again.</p></div><div class="tn i"><b>Interviewer</b><p>Must the order be kept?</p></div><div class="tn y"><b>You</b><p>Only where it matters, and then only inside a group. Changes to the same document must stay in order. Changes to different documents can run at the same time. So I use the document id as the group.</p></div><div class="tn n"><b>What just happened</b><p>Three good habits: a number with a reason, a plan for the failures, and "order only where it is needed".</p></div></div>
+<h2>How retries destroy a service</h2>
+<div class="lvl must">Must know</div>
+<p>I simulated this. A service has room for 1,000 calls per second and gets 900. It stops for 10 seconds, then it is healthy again.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What the clients do after an error</th>
+<th>Highest load</th>
+<th>Healthy again</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Try again every second, up to 6 times</td>
+<td>6,300 per second</td>
+<td><strong>Never</strong> in 10 minutes</td>
+</tr>
+<tr>
+<td>Wait a random time, longer after each error</td>
+<td>3,500 per second</td>
+<td>Not in 10 minutes</td>
+</tr>
+<tr>
+<td>The same, but retries are at most 10% of the normal calls</td>
+<td>950 per second</td>
+<td>At once</td>
+</tr>
+</tbody>
+</table>
+<p>Look at the first row. After the ten seconds, 6,300 calls arrive each second, and there is room for 1,000. Even saying "no" needs work: in the simulation, each refused call costs a tenth of a real one. So the healthy service is busy with refusing, and most calls fail and come back. <strong>The service keeps itself down.</strong></p>
+<p>Why does the second row not help enough? Waiting spreads the calls, but there are still too many of them: 900 new ones and thousands of old ones, and only 100 places per second are free to work off the old ones. Only the third row makes the <em>number</em> smaller.</p>
+<ol class="walk">
+<li><strong>Wait a random time, and longer after each error.</strong> Not all at the same moment.</li>
+<li><strong>A budget.</strong> Retries may be at most 10% of the normal calls. If more fail, the service has a big problem, and trying again does not help.</li>
+<li><strong>Try again in one place only.</strong> See the next example.</li>
+<li><strong>Do not repeat what cannot work.</strong> "Wrong password" and "prompt too long" fail again.</li>
+</ol>
+<p>The price of the third row is honest: people who came during the ten seconds got an error. But everybody after them was served.</p>
+<h3>Three layers, 27 calls</h3>
+<pre data-lang="text" data-file="Each layer tries 3 times"><code>App          3 tries
+Gateway      3 tries for each of them         9
+Service      3 tries for each of them        27 calls to the model for one user</code></pre>
+<p>So choose one layer that tries again, usually the one that is closest to the problem. All others pass the error on.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Error</th>
+<th>Try again?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No connection, server just restarted</td>
+<td>Yes, once at once on another server</td>
+</tr>
+<tr>
+<td>429 "too many requests"</td>
+<td>Yes, after the time that is written in the answer</td>
+</tr>
+<tr>
+<td>500</td>
+<td>Once or twice, with waiting</td>
+</tr>
+<tr>
+<td>400 "wrong format"</td>
+<td>Never</td>
+</tr>
+<tr>
+<td>Timeout</td>
+<td>Careful: it may have worked. Only with an id</td>
+</tr>
+</tbody>
+</table>
+<h2>Time limits</h2>
+<div class="lvl must">Must know</div>
+<p>Without a time limit, a slow part stops everything. All workers wait for it, and then the healthy parts have no workers left.</p>
+<pre data-lang="text" data-file="A time budget for one question: 10 seconds"><code>User waits at most                  10.0 s
+  Search                             0.5 s     normally 0.04
+  Rerank                             0.3 s     normally 0.08. If late: use the unsorted list
+  Model, first word                  4.0 s     normally 0.4
+  Second try on another replica      4.0 s
+The remaining time is passed on: "You have 8.9 seconds left"</code></pre>
+<p>The last line is important. If the user has already waited nine seconds, the model should not start an answer that needs eight. Work that nobody waits for any more is the most useless work in an overloaded system.</p>
+<p><strong>For streaming, one limit is not enough.</strong> Use two: a limit for the first word, and a limit for the gap between two words. A long answer may take 60 seconds. A gap of 5 seconds is a problem.</p>
+<h3>The switch that turns itself off</h3>
+<p>If a service fails all the time, stop asking it. This is called a <strong><button type="button" class="tm" data-n="circuit breaker" data-x="A switch that stops calls to a service for some time after many errors.">circuit breaker</button></strong>.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>State</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Closed</td>
+<td>Everything is normal. Errors are counted</td>
+</tr>
+<tr>
+<td>Open</td>
+<td>More than half of the last 20 calls failed. For 30 seconds, no call is made. The error comes at once</td>
+</tr>
+<tr>
+<td>Half open</td>
+<td>One call as a test. If it works: closed. If not: open again</td>
+</tr>
+</tbody>
+</table>
+<p>It protects both sides. The broken service gets time to recover, and your users do not wait ten seconds for an error.</p>
+<div class="live"><h4>The interviewer pushes on dependencies</h4><div class="tn i"><b>Interviewer</b><p>Your model provider is down. What do your users see?</p></div><div class="tn y"><b>You</b><p>After 20 calls, the switch opens, and we go to the second provider. Users notice a pause of a second. We have tested the prompts with both models before, because the same prompt can behave differently.</p></div><div class="tn i"><b>Interviewer</b><p>All traffic goes to the second one now. Can it take that?</p></div><div class="tn y"><b>You</b><p>Not without a plan. We have a contract for half of our traffic there, and 5% goes there every day, so that we know it works. In an emergency, the important functions get this half, and summaries and drafts wait.</p></div><div class="tn i"><b>Interviewer</b><p>And if both are down?</p></div><div class="tn y"><b>You</b><p>Then the assistant shows the documents that it found, without a written answer. That is still useful. An error page is not.</p></div><div class="tn n"><b>What just happened</b><p>A second provider that is never used does not work on the day you need it. The candidate sends 5% there every day. That is experience.</p></div></div>
+<h2>Staying useful when something is broken</h2>
+<div class="lvl must">Must know</div>
+<p>For each part, answer one question before it breaks: "What do we show without it?"</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Part</th>
+<th>Without it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><button type="button" class="tm" data-n="reranker" data-x="A model that reads the question and one text together and says how well the text answers it.">Reranker</button></td>
+<td>The unsorted list. A little worse</td>
+</tr>
+<tr>
+<td>Vector search</td>
+<td>Only word search</td>
+</tr>
+<tr>
+<td>Large model</td>
+<td>A smaller model, or only the documents</td>
+</tr>
+<tr>
+<td>Memory about the user</td>
+<td>A normal answer without it</td>
+</tr>
+<tr>
+<td><strong>Check of permissions</strong></td>
+<td><strong>Nothing. We stop</strong></td>
+</tr>
+<tr>
+<td><strong>Check for dangerous content</strong></td>
+<td>Risky topics stop, others continue</td>
+</tr>
+</tbody>
+</table>
+<p>The last two are different. If a part protects somebody, then "without it" must mean "no". For everything else, less is better than nothing.</p>
+<h3>One customer must not stop the others</h3>
+<p>A customer sends 50,000 long jobs. If all customers share the same workers, everybody waits. So divide the workers into groups, like the closed rooms in a ship: water in one room does not sink the ship. For example: 60% for live users, 30% for jobs, 10% for internal work. A job can never take the workers of the live users.</p>
+<section class="xtra"><h2>The start after a stop</h2>
+<div class="lvl extra">Extra depth</div>
+<p>After a large failure, the start is more dangerous than the failure. All caches are empty, all users come back at once, and all clients repeat.</p>
+<pre data-lang="text" data-file="How to start again"><code>10% of the users for 2 minutes      the caches fill, look at the errors
+30% for 2 minutes
+100%
+Old jobs from the queue             slowly, beside the live traffic
+Jobs that are too old               throw them away. Nobody needs a push message from three hours ago</code></pre>
+</section><h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: the slow address book</h4><p>The address service becomes slow: 30 seconds, and before it was 20 ms. It is not important, it only shows the user's photo. But each request of the assistant waits for it. After one minute, all 400 workers wait for photos. The assistant is down, although the model, the search and the database are healthy.</p></div>
+<p>A photo stopped the whole product. The repair needed one line: a time limit of 200 ms, and without an answer there is no photo.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The service is healthy, but does not recover</td>
+<td>Retries</td>
+<td>A budget, random waiting, let in fewer users</td>
+</tr>
+<tr>
+<td>All workers busy, but no work is done</td>
+<td>Waiting for a slow part</td>
+<td>Time limits</td>
+</tr>
+<tr>
+<td>The same job fails every minute, for days</td>
+<td>No limit for tries</td>
+<td>Set it aside after three</td>
+</tr>
+<tr>
+<td>The queue is empty, but jobs are missing</td>
+<td>Confirmed before they were done</td>
+<td>Confirm at the end</td>
+</tr>
+<tr>
+<td>The number of jobs grows every day</td>
+<td>More arrives than is done</td>
+<td>Alarm on the <em>age</em> of the oldest job, not on the number</td>
+</tr>
+</tbody>
+</table>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Overload</td>
+<td>Refuse early</td>
+<td>A queue only hides it</td>
+<td>The peak lasts only seconds</td>
+</tr>
+<tr>
+<td>Retry</td>
+<td>One layer, random waiting, at most 10% extra</td>
+<td>More keeps the service down</td>
+<td>Never</td>
+</tr>
+<tr>
+<td>Time limits</td>
+<td>For every call, and pass the remaining time on</td>
+<td>One slow part must not stop all</td>
+<td>Never</td>
+</tr>
+<tr>
+<td>Broken part</td>
+<td>Decide before what is shown without it</td>
+<td>Nobody decides well at 3 in the morning</td>
+<td>A new part is added</td>
+</tr>
+<tr>
+<td>Bad jobs</td>
+<td>Set aside after 3 tries</td>
+<td>One job must not block workers</td>
+<td>Never</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"A queue is good for short peaks and for work that can wait, but not for permanent overload. Clients try again with random and growing waiting times, only in one layer, and retries are at most 10% of the normal calls. Otherwise a healthy service cannot recover. Every call has a time limit, and I decide before the failure what users see without each part. Protection is the exception: without it, we stop."</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Brooker, "Exponential Backoff and Jitter", AWS Architecture Blog, 2015. An engineer at AWS simulated many clients that write to the same place and try again after a conflict. Waiting longer after each error helped only a little, because all clients still came at similar times. A random part in the waiting time reduced the work a lot. What it means for you: random waiting is necessary. Our simulation shows that for a long failure it is not enough, and you also need a budget. <a target="_blank" rel="noopener" href="https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/">Article</a></li>
+<li>Google, "Site Reliability Engineering", chapters on overload and cascading failures. Google engineers describe how services fail together, and use limits for retries, early refusal and slow restarts. What it means for you: the 10% budget is a common practice in large companies. <a target="_blank" rel="noopener" href="https://sre.google/sre-book/addressing-cascading-failures/">Book</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<p>Each statement sounds right, and is easy to say under pressure. Find the problem before you open it.</p>
+<details class="qa"><summary><span>&quot;If a call fails, we try three times. That makes the system more reliable.&quot;</span></summary><div><p>For single errors, yes. If the service is overloaded, it triples the load at the worst moment. Add a budget.</p></div></details>
+<details class="qa"><summary><span>&quot;We put a queue in front, so we never lose a request.&quot;</span></summary><div><p>With permanent overload, the queue grows, and people wait for minutes. They leave, and the work is done for nobody.</p></div></details>
+<details class="qa"><summary><span>&quot;The other service has 99.9% availability, so we need no plan for its failure.&quot;</span></summary><div><p>Ten such services together have 99%. That is more than seven hours a month in which one of them is missing.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>Why is the age of the oldest job a better alarm than the number of jobs?</span></summary><div><p>10,000 small jobs can be done in a minute, and 50 large ones can need a day. The age says directly how long somebody waits.</p></div></details>
+<details class="qa"><summary><span>A user sends a message and the app shows an error. The user sends it again. Now the message is there twice. Repair it.</span></summary><div><p>The app creates an id for each message <em>before</em> sending it. The second try has the same id, and the server ignores it. The server must return the same good answer as for the first one, and not an error.</p></div></details></section>

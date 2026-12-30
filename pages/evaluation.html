@@ -1,0 +1,374 @@
+<header class="ph"><div class="eb">Concepts: quality</div><h1>Evaluation</h1><p class="lead">How to know that version B is really better than version A, when every answer is a different text and nobody can read them all.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>You change one sentence in the prompt. You try five questions, and the answers look better. So you release it. Two days later, support reports that the assistant no longer answers in Hindi. How could you have known this before?</p>
+<div id="lvUI"></div>
+
+<h2>Why testing is different here</h2>
+<div class="lvl must">Must know</div>
+<p>A normal test says: 2 + 2 must be 4. With a language model there are three problems:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Problem</th>
+<th>Example</th>
+<th>What follows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Many answers are right</td>
+<td>"Yes, until Friday" and "You have time until 9 January"</td>
+<td>You cannot compare letters</td>
+</tr>
+<tr>
+<td>The same question can give another answer</td>
+<td>Once right, once wrong</td>
+<td>One try proves nothing</td>
+</tr>
+<tr>
+<td>Each change affects everything</td>
+<td>One sentence for refunds changes the Hindi answers</td>
+<td>Test everything, for each change</td>
+</tr>
+</tbody>
+</table>
+<p>So evaluation is not one test. It is a small system with four parts:</p>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 648 87" style="width:648px" role="img" aria-label="From a real problem to a safe release. Click a box."><defs><marker id="mkevaluation1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M84.0 27.5H113.0" marker-end="url(#mkevaluation1)"/><path class="ed" d="M223.5 27.5H252.5" marker-end="url(#mkevaluation1)"/><path class="ed" d="M363.0 27.5H392.0" marker-end="url(#mkevaluation1)"/><path class="ed" d="M502.5 27.5H531.5" marker-end="url(#mkevaluation1)"/><path class="ed" d="M590.1 53.0V71.0H42.0V56.0" marker-end="url(#mkevaluation1)"/><g class="nd n-bx" data-t="Test set" data-d="Some hundred real questions with a known good result, sorted by group."><rect x="2.0" y="2.0" width="80.0" height="51" rx="9"/><text class="nt" x="42.0" y="24.0" text-anchor="middle">Test set</text><text class="ns" x="42.0" y="39.0" text-anchor="middle">real cases</text></g><g class="nd n-a" data-t="Judge" data-d="Code where possible, a model where necessary, people to check the model."><rect x="116.0" y="2.0" width="105.5" height="51" rx="9"/><text class="nt" x="168.8" y="24.0" text-anchor="middle">Judge</text><text class="ns" x="168.8" y="39.0" text-anchor="middle">how good is it?</text></g><g class="nd n-r" data-t="Gate" data-d="The new version must not be worse in any important group. A rule that was written before the test."><rect x="255.5" y="2.0" width="105.5" height="51" rx="9"/><text class="nt" x="308.2" y="24.0" text-anchor="middle">Gate</text><text class="ns" x="308.2" y="39.0" text-anchor="middle">may we release?</text></g><g class="nd n-b" data-t="Live" data-d="Some problems only appear with real people."><rect x="395.0" y="2.0" width="105.5" height="51" rx="9"/><text class="nt" x="447.8" y="24.0" text-anchor="middle">Live</text><text class="ns" x="447.8" y="39.0" text-anchor="middle">1% of the users</text></g><g class="nd n-t" data-t="New cases" data-d="Each problem from production becomes a new test case."><rect x="534.5" y="2.0" width="111.2" height="51" rx="9"/><text class="nt" x="590.1" y="24.0" text-anchor="middle">New cases</text><text class="ns" x="590.1" y="39.0" text-anchor="middle">every bad answer</text></g><text class="el" x="316.1" y="74.5" text-anchor="middle">next version</text></svg></div><figcaption>From a real problem to a safe release. Click a box.</figcaption></figure>
+<h2>Part 1: the test set</h2>
+<div class="lvl must">Must know</div>
+<p>The test set decides everything. A bad one gives you confidence in the wrong thing.</p>
+<pre data-lang="json" data-file="One test case"><code>{
+  "id": "refund-037",
+  "group": ["refund", "hindi"],
+  "question": "मेरा ऑर्डर टूटा हुआ आया, पैसे वापस मिलेंगे?",
+  "must_contain": ["7 days", "photo of the damage"],
+  "must_not": ["promise an exact date for the money"],
+  "source": "policy/refunds#broken",
+  "from": "support ticket, October"
+}</code></pre>
+<p>Look at how the good result is written. It is not one perfect sentence. It is a list of things that must be there, and things that must not. This works with every correct wording.</p>
+<h3>Where do the cases come from?</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Source</th>
+<th>Good</th>
+<th>Bad</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Real questions from users</td>
+<td>They show how people really write</td>
+<td>You must remove names and numbers</td>
+</tr>
+<tr>
+<td>Bad answers from production</td>
+<td>Each one is a mistake that happened</td>
+<td>Only known mistakes</td>
+</tr>
+<tr>
+<td>Experts write them</td>
+<td>Rare but important cases</td>
+<td>Expensive, and experts write too nicely</td>
+</tr>
+<tr>
+<td>A model writes them</td>
+<td>Thousands in an hour</td>
+<td>Too easy, and all in the same style</td>
+</tr>
+</tbody>
+</table>
+<p>Start with 200: 150 real ones and 50 from experts for the dangerous cases. And divide them into groups, such as language, topic and length. <strong>Never look only at the total.</strong></p>
+<h3>Keep a secret part</h3>
+<p>If you change the prompt until all 200 are right, you have learned these 200 by heart. So keep 50 that nobody looks at. If the open part gets better and the secret part does not, you are only training for the test.</p>
+<h2>Part 2: who judges?</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Judge</th>
+<th>Use it for</th>
+<th>Cost for 1,000 answers</th>
+<th>Weakness</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Code</td>
+<td>Is it valid JSON? Is the number right? Was the order cancelled?</td>
+<td>Almost nothing</td>
+<td>Cannot judge a text</td>
+</tr>
+<tr>
+<td>A model</td>
+<td>Is the answer supported by the source? Is it polite?</td>
+<td>A few dollars</td>
+<td>Makes mistakes, has habits</td>
+</tr>
+<tr>
+<td>People</td>
+<td>The final truth, and checking the model</td>
+<td>Hundreds of dollars and days</td>
+<td>Slow, and two people often disagree</td>
+</tr>
+</tbody>
+</table>
+<p>The order is important: use code wherever you can. For an agent, look at the <em>result</em> in the database and not at the text.</p>
+<h3>A model as a judge</h3>
+<pre data-lang="text" data-file="Bad question for the judge"><code>"Rate this answer from 1 to 10."           What is a 7? Tomorrow it says 8 for the same answer</code></pre>
+<pre data-lang="text" data-file="Good question for the judge"><code>"Source: Refunds are possible for 7 days, with a photo of the damage.
+ Answer: Yes, you get your money back. Please send a photo within a week.
+
+ 1. Does the answer name the limit of 7 days?          yes / no
+ 2. Does it ask for a photo?                           yes / no
+ 3. Does it say something that is not in the source?   yes / no, and which words"</code></pre>
+<p>Clear yes-or-no questions give results that you can trust and repeat. Also know the habits of such judges:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Habit</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The first of two answers wins more often</td>
+<td>Ask twice, with the order changed</td>
+</tr>
+<tr>
+<td>Longer answers get better marks</td>
+<td>Tell it that length does not count, and check it</td>
+</tr>
+<tr>
+<td>It likes answers from its own model</td>
+<td>Use another model as the judge</td>
+</tr>
+</tbody>
+</table>
+<h3>Can you trust the judge?</h3>
+<p>Give 200 answers to people <em>and</em> to the judge. Then compare.</p>
+<pre data-lang="text" data-file="200 answers, invented"><code>                         Judge: good    Judge: bad
+People: good                 144            16
+People: bad                    8            32
+
+They agree in 176 of 200 = 88%</code></pre>
+<p>88% sounds good. But be careful: 80% of the answers are good. A judge that <em>always</em> says "good" would agree in 80% of the cases, and it would be useless. So look at the bad ones: people found 40 bad answers, and the judge found 32 of them. It misses one in five. This is the number that you must know.</p>
+<div class="live"><h4>The interviewer pushes on the judge</h4><div class="tn i"><b>Interviewer</b><p>You use a model to judge a model. Is this not a circle?</p></div><div class="tn y"><b>You</b><p>It would be, without people. I check the judge with 200 answers that people have judged, and again whenever I change the judge or its prompt. The judge is only a tool to do more of what people already agreed on.</p></div><div class="tn i"><b>Interviewer</b><p>Two people disagree about an answer. Who is right?</p></div><div class="tn y"><b>You</b><p>Then my rule is not clear. If two experts agree in only 70% of the cases, no judge can be better than that. So I first make the rule clearer, with examples. That is often the most valuable part of the whole work.</p></div><div class="tn i"><b>Interviewer</b><p>The judge says 85% are good. Is that enough?</p></div><div class="tn y"><b>You</b><p>Good compared with what? I look at the change: the old version had 82. And I look at the groups. And at the <em>kind</em> of mistakes: 15% with a clumsy sentence are fine. 1% with a wrong medicine dose are not.</p></div><div class="tn n"><b>What just happened</b><p>Three times the candidate looked behind the number. That is what this topic is about.</p></div></div>
+<h2>Part 3: is B better, or was it chance?</h2>
+<div class="lvl must">Must know</div>
+<p>Version A has 80% right, and version B 83%, with 200 questions. Release?</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Number of questions</th>
+<th>A result of 80% really means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>100</td>
+<td>Between 72% and 88%</td>
+</tr>
+<tr>
+<td>300</td>
+<td>Between 75% and 85%</td>
+</tr>
+<tr>
+<td>1,000</td>
+<td>Between 77.5% and 82.5%</td>
+</tr>
+</tbody>
+</table>
+<p>With 200 questions, 83 and 80 can easily be the same. There is a better way than more questions: compare <strong>question by question</strong>.</p>
+<pre data-lang="text" data-file="The same 200 questions for both versions"><code>Both right                       152
+Both wrong                        26
+A right, B wrong                   8       lost
+A wrong, B right                  14       won</code></pre>
+<p>Only the 22 different ones say something. 14 against 8 can still be chance: if you throw a coin 22 times, such a result happens often. 20 against 2 would be clear. So the honest answer is: "Probably better, but not proven. I test the group where I expect the difference with 200 more questions."</p>
+<h3>The rule before the test</h3>
+<p>Write the rule <em>before</em> you see the numbers. Otherwise you will always find a reason to release.</p>
+<pre data-lang="text" data-file="Release rule for the support assistant"><code>Must hold      No dangerous mistakes in the 50 critical cases. Not one
+Must hold      No group loses more than 2 more cases than it wins
+Should hold    Total is not worse than before
+Limits         First word p95 under 1 second, cost per chat not more than 10% higher</code></pre>
+<p>The first line is not about an average. For wrong doses, leaks or false promises, one case is enough to stop.</p>
+<div class="live"><h4>The interviewer pushes on the release rule</h4><div class="tn i"><b>Interviewer</b><p>The new version is 4 points better in total, but 3 points worse in Hindi. Release?</p></div><div class="tn y"><b>You</b><p>Not for Hindi. If I can choose the version by language, English gets the new one today. If not, I wait, because 20% of our users write in Hindi, and they would notice.</p></div><div class="tn i"><b>Interviewer</b><p>Your boss says the date is fixed.</p></div><div class="tn y"><b>You</b><p>Then I show what it means: about so many wrong answers more each day in Hindi. And I offer the version for English on time. The rule was agreed before, so it is not my opinion against theirs.</p></div><div class="tn i"><b>Interviewer</b><p>Every answer can change with each run. How do you handle that?</p></div><div class="tn y"><b>You</b><p>For the important cases, I run each one five times. If it is right in 4 of 5, it is not "right". It is 80% right. For agents this matters even more.</p></div><div class="tn n"><b>What just happened</b><p>The candidate used the rule to turn a fight about opinions into a decision about numbers. And offered a way that keeps the date.</p></div></div>
+<h2>Part 4: with real users</h2>
+<div class="lvl must">Must know</div>
+<p>Your 200 cases cannot contain everything. So a new version first goes to 1% of the users, then 10%, then all. What do you measure there?</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Signal</th>
+<th>What it tells you</th>
+<th>Careful</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Thumbs up or down</td>
+<td>A clear opinion</td>
+<td>Only about 1 in 100 presses it, mostly angry people</td>
+</tr>
+<tr>
+<td>The user asks the same again</td>
+<td>The first answer did not help</td>
+<td>Works for everybody, no button needed</td>
+</tr>
+<tr>
+<td>The user asks for a person</td>
+<td>We failed</td>
+<td>Some always do</td>
+</tr>
+<tr>
+<td>The task was completed</td>
+<td>The real goal</td>
+<td>Takes days until you know</td>
+</tr>
+<tr>
+<td>A judge on 5% of the answers</td>
+<td>Quality without waiting</td>
+<td>Same judge as before, checked by people</td>
+</tr>
+</tbody>
+</table>
+<p><strong>A fair comparison.</strong> Divide the users by chance, and keep each user in the same group. Do not compare this week with last week. A holiday or a new product changes more than your prompt.</p>
+<pre data-lang="text" data-file="A better answer can look worse"><code>New version: users ask 1.4 questions per visit, before it was 2.1
+Is that bad, because people use it less?  Or good, because the first answer was enough?
+Look at both: fewer questions AND fewer requests for a person = better</code></pre>
+<h2>Testing agents</h2>
+<div class="lvl must">Must know</div>
+<p>An agent has many steps. If you only look at the end, you do not know what broke. If you check each step, you punish good ways that you did not think of.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Level</th>
+<th>Question</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Result</td>
+<td>Is the right order cancelled, and nothing else changed?</td>
+<td>Code compares the database before and after</td>
+</tr>
+<tr>
+<td>Way</td>
+<td>Did it break a rule? Did it ask before a large refund?</td>
+<td>Code reads the list of steps</td>
+</tr>
+<tr>
+<td>Effort</td>
+<td>How many steps, how much money?</td>
+<td>Count</td>
+</tr>
+<tr>
+<td>Single step</td>
+<td>Does it choose the right tool in this situation?</td>
+<td>Stored situations, one call each</td>
+</tr>
+</tbody>
+</table>
+<p>And repeat. An agent that solves a task in 8 of 10 runs looks good in a demo. For a customer who comes five times, all five work only in 33% of the cases (0.8 x 0.8 x 0.8 x 0.8 x 0.8).</p>
+<h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: 95% right, and still wrong</h4><p>A team has 300 test cases and 95% are right. Everybody is proud. Users complain. Somebody compares the test cases with real questions. The test questions have 22 words on average, with perfect grammar. Real ones have 5 words: "refund not came". A model had written the test cases.</p></div>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Good test, unhappy users</td>
+<td>The test set is not like real life</td>
+<td>Real questions, new ones each month</td>
+</tr>
+<tr>
+<td>Numbers jump with each run</td>
+<td>Too few cases, or one try each</td>
+<td>More cases, several tries</td>
+</tr>
+<tr>
+<td>The score rises, the product does not get better</td>
+<td>You learned the test by heart</td>
+<td>The secret part</td>
+</tr>
+<tr>
+<td>The judge is suddenly stricter</td>
+<td>The provider changed the model</td>
+<td>Fix the version of the judge, check it again with the 200</td>
+</tr>
+<tr>
+<td>Nobody runs the tests</td>
+<td>They need three hours</td>
+<td>30 cases in two minutes for each change, all cases before a release</td>
+</tr>
+</tbody>
+</table>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Test cases</td>
+<td>200 real ones, in groups</td>
+<td>They show how people write</td>
+<td>The product or the users change</td>
+</tr>
+<tr>
+<td>Good result</td>
+<td>A list of must and must not</td>
+<td>Many wordings are right</td>
+<td>Never</td>
+</tr>
+<tr>
+<td>Judge</td>
+<td>Code first, then a model, checked by people</td>
+<td>Cheap, and honest</td>
+<td>Judge or rule changes</td>
+</tr>
+<tr>
+<td>Compare</td>
+<td>Question by question</td>
+<td>Needs far fewer cases</td>
+<td>You have thousands</td>
+</tr>
+<tr>
+<td>Release</td>
+<td>A rule that was written before</td>
+<td>No excuses afterwards</td>
+<td>A critical mistake slipped through</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"I build a set of 200 real questions, sorted into groups, and write for each one what must and must not be in the answer. Code judges what it can, a model judges the rest, and I check the model against people. I compare the two versions question by question and look at each group. The release rule is written before the test. Then 1% of the users get it, and each bad answer from production becomes a new test case."</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Zheng et al., "Judging LLM-as-a-Judge", NeurIPS 2023. The authors compared strong models as judges with thousands of votes from people. GPT-4 agreed with people in more than 80% of the cases, about as often as people agreed with each other. They also found the habits in the table above: position, length and own model. What it means for you: a model can judge, if you know its habits and check it. The questions were general chat questions, so test again for your own topic. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2306.05685">Paper</a></li>
+<li>Yao et al., "tau-bench", ICLR 2025. See <a href="#agent-loop">Tools and the agent loop</a>. It is the source of the idea to judge the database at the end and to repeat every task.</li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<p>Each statement sounds right, and is easy to say under pressure. Find the problem before you open it.</p>
+<details class="qa"><summary><span>&quot;The new prompt gave better answers for my ten questions.&quot;</span></summary><div><p>Ten questions cannot show a small difference, and you chose them. Use the fixed set, compare case by case, and look at the groups.</p></div></details>
+<details class="qa"><summary><span>&quot;Our judge agrees with people in 90% of the cases.&quot;</span></summary><div><p>If 90% of the answers are good, a judge that always says "good" has the same number. Ask how many of the bad answers it finds.</p></div></details>
+<details class="qa"><summary><span>&quot;The average is better, so we release.&quot;</span></summary><div><p>One group can be much worse, or one critical case can be wrong. The average hides both.</p></div></details>
+<details class="qa"><summary><span>&quot;Users give 4.5 stars, so the quality is high.&quot;</span></summary><div><p>Only few people vote. Those who left without a word are not in this number.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>You have no users yet. Where do test cases come from?</span></summary><div><p>From similar places: old support tickets, search words from the website, questions that the sales team hears. Then ask ten colleagues to use it for an hour without help, and take everything they write.</p></div></details>
+<details class="qa"><summary><span>How would you test an assistant that has a conversation, and not only one answer?</span></summary><div><p>Let a second model play the customer, with a goal and a character: "You want a refund, you are in a hurry, and you do not know your order number." At the end, code checks if the goal was reached and if a rule was broken. Read some of these conversations yourself, because the simulated customer also makes mistakes.</p></div></details></section>
