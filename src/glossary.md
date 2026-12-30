@@ -8,6 +8,7 @@ lead: The terms that are special to LLM serving and GPU scheduling, each in one 
 | **all-reduce** | All GPUs add up their partial results, and each one receives the total. |
 | **backfill** | Small jobs may use reserved servers, if they will finish before the reservation starts. |
 | **best of two** | Pick two workers at random and use the less busy one. Also known as "power of two choices". |
+| **BM25** | The usual method for word search. Rare words count more, and long texts do not win only because they are long. |
 | **chunked prefill** | A long prompt is read in pieces, one piece per step, so that other users keep getting their tokens. |
 | **constrained decoding** | Before each token, only tokens that fit the required format are allowed. The form is then always correct. |
 | **continuous batching** | The batch is decided again after every token. A finished request leaves at once and a waiting one takes its place. |
@@ -15,6 +16,7 @@ lead: The terms that are special to LLM serving and GPU scheduling, each in one 
 | **decode** | The model writes the output, one token per step. Each step reads all the weights, so it is limited by memory speed. |
 | **disaggregation** | Prefill and decode run on separate groups of GPUs, and the KV cache is sent from one to the other. |
 | **draft model** | The small model that guesses the next tokens in speculative decoding. |
+| **embedding** | A list of numbers that stands for the meaning of a text. Similar meanings have similar numbers. |
 | **epoch** | Not a training epoch. Here it is a number that rises with each start of a job, so an old copy can be recognized. |
 | **fencing token** | A rising number that is sent with each write. The storage rejects writes with an older number. |
 | **fragmentation** | Free GPUs that cannot be used, because they are scattered over many servers. |
@@ -22,6 +24,8 @@ lead: The terms that are special to LLM serving and GPU scheduling, each in one 
 | **goodput** | Requests per second that meet all latency targets. Late answers do not count. |
 | **grouped-query attention** | Several attention heads share one set of keys and values. The KV cache gets much smaller, with little loss of quality. |
 | **hedged request** | The same call is sent to a second server if the first one is late. The faster answer is used. |
+| **HNSW** | A search index in which each text is linked to its nearest neighbours. The search jumps from neighbour to neighbour. |
+| **hybrid search** | Search by meaning and by exact words together. |
 | **ITL** | Inter-token latency: the time between two output tokens. |
 | **KV cache** | The stored keys and values of all earlier tokens. It saves reading them again at each step, and it grows with the text. |
 | **latent attention** | The model stores a short summary and calculates the keys and values from it when they are needed. |
@@ -35,6 +39,8 @@ lead: The terms that are special to LLM serving and GPU scheduling, each in one 
 | **prefill** | The model reads the whole prompt in one pass, before the first output token. Limited by calculation speed. |
 | **quantization** | Storing the weights with fewer bits, such as 8 and not 16. Less memory to read, with a possible small quality loss. |
 | **rarest first** | Each server asks first for the piece that the fewest others have, so everybody always has something to share. |
+| **reciprocal rank fusion** | Combines several result lists by position: each text gets 1 / (60 + position) from each list. |
+| **reranker** | A model that reads the question and one text together and says how well the text answers it. |
 | **semantic cache** | Returns a stored answer for a similar question. Different from prompt caching, which only skips repeated reading. |
 | **speculative decoding** | A small model guesses a few tokens ahead, and the large model checks all of them in one pass. |
 | **tensor parallelism** | Every layer is split over several GPUs. They must combine their results twice per layer. |

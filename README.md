@@ -1,6 +1,6 @@
 # GenAI System Design
 
-Interview-depth system designs for GenAI. LLM serving and GPU platforms are ready; retrieval, agents, quality and training are planned. Each case is worked through the way a 45-minute interview runs, and the concepts behind it are explained separately, in simple English.
+Interview-depth system designs for GenAI. LLM serving, GPU platforms and retrieval are ready; more is added step by step. Each case is worked through the way a 45-minute interview runs, and the concepts behind it are explained separately, in simple English.
 
 **Read it here: https://navdeep-singh-3147.github.io/ai-system-design/**
 
@@ -16,8 +16,11 @@ Interview-depth system designs for GenAI. LLM serving and GPU platforms are read
 | Models across many GPUs | |
 | Streaming | |
 | Smaller and faster models | |
+| Embeddings and vector search | 2. Enterprise RAG with permissions |
+| Chunking, hybrid search and reranking | |
+| Permissions and freshness | |
 
-There is also a method for the 45 minutes, a four-week study plan, coding round practice and a list of technical terms. The site lists 20 designs in total. The other 17 are planned.
+There is also a method for the 45 minutes, a four-week study plan, coding round practice and a list of technical terms. The site lists 20 designs in total. The other 16 are planned.
 
 Every case has a live interview with weak and strong answers, a clickable architecture, a request followed step by step, deep dives, a flawed design to review, a decision log and follow-up questions.
 
@@ -53,7 +56,7 @@ python3 tools/shell.py    # template + navigation -> index.html
 |---|---|
 | `index.html`, `pages/` | The finished site |
 | `src/` | Page sources in Markdown |
-| `code/` | The simulations and practice programs. `sick.py` and `swarm.py` need `numpy` |
+| `code/` | The simulations and practice programs. `sick.py`, `swarm.py` and `vectors.py` need `numpy` |
 | `tools/` | Build scripts, navigation, simulators and the page template |
 
 `src/glossary.md` is generated from `tools/terms.py`. A new page also needs a line in `tools/nav.js`.

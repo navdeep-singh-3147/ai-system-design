@@ -2,5 +2,7 @@ const NAV=[
 ['Start here',[['intro','Introduction'],['answer-method','How to answer in 45 minutes'],['study-plan','Study plan']]],
 ['Concepts: foundations',[['llm-basics','How LLMs generate text'],['capacity','GPU and capacity math'],['latency-cost','Latency and cost']]],
 ['Concepts: serving',[['kv-batching','KV cache and batching'],['prompt-caching','Prompt caching'],['multi-gpu','Models across many GPUs'],['streaming','Streaming'],['smaller-faster','Smaller and faster models']]],
+['Concepts: retrieval',[['vector-search','Embeddings and vector search'],['hybrid-search','Chunking, hybrid search, reranking'],['access-freshness','Permissions and freshness']]],
+['Cases: retrieval',[['case-rag','2 · Enterprise RAG assistant']]],
 ['Cases: serving',[['case-inference','1 · LLM inference API'],['case-gpu-scheduler','4 · GPU scheduling platform'],['case-weights','6 · Model weights to many GPUs']]],
 ['Practice',[['coding-practice','Coding round practice'],['glossary','Technical terms']]]];

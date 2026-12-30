@@ -67,7 +67,7 @@ The order follows how often each design appears in public interview reports. Ran
 | Rank | Design | Status |
 |---|---|---|
 | 1 | [LLM inference API with batching](#case-inference) | Ready |
-| 2 | Enterprise RAG with permissions | Next |
+| 2 | [Enterprise RAG with permissions](#case-rag) | Ready |
 | 3 | ChatGPT-style assistant | Next |
 | 4 | [GPU scheduling platform](#case-gpu-scheduler) | Ready |
 | 5 | Prompt playground | Planned |

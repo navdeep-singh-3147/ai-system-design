@@ -37,4 +37,10 @@ T=[
 (r'constrained decoding','constrained decoding','Before each token, only tokens that fit the required format are allowed. The form is then always correct.'),
 (r'hedged request','hedged request','The same call is sent to a second server if the first one is late. The faster answer is used.'),
 (r'goodput','goodput','Requests per second that meet all latency targets. Late answers do not count.'),
+(r'embedding','embedding','A list of numbers that stands for the meaning of a text. Similar meanings have similar numbers.'),
+(r'HNSW','HNSW','A search index in which each text is linked to its nearest neighbours. The search jumps from neighbour to neighbour.'),
+(r'BM25','BM25','The usual method for word search. Rare words count more, and long texts do not win only because they are long.'),
+(r'hybrid search','hybrid search','Search by meaning and by exact words together.'),
+(r'reciprocal rank fusion','reciprocal rank fusion','Combines several result lists by position: each text gets 1 / (60 + position) from each list.'),
+(r'reranker|reranking','reranker','A model that reads the question and one text together and says how well the text answers it.'),
 ]

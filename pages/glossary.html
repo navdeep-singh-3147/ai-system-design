@@ -21,6 +21,10 @@
 <td>Pick two workers at random and use the less busy one. Also known as "power of two choices".</td>
 </tr>
 <tr>
+<td><strong>BM25</strong></td>
+<td>The usual method for word search. Rare words count more, and long texts do not win only because they are long.</td>
+</tr>
+<tr>
 <td><strong>chunked prefill</strong></td>
 <td>A long prompt is read in pieces, one piece per step, so that other users keep getting their tokens.</td>
 </tr>
@@ -49,6 +53,10 @@
 <td>The small model that guesses the next tokens in speculative decoding.</td>
 </tr>
 <tr>
+<td><strong>embedding</strong></td>
+<td>A list of numbers that stands for the meaning of a text. Similar meanings have similar numbers.</td>
+</tr>
+<tr>
 <td><strong>epoch</strong></td>
 <td>Not a training epoch. Here it is a number that rises with each start of a job, so an old copy can be recognized.</td>
 </tr>
@@ -75,6 +83,14 @@
 <tr>
 <td><strong>hedged request</strong></td>
 <td>The same call is sent to a second server if the first one is late. The faster answer is used.</td>
+</tr>
+<tr>
+<td><strong>HNSW</strong></td>
+<td>A search index in which each text is linked to its nearest neighbours. The search jumps from neighbour to neighbour.</td>
+</tr>
+<tr>
+<td><strong>hybrid search</strong></td>
+<td>Search by meaning and by exact words together.</td>
 </tr>
 <tr>
 <td><strong>ITL</strong></td>
@@ -127,6 +143,14 @@
 <tr>
 <td><strong>rarest first</strong></td>
 <td>Each server asks first for the piece that the fewest others have, so everybody always has something to share.</td>
+</tr>
+<tr>
+<td><strong>reciprocal rank fusion</strong></td>
+<td>Combines several result lists by position: each text gets 1 / (60 + position) from each list.</td>
+</tr>
+<tr>
+<td><strong>reranker</strong></td>
+<td>A model that reads the question and one text together and says how well the text answers it.</td>
 </tr>
 <tr>
 <td><strong>semantic cache</strong></td>
