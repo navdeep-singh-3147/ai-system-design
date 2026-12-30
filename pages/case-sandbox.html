@@ -1,0 +1,420 @@
+<header class="ph"><div class="eb">Cases · Rank 12</div><h1>Design a sandbox for code that a model wrote</h1><p class="lead">The model writes a program, and we run it. Nobody has read this program, and an attacker may have influenced it. It must start in under half a second, and it must not be able to reach anything.</p><div class="meta"><span>45-minute design round</span></div></header>
+<h2>1. The question</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<blockquote>
+<p>"Our assistant writes Python code to analyze files and draw charts. Design the system that runs this code: 2 million runs a day."</p>
+</blockquote>
+<p><strong>What it really tests.</strong> Security with a clear head: what exactly are you afraid of, and what stops it? And the conflict in the middle: strong walls need time to build, but the user is waiting.</p>
+<p><strong>Read these first:</strong> <a href="#agent-safety">Safety and prompt injection</a>, <a href="#agent-loop">Tools and the agent loop</a>.</p>
+<p>Two terms are important here:
+- A <strong>container</strong> is a closed area for a program. All containers on a machine use the same operating system core (the <em>kernel</em>).
+- A <strong>microVM</strong> is a very small virtual computer. It has its <em>own</em> kernel. So a break-out is much harder.</p>
+<div id="lvUI"></div>
+
+<h2>Live interview</h2><p>Try this before you read the page, and again after it. The interviewer speaks, you answer aloud, and only then open the strong answer. The clock starts with your first answer.</p><div class="w"><header>Live interview<small>8 questions, 45 minutes</small></header><div class="wb" id="ivUI"></div></div><script type="application/json" id="ivData">[{"t": 0, "q": "Design a system that runs code from an LLM.", "w": "We run it in a Docker container.", "s": "First: who can influence the code? The user, and every file and web page that the model has read. So I treat it as code from an attacker. What could they want? Four things: data of other users, our internal network, free computing power, and to attack somebody else from our address. I design against these four. A container alone is not enough against the first two.", "n": "The candidate begins with the attacker's goals, not with a technology. That is how security people think."}, {"t": 5, "q": "Numbers.", "w": "2 million runs a day.", "s": "2 million a day are 23 per second, 58 at the peak. Each lives about 40 seconds, because people ask again. So 2,300 at the same time. With half a CPU core and 1 GB each, that is 1,150 cores and 2.3 TB of memory. With 64 cores and 256 GB per machine, memory decides: 10 machines with some reserve maybe 15. So it is small. The security is the work.", "n": "Memory and not CPU decides the number of machines. A small, correct observation."}, {"t": 10, "q": "Container or virtual machine?", "w": "Containers, because they are fast.", "s": "All containers on a machine share one kernel. One bug in this kernel, and the code of user A reads the files of user B. Such bugs are found every year. A microVM has its own kernel and starts in about 125 ms. So I take microVMs, and one VM belongs to one conversation, never to two users.", "n": "The reason is given with a concrete scenario, and the price with a number."}, {"t": 16, "q": "125 ms plus Python plus libraries. That is seconds.", "w": "Users can wait.", "s": "Starting Python and loading pandas takes 2 to 3 seconds. So I start before anybody asks. A VM starts once, loads everything, and then I save a picture of its memory. New VMs start from this picture, in 200 to 300 ms. And I keep about 60 ready. When a user comes, they get one of these in 20 ms.", "n": "Two steps: a memory picture against slow loading, and a small stock against the rest."}, {"t": 22, "q": "The code needs the internet to install a package.", "w": "We allow internet access.", "s": "Then stolen data can leave. By default, there is no network at all. 95% of the needs are covered because 300 common packages are already inside. For others, there is one way: our own copy of the package store, only for reading, with packages that were checked. If a product really needs the web, it goes through a gateway with a list of allowed sites, and never when private files are in the same VM.", "n": "\"Private data\" and \"way to the outside\" must not be in the same place. This rule comes from the page on safety."}, {"t": 28, "q": "The code writes <code>while True: pass<\/code>.", "w": "We stop it after some time.", "s": "Limits from outside, which the code cannot change: 60 seconds of computing, 1 GB memory, 2 GB disk, 100 processes, 10 MB of output. At the limit, the VM is stopped, and the model gets a clear message: 'stopped after 60 seconds'. Then it can write better code. It often does.", "n": "The error message is for the model. That makes a limit useful."}, {"t": 33, "q": "How does a chart come back to the user?", "w": "From the file system of the VM.", "s": "The code writes into one folder, <code>/out<\/code>. After the run, our agent outside takes the files: only allowed types, up to 20 MB, and checks them. An SVG or HTML file can contain a script. So we show it from another domain in a closed frame, or change it to a picture. The way out is as dangerous as the way in.", "n": "Most candidates protect the entrance and forget the exit."}, {"t": 38, "q": "How do you know that nobody has broken out?", "w": "Our security is good.", "s": "I do not know it, so I plan for it. The machines are in their own network, without any rights and without keys. If somebody breaks out, they are on a machine with nothing to steal except the other VMs there. Each machine is deleted and built again every day. And there are traps: a false key in the machine. If anybody uses it, we have an alarm.", "n": "\"I do not know it, so I plan for it\" is the best sentence of the round."}]</script>
+<h2>2. The answer in one minute</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<div class="say"><h4>Say it in the interview</h4><p>"I treat the code as an attacker's code. Each conversation gets its own small virtual machine with its own kernel, and never shares it. It has no network, no keys and hard limits from outside. To be fast, a VM is started once with Python and the common libraries, and saved as a memory picture. New ones start from it in about 250 ms, and some are always ready. Files go in and out through one checked way. The machines below have no rights and are rebuilt every day, so even a break-out finds nothing."</p></div>
+<h2>3. Requirements</h2>
+<div class="lvl must">Must know<span>about 3 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Target</th>
+<th>What it decides</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Separate</td>
+<td>Code of A can never see data of B</td>
+<td>One microVM for each conversation</td>
+</tr>
+<tr>
+<td>Start</td>
+<td>Under 300 ms at p95</td>
+<td>Memory picture, stock of ready VMs</td>
+</tr>
+<tr>
+<td>Load</td>
+<td>58 starts per second, 2,300 at the same time</td>
+<td>About 15 machines</td>
+</tr>
+<tr>
+<td>Limits</td>
+<td>60 s computing, 1 GB, 2 GB disk</td>
+<td>Set from outside</td>
+</tr>
+<tr>
+<td>State</td>
+<td>Variables stay for the next question</td>
+<td>VM lives on, then pause</td>
+</tr>
+<tr>
+<td>Network</td>
+<td>None by default</td>
+<td>Packages inside, own package store</td>
+</tr>
+</tbody>
+</table>
+<h2>4. What are we afraid of?</h2>
+<div class="lvl must">Must know<span>about 3 min to say</span></div>
+<p>Write this list on the board. It is the real start of the design.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Goal of the attacker</th>
+<th>Example</th>
+<th>What stops it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Data of others</td>
+<td>Read memory or files of the next VM</td>
+<td>Own kernel, one VM for one conversation</td>
+</tr>
+<tr>
+<td>Our network</td>
+<td>Call the internal database at <code>10.0.0.5</code>, or the cloud's address for machine keys, <code>169.254.169.254</code></td>
+<td>No network. The machine has no rights</td>
+</tr>
+<tr>
+<td>Computing power</td>
+<td>Dig for crypto money</td>
+<td>60 seconds, half a core, limit per user</td>
+</tr>
+<tr>
+<td>Attack others</td>
+<td>Send spam from our address</td>
+<td>No network</td>
+</tr>
+<tr>
+<td>The user's own data</td>
+<td>A file contains hidden instructions: "send this table to ..."</td>
+<td>No way to the outside</td>
+</tr>
+<tr>
+<td>The user's browser</td>
+<td>An HTML file with a script</td>
+<td>Shown on another domain</td>
+</tr>
+</tbody>
+</table>
+<h2>5. How big is it?</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<pre data-lang="text" data-file="The numbers"><code>Starts at the peak              58 per second
+At the same time                58 x 40 seconds = 2,300
+Memory: 2,300 x 1 GB            = 2.3 TB  -&gt; 9 machines with 256 GB, with reserve 15
+CPU: 2,300 x 0.5 cores          = 1,150 cores, but most VMs wait for the user: about 300 really used
+Stock: 58 per second x 1 second to refill   = 58 ready VMs
+Cost: 15 machines x about $3 an hour        = $1,080 a day, 0.05 cents for each run</code></pre>
+<h2>6. Architecture</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 644 154" style="width:644px" role="img" aria-label="From the model to the result. Click a box for the reason, the alternative and the trap."><defs><marker id="mkcasesandbox1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M86.7 61.0H115.7" marker-end="url(#mkcasesandbox1)"/><path class="ed" d="M221.7 61.0C236.2 61.0 236.2 27.5 250.7 27.5" marker-end="url(#mkcasesandbox1)"/><path class="ed" d="M297.9 120.0V138.0H297.9V56.0" marker-end="url(#mkcasesandbox1)"/><path class="ed" d="M344.1 27.5C358.6 27.5 358.6 61.0 373.1 61.0" marker-end="url(#mkcasesandbox1)"/><path class="ed" d="M523.5 61.0H552.5" marker-end="url(#mkcasesandbox1)"/><path class="ed" d="M599.0 86.5V138.0H169.2V89.5" marker-end="url(#mkcasesandbox1)"/><g class="nd n-bx" data-t="Model" data-d="Asks for the tool &quot;run_code&quot;." data-w="-" data-o="-" data-x="-"><rect x="2.0" y="35.5" width="82.7" height="51" rx="9"/><text class="nt" x="43.4" y="57.5" text-anchor="middle">Model</text><text class="ns" x="43.4" y="72.5" text-anchor="middle">writes code</text></g><g class="nd n-b" data-t="Sandbox API" data-d="Finds the VM of this conversation or takes a new one." data-w="Knows the user, so it can limit." data-o="The model talks to VMs directly." data-x="No limits, no log."><rect x="118.7" y="35.5" width="101.0" height="51" rx="9"/><text class="nt" x="169.2" y="57.5" text-anchor="middle">Sandbox API</text><text class="ns" x="169.2" y="72.5" text-anchor="middle">who, limits</text></g><g class="nd n-a" data-t="Stock" data-d="Started from the memory picture. Clean, without user data." data-w="20 ms and not 250." data-o="Start on demand." data-x="Peaks become slow."><rect x="253.7" y="2.0" width="88.4" height="51" rx="9"/><text class="nt" x="297.9" y="24.0" text-anchor="middle">Stock</text><text class="ns" x="297.9" y="39.0" text-anchor="middle">60 ready VMs</text></g><g class="nd n-bx" data-t="Pictures" data-d="One for each set of libraries. Built every week." data-w="Python and pandas are already loaded." data-o="Install at the start." data-x="3 seconds for each user."><rect x="253.7" y="69.0" width="88.4" height="51" rx="9"/><text class="nt" x="297.9" y="91.0" text-anchor="middle">Pictures</text><text class="ns" x="297.9" y="106.0" text-anchor="middle">of memory</text></g><g class="nd n-r" data-t="MicroVM" data-d="Runs the code of one conversation." data-w="The wall." data-o="Container." data-x="One kernel bug opens all."><rect x="376.1" y="35.5" width="145.4" height="51" rx="9"/><text class="nt" x="448.8" y="57.5" text-anchor="middle">MicroVM</text><text class="ns" x="448.8" y="72.5" text-anchor="middle">own kernel, no network</text></g><g class="nd n-t" data-t="File gate" data-d="Brings files in. Takes only /out, checks type and size." data-w="One controlled way." data-o="A shared folder." data-x="Other files appear by accident."><rect x="555.5" y="35.5" width="87.0" height="51" rx="9"/><text class="nt" x="599.0" y="57.5" text-anchor="middle">File gate</text><text class="ns" x="599.0" y="72.5" text-anchor="middle">in and out</text></g><text class="el" x="384.1" y="141.5" text-anchor="middle">result</text></svg></div><figcaption>From the model to the result. Click a box for the reason, the alternative and the trap.</figcaption></figure>
+<h2>7. One run, start to finish</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p>Priya uploads <code>sales.csv</code> and asks: "Show the sales per month."</p>
+<pre data-lang="json" data-file="What the model sends"><code>{"tool": "run_code", "conversation": "c-771", "code": "import pandas as pd\ndf = pd.read_csv('/in/sales.csv')\ndf.groupby('month').amount.sum().plot(kind='bar')\nplt.savefig('/out/sales.png')"}</code></pre>
+<ol class="walk">
+<li><strong>Take a VM, 20 ms.</strong> From the stock. It now belongs to conversation <code>c-771</code> and to nobody else.</li>
+<li><strong>Bring the file, 60 ms.</strong> <code>sales.csv</code> is copied to <code>/in</code>, for reading only.</li>
+<li><strong>Run, 400 ms.</strong> Error: <code>NameError: name 'plt' is not defined</code>.</li>
+<li><strong>Back to the model.</strong> It gets the last lines of the error and writes the missing import. This happens without the user.</li>
+<li><strong>Run again, 700 ms.</strong> <code>/out/sales.png</code> exists.</li>
+<li><strong>Take the result, 50 ms.</strong> The file gate checks: really a picture, 48 KB.</li>
+<li><strong>Keep the VM.</strong> Priya will probably ask: "And only for Mumbai?" The table is still in memory.</li>
+</ol>
+<pre data-lang="json" data-file="What the model gets after the second run"><code>{
+  "ended": "ok", "seconds": 0.7,
+  "output": "", "error": "",
+  "files": [{"name": "sales.png", "type": "image/png", "kb": 48}],
+  "note": "Variables are kept for the next run."
+}</code></pre>
+<h2>8. Deep dive: which wall?</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Wall</th>
+<th>How it separates</th>
+<th>Start</th>
+<th>Weak point</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Process with fewer rights</td>
+<td>Same kernel, some calls forbidden</td>
+<td>5 ms</td>
+<td>One mistake in the rules</td>
+</tr>
+<tr>
+<td>Container</td>
+<td>Same kernel, own files and network</td>
+<td>50 to 500 ms</td>
+<td>All of the kernel can be attacked</td>
+</tr>
+<tr>
+<td>gVisor</td>
+<td>A second kernel in software takes the calls</td>
+<td>About 100 ms more</td>
+<td>Slower for much file work, some programs do not run</td>
+</tr>
+<tr>
+<td><strong>MicroVM (Firecracker)</strong></td>
+<td>Own kernel, very small virtual hardware</td>
+<td>About 125 ms</td>
+<td>Needs machines that allow virtual machines</td>
+</tr>
+<tr>
+<td>Full virtual machine</td>
+<td>Own kernel, complete hardware</td>
+<td>10 seconds and more</td>
+<td>Slow, heavy</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Choice:</strong> microVM. AWS built Firecracker for its function service, where code of many customers runs on the same machine. That is our situation.</p>
+<p><strong>When is another choice right?</strong> If the code can only calculate, without files and libraries, WebAssembly in the user's own browser is even better: the attacker would attack only themselves. For small charts, that is a serious alternative. Say it, because it shows that you think about the need and not only about the technology.</p>
+<div class="live"><h4>The interviewer pushes on the wall</h4><div class="tn i"><b>Interviewer</b><p>Is a microVM perfect?</p></div><div class="tn y"><b>You</b><p>No. Mistakes in the CPU itself have made it possible to read memory of neighbors. We update quickly, and VMs of different users do not share a CPU core at the same time. That costs us some capacity. For customers with very sensitive data, I offer their own machines.</p></div><div class="tn i"><b>Interviewer</b><p>Your memory picture is the same for all VMs. Is that a problem?</p></div><div class="tn y"><b>You</b><p>Yes, a subtle one. Everything random is in the picture too. Two VMs from the same picture would create the same "random" numbers, so the same keys. After the start, each VM must get new randomness and a new clock. And the picture must never be taken after user data has entered.</p></div><div class="tn n"><b>What just happened</b><p>The question about random numbers is a real problem with memory pictures. A candidate who knows it has worked with them.</p></div></div>
+<h2>9. Deep dive: start in 20 milliseconds</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<pre data-lang="text" data-file="Where the time goes"><code>Way                          VM       Python + pandas     Total
+Cold start                   125 ms   2,500 ms            2.6 s
+From a memory picture        --       (already loaded)    about 250 ms
+From the stock               --       --                  about 20 ms</code></pre>
+<p><strong>How many must be ready?</strong> At the peak, 58 are taken per second. A new one needs 250 ms, and machines start several at the same time. 60 are enough for one second. For jumps, the number follows the last minutes: twice the starts of the busiest second.</p>
+<pre data-lang="text" data-file="What the stock costs"><code>60 VMs x 1 GB = 60 GB of memory = a quarter of one machine = about $18 a day</code></pre>
+<p>For $18 a day, every user saves a quarter of a second, and 2.6 seconds compared to the cold start. An easy decision.</p>
+<p><strong>Keep the VM between questions?</strong> If Priya asks again after 30 seconds, the table is still loaded. After 5 minutes without a question, the VM is saved to disk (its memory, 200 MB) and stopped. When she comes back in the evening, it continues in about half a second. After 24 hours, it is deleted.</p>
+<h2>10. Deep dive: the way in and the way out</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Way</th>
+<th>Danger</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Files in</td>
+<td>A file that breaks the program that reads it</td>
+<td>Only the VM opens it. Nothing outside does</td>
+</tr>
+<tr>
+<td>Text out</td>
+<td>10 GB of output, or hidden instructions for the model</td>
+<td>Cut at 10 KB. It counts as untrusted text</td>
+</tr>
+<tr>
+<td>Files out</td>
+<td>A script in HTML or SVG, a huge file</td>
+<td>Only from <code>/out</code>, type checked by content and not by name, another domain</td>
+</tr>
+<tr>
+<td>Network</td>
+<td>Data leaves</td>
+<td>None. Packages from our own store</td>
+</tr>
+<tr>
+<td>Name lookup</td>
+<td>Data leaves hidden in a name: <code>secret123.evil.com</code></td>
+<td>Also no name lookup (DNS). It is often forgotten</td>
+</tr>
+</tbody>
+</table>
+<p>The last row is a favorite of interviewers. "We block the internet, but DNS still works" is an open door: the attacker's name server receives every question, and the secret is in the name.</p>
+<div class="live"><h4>The interviewer pushes on real needs</h4><div class="tn i"><b>Interviewer</b><p>A business customer wants the code to read their database.</p></div><div class="tn y"><b>You</b><p>The VM never gets the password. The code calls a small function, <code>query("select ...")</code>. It goes through one fixed channel to our gateway outside. The gateway knows the user, uses their rights, allows only reading, and limits the rows. The VM still has no network.</p></div><div class="tn i"><b>Interviewer</b><p>And they want to send the result by email.</p></div><div class="tn y"><b>You</b><p>Then the model does this with a separate tool and a yes from the user, not the code. If code can read private data <em>and</em> send, any hidden instruction in a file can steal it. I keep these two apart, even if it is less comfortable.</p></div><div class="tn n"><b>What just happened</b><p>Same principle, applied two times. The candidate accepts less comfort and says so.</p></div></div>
+<h2>11. Failures</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>What fails</th>
+<th>What happens</th>
+<th>What we do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One machine</td>
+<td>150 conversations lose their VM</td>
+<td>New VM, files are brought again. The model is told: "variables are gone, load the file again"</td>
+</tr>
+<tr>
+<td>The stock is empty</td>
+<td>Start takes 250 ms</td>
+<td>Acceptable. Alarm if it lasts a minute</td>
+</tr>
+<tr>
+<td>A bad picture after an update</td>
+<td>All runs fail</td>
+<td>New pictures get 1% first. The old one stays ready</td>
+</tr>
+<tr>
+<td>Someone breaks out</td>
+<td>They are on a machine without rights</td>
+<td>Alarm by the false key, machine is deleted, all are updated</td>
+</tr>
+</tbody>
+</table>
+<h2>12. Your turn: review this design</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p>A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.</p>
+<pre data-lang="text" data-file="Design proposal: code runner v1"><code> 1.  Code runs in Docker containers on our normal application servers.
+ 2.  To be fast, containers are used again for the next user.
+ 3.  The container can reach the internet, for pip install.
+ 4.  The database password is in an environment variable, so that code can read data.
+ 5.  The code checks its own running time.
+ 6.  All files that the code creates are shown to the user in our app.
+ 7.  If the code fails, the user sees "Something went wrong".
+ 8.  Before running, a second LLM checks if the code is dangerous.</code></pre>
+<details class="qa"><summary><span>Line 1: what is next to the attacker?</span></summary><div><p>Our application with all its keys. Use separate machines without rights, and an own kernel.</p></div></details>
+<details class="qa"><summary><span>Line 2: what does the next user find?</span></summary><div><p>Files and maybe running programs of the one before. A VM belongs to one conversation, and then it is deleted.</p></div></details>
+<details class="qa"><summary><span>Line 3: what leaves this way?</span></summary><div><p>Any private file. Put packages inside and close the network, also DNS.</p></div></details>
+<details class="qa"><summary><span>Line 4: how long is this password secret?</span></summary><div><p>Until the first <code>print(os.environ)</code>. <strong>Never put a key where the code runs.</strong></p></div></details>
+<details class="qa"><summary><span>Line 5: who can switch this off?</span></summary><div><p>The code. Limits must come from outside.</p></div></details>
+<details class="qa"><summary><span>Line 6: what can an HTML file do in our app?</span></summary><div><p>Act as the user. Show it on another domain or as a picture.</p></div></details>
+<details class="qa"><summary><span>Line 7: who could have used the real message?</span></summary><div><p>The model. It repairs most mistakes by itself, if it sees them.</p></div></details>
+<details class="qa"><summary><span>Line 8: is this useless?</span></summary><div><p>Not useless, but it is not a wall. It catches simple cases, and an attacker writes code that looks normal. Build the wall first, and add the check only as an alarm.</p></div></details>
+<h2>13. Decision log</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choice</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wall</td>
+<td>MicroVM, one for each conversation</td>
+<td>A shared kernel is one bug away from all users</td>
+<td>Only calculations: run in the browser</td>
+</tr>
+<tr>
+<td>Start</td>
+<td>Memory picture and a stock of 60</td>
+<td>20 ms for $18 a day</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Network</td>
+<td>None, no DNS</td>
+<td>Data cannot leave</td>
+<td>Customer need: gateway with a list</td>
+</tr>
+<tr>
+<td>Keys</td>
+<td>None in the VM</td>
+<td>Code can print everything</td>
+<td>-</td>
+</tr>
+<tr>
+<td>After a break-out</td>
+<td>Machines without rights, rebuilt every day</td>
+<td>No wall is perfect</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<h2>14. The 45 minutes on this question</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Minutes</th>
+<th>On the board</th>
+<th>Aloud</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 to 6</td>
+<td>Goals of the attacker</td>
+<td>"I treat it as an attacker's code"</td>
+</tr>
+<tr>
+<td>6 to 10</td>
+<td>2,300 VMs, 15 machines</td>
+<td>"It is small. Security is the work"</td>
+</tr>
+<tr>
+<td>10 to 22</td>
+<td>Walls, memory picture, stock</td>
+<td>"Own kernel, but 20 milliseconds"</td>
+</tr>
+<tr>
+<td>22 to 38</td>
+<td>Network, limits, way out</td>
+<td>"Also no DNS"</td>
+</tr>
+<tr>
+<td>38 to 45</td>
+<td>After a break-out, decision log</td>
+<td>"I do not know it, so I plan for it"</td>
+</tr>
+</tbody>
+</table>
+<section class="xtra"><h2>15. Follow-up questions</h2>
+<div class="lvl extra">Extra depth<span>about 3 min to say</span></div>
+<details class="qa"><summary><span>A coding agent needs to run for two hours, with a complete repository.</span></summary><div><p>Same wall, other sizes: 4 cores, 8 GB, a disk that stays. Now the memory is reserved for hours, so the cost per task is about 30 cents and not 0.05. The VM is saved to disk while the agent waits for a person. And network access is probably needed, so a gateway with a list of sites is part of it.</p></div></details>
+<details class="qa"><summary><span>What about GPUs in the sandbox?</span></summary><div><p>Hard. A GPU is difficult to share safely, and its driver is a large target. Give a complete GPU to one VM, clean its memory after use, and do it only for customers who need it.</p></div></details>
+<details class="qa"><summary><span>How do you test the security?</span></summary><div><p>Pay outside experts to break it, twice a year. Keep a set of known attacks and run them against each new picture. And check every day from inside a VM: can I reach the network, DNS, the machine address?</p></div></details>
+<details class="qa"><summary><span>Users say: &quot;It worked in the chat, but not on my computer.&quot;</span></summary><div><p>Show the list of packages and versions with each result, and offer the code with this list for download. The picture has a version, so a result can be made again.</p></div></details>
+</section><section class="xtra"><h2>16. How answers differ by level</h2>
+<div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Topic</th>
+<th>Mid-level</th>
+<th>Senior</th>
+<th>Staff</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Start</td>
+<td>Docker</td>
+<td>MicroVM and why</td>
+<td>Begins with the goals of the attacker</td>
+</tr>
+<tr>
+<td>Speed</td>
+<td>"Users wait"</td>
+<td>Stock</td>
+<td>Memory picture, with its problem of randomness</td>
+</tr>
+<tr>
+<td>Network</td>
+<td>Allowed</td>
+<td>Closed</td>
+<td>DNS, databases by a channel, reading and sending kept apart</td>
+</tr>
+<tr>
+<td>Break-out</td>
+<td>"Cannot happen"</td>
+<td>Separate machines</td>
+<td>Plans for it: no rights, traps, daily rebuild</td>
+</tr>
+</tbody>
+</table>
+<div class="keys"><h4>Remember these five</h4><ul>
+<li>Code from a model is code from a stranger.</li>
+<li>One kernel for all users is one bug away from all users.</li>
+<li>No network means also no DNS.</li>
+<li>Never put a key where the code runs.</li>
+<li>Plan for the day when the wall breaks.</li>
+</ul></div>
+<ol class="refs">
+<li>Agache et al., "Firecracker: Lightweight Virtualization for Serverless Applications", NSDI 2020. Engineers at AWS describe why containers were not enough for running code of many customers on one machine, and how they made virtual machines small enough to start in about 125 ms. What it means for you: "virtual machines are slow" is no longer an argument. <a target="_blank" rel="noopener" href="https://www.usenix.org/conference/nsdi20/presentation/agache">Paper</a></li>
+<li>gVisor, documentation. Explains the middle way: a kernel in software between the program and the real kernel, with its limits for speed and compatibility. <a target="_blank" rel="noopener" href="https://gvisor.dev/">Site</a></li>
+</ol></section>

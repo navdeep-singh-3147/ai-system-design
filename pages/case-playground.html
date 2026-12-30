@@ -1,0 +1,373 @@
+<header class="ph"><div class="eb">Cases · Rank 5</div><h1>Design a prompt playground</h1><p class="lead">A page where people write a prompt, try it on several models, compare, save versions and share. It looks like a simple form. The interesting parts are versions, streams and trust.</p><div class="meta"><span>45-minute design round</span></div></header>
+<h2>1. The question</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<blockquote>
+<p>"Design a playground where users can write prompts, run them on different models, compare the results, save them and share them."</p>
+</blockquote>
+<p><strong>What it really tests.</strong> This is a product question. The interviewer wants to see if you ask what users do, design clear data and a clean API, and handle details such as "what exactly did I run last Tuesday?". The model is only a service that you call.</p>
+<p><strong>Read these first:</strong> <a href="#streaming">Streaming</a>, <a href="#agent-memory">Context and memory</a>. The word <em>case</em> below means a test input, as on the page <a href="#evaluation">Evaluation</a>.</p>
+<div id="lvUI"></div>
+
+<h2>Live interview</h2><p>Try this before you read the page, and again after it. The interviewer speaks, you answer aloud, and only then open the strong answer. The clock starts with your first answer.</p><div class="w"><header>Live interview<small>8 questions, 45 minutes</small></header><div class="wb" id="ivUI"></div></div><script type="application/json" id="ivData">[{"t": 0, "q": "Design a prompt playground.", "w": "A text box, a send button, and we call the model.", "s": "Who is it for? ... Developers who want to use the prompt in their product later. Then the real product is not the text box. It is the way from a first idea to a prompt that runs in production: try, compare, save, share, use by API. So a prompt is a thing with versions, like code, and each run must be repeatable.", "n": "The candidate found the real product with one question. Everything later follows from \"like code\"."}, {"t": 5, "q": "How large?", "w": "Millions of users, so we need sharding.", "s": "100,000 people a day with 20 runs are 2 million runs, 23 per second, about 70 at the peak. Many compare two or three models, so 150 model calls per second. A run is about 10 KB of text, so 20 GB a day, 7 TB a year. One normal database for prompts, and cheap storage for the texts of old runs. This is not a large system. So I spend my time on the data model and on the user's experience.", "n": "A strong candidate also says when something is small."}, {"t": 10, "q": "Show me the data model.", "w": "A table 'prompts' with id, text and user.", "s": "Three things. A <em>prompt<\/em> has a name and an owner. A <em>version<\/em> belongs to a prompt and never changes: text, variables, model, settings. A <em>run<\/em> belongs to a version and stores the exact input, the answer, tokens, time and cost. If you press save, a new version appears. If you run without saving, there is a hidden draft version. So for every answer, I can show exactly what made it.", "n": "The hidden draft version is the detail that shows experience: people run 30 times before they save once."}, {"t": 17, "q": "The user compares three models side by side. What happens?", "w": "The browser calls three APIs.", "s": "Then our keys would be in the browser. No. The browser sends one request: this version, these inputs, three models. The server creates three runs and starts three model calls. All three streams come back on one connection, each piece marked with its run. If one model fails, the two others continue, and the failed one shows a button 'try again'.", "n": "Keys, one connection, partial failure. Three good points in a short answer."}, {"t": 23, "q": "Same prompt, same model, same settings. Yesterday it was good, today it is different. The user is angry.", "w": "Models are random.", "s": "There are three possible reasons, and the page should show which one it is. One: chance. With temperature above 0, answers differ, and even at 0 small differences remain, because of how batches are calculated. Two: the model name 'medium' points to a new version. So we store the exact version and show 'the model was updated on Monday'. Three: a file or a variable has changed. We store a copy of every input. And there is a button 'run ten times' that shows how stable the prompt is.", "n": "The candidate turns an angry user into a feature."}, {"t": 30, "q": "A user shares a prompt by link.", "w": "We create a public URL.", "s": "First question: what is in it? A prompt often contains a real email or a customer's name in the inputs. So sharing asks: only the prompt, or also the runs? The default is only the prompt. The link shows one fixed version. And the reader runs it on their own account, so that a link on a popular page does not cost the owner $5,000.", "n": "\"Who pays for the run?\" is a question that most candidates forget."}, {"t": 35, "q": "How does the prompt get into production?", "w": "They copy the text into their code.", "s": "Many will. We offer a better way: the code calls a name, 'refund-answer, label production'. The label points to version 14. To release version 15, they move the label, and to go back, they move it back. The code keeps a copy in memory, so if our service is down, their product still works with the last version.", "n": "The playground must never be able to stop somebody's product. The candidate said it without being asked."}, {"t": 40, "q": "How do people find out if version 15 is really better?", "w": "They try some examples.", "s": "They save inputs as cases, up to a few hundred. One click runs 14 and 15 on all of them, and shows won and lost. That is a small version of the evaluation platform. For the start, I would build only this: a table with inputs, two columns with answers, and a thumb up or down.", "n": "The candidate knows the big solution and proposes the small one."}]</script>
+<h2>2. The answer in one minute</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<div class="say"><h4>Say it in the interview</h4><p>"A prompt is like code. It has versions that never change, and each run stores the version, the exact model, the input and the answer. The browser sends one request, and the server starts one call for each model and sends all streams back on one connection. Keys stay on the server. A shared link shows one fixed version, without private inputs, and the reader pays for their own runs. In production, the code asks for a label, such as 'production', and keeps a copy. So a release is only a moved label, and our failure never stops their product."</p></div>
+<h2>3. Requirements</h2>
+<div class="lvl must">Must know<span>about 3 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Target</th>
+<th>What it decides</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>First word</td>
+<td>Under 1 second</td>
+<td>Streams, a short way to the models</td>
+</tr>
+<tr>
+<td>Compare</td>
+<td>Up to 4 models at once</td>
+<td>One request, several runs</td>
+</tr>
+<tr>
+<td>Repeat</td>
+<td>Any run can be shown again exactly</td>
+<td>Versions that never change, copies of inputs</td>
+</tr>
+<tr>
+<td>Do not lose work</td>
+<td>No typed text is lost when the browser closes</td>
+<td>Draft saved every 2 seconds</td>
+</tr>
+<tr>
+<td>Share</td>
+<td>By link, with clear rights</td>
+<td>One version, no private data by default</td>
+</tr>
+<tr>
+<td>Production use</td>
+<td>Our failure does not stop them</td>
+<td>Label, copy in memory</td>
+</tr>
+<tr>
+<td>Cost</td>
+<td>A user cannot spend more than they want</td>
+<td>Estimate before, limit per day</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Not in this round:</strong> training of models, long agents, a marketplace. Say it aloud.</p>
+<h2>4. How big is it?</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<pre data-lang="text" data-file="The numbers"><code>100,000 people x 20 runs             = 2 million a day, 23 per second, 70 at the peak
+1.5 to 2 models for each run         = up to 150 model calls per second
+Open streams: 150 x 10 seconds       = 1,500. One server could hold them
+Storage: 2 million x 10 KB           = 20 GB a day, 7.3 TB a year
+Prompts: 1 million people x 30 x 5 KB = 150 GB</code></pre>
+<p><strong>So what?</strong> One database with a copy, three servers, and file storage. Say "this is small" with confidence. The interviewer now wants to see quality and not size.</p>
+<h2>5. Architecture</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 636 122" style="width:636px" role="img" aria-label="The playground. Click a box for the reason, the alternative and the trap."><defs><marker id="mkcaseplayground1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M109.5 61.0H138.5" marker-end="url(#mkcaseplayground1)"/><path class="ed" d="M294.6 61.0C309.1 61.0 309.1 27.5 323.6 27.5" marker-end="url(#mkcaseplayground1)"/><path class="ed" d="M294.6 61.0C309.1 61.0 309.1 94.5 323.6 94.5" marker-end="url(#mkcaseplayground1)"/><path class="ed" d="M491.1 27.5H520.1" marker-end="url(#mkcaseplayground1)"/><path class="ed" d="M294.6 61.0C407.4 61.0 407.4 94.5 520.1 94.5" marker-end="url(#mkcaseplayground1)"/><g class="nd n-bx" data-t="Browser" data-d="Saves a draft every 2 seconds. Shows up to four streams." data-w="Feels like an editor." data-o="Send each letter." data-x="Too many writes."><rect x="2.0" y="35.5" width="105.5" height="51" rx="9"/><text class="nt" x="54.8" y="57.5" text-anchor="middle">Browser</text><text class="ns" x="54.8" y="72.5" text-anchor="middle">editor, streams</text></g><g class="nd n-b" data-t="Playground API" data-d="Checks rights and limits, fills in the variables, creates the runs." data-w="Keys and rules stay on the server." data-o="Call models from the browser." data-x="Everybody can read the key."><rect x="141.5" y="35.5" width="151.1" height="51" rx="9"/><text class="nt" x="217.1" y="57.5" text-anchor="middle">Playground API</text><text class="ns" x="217.1" y="72.5" text-anchor="middle">prompts, versions, runs</text></g><g class="nd n-t" data-t="Model gateway" data-d="Translates to each provider, counts tokens, retries." data-w="A new model is one new adapter." data-o="Provider code everywhere." data-x="Each new model changes ten files."><rect x="326.6" y="2.0" width="162.5" height="51" rx="9"/><text class="nt" x="407.9" y="24.0" text-anchor="middle">Model gateway</text><text class="ns" x="407.9" y="39.0" text-anchor="middle">one way to all models</text></g><g class="nd n-a" data-t="Database" data-d="Small and important." data-w="Transactions for versions and labels." data-o="Put runs here too." data-x="The large table makes everything slow."><rect x="326.6" y="69.0" width="162.5" height="51" rx="9"/><text class="nt" x="407.9" y="91.0" text-anchor="middle">Database</text><text class="ns" x="407.9" y="106.0" text-anchor="middle">prompts, versions, labels</text></g><g class="nd n-r" data-t="Models" data-d="Give a stream." data-w="-" data-o="-" data-x="-"><rect x="523.1" y="2.0" width="111.2" height="51" rx="9"/><text class="nt" x="578.7" y="24.0" text-anchor="middle">Models</text><text class="ns" x="578.7" y="39.0" text-anchor="middle">own and external</text></g><g class="nd n-a" data-t="File storage" data-d="Large and seldom read." data-w="Cheap." data-o="Keep forever." data-x="Private data stays for years."><rect x="523.1" y="69.0" width="111.2" height="51" rx="9"/><text class="nt" x="578.7" y="91.0" text-anchor="middle">File storage</text><text class="ns" x="578.7" y="106.0" text-anchor="middle">texts of runs</text></g></svg></div><figcaption>The playground. Click a box for the reason, the alternative and the trap.</figcaption></figure>
+<h2>6. One comparison, start to finish</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p>Priya tests a prompt that writes answers to refund questions. She wants to compare two models.</p>
+<pre data-lang="json" data-file="1. What the browser sends"><code>{
+  "prompt": "refund-answer",
+  "draft": {
+    "system": "You answer for the Kiran shop. Use only the rules below.\n{{rules}}",
+    "user": "{{question}}",
+    "settings": {"temperature": 0.2, "max_tokens": 300}
+  },
+  "variables": {"rules": "Refund within 7 days ...", "question": "Phone broken on day 5. What now?"},
+  "models": ["medium", "small"]
+}</code></pre>
+<ol class="walk">
+<li><strong>Check.</strong> Are all variables filled? <code>{{rules}}</code> and <code>{{question}}</code>, yes. If one is missing, the page says so before anything costs money.</li>
+<li><strong>Estimate.</strong> 620 tokens in, at most 300 out, two models: at most $0.0007. Under the limit of the user.</li>
+<li><strong>Store.</strong> A hidden draft version <code>v14-draft-7</code>, and two runs with the state "running".</li>
+<li><strong>Call.</strong> Both models at the same time. <code>medium</code> means today <code>medium-2026-11</code>. The exact name is stored.</li>
+<li><strong>Stream.</strong> One connection carries both answers.</li>
+<li><strong>Finish.</strong> Tokens, time and cost are written to each run.</li>
+</ol>
+<pre data-lang="text" data-file="2. What comes back on one connection"><code>{"run": "r1", "seq": 1, "text": "I am sorry"}
+{"run": "r2", "seq": 1, "text": "You can"}
+{"run": "r2", "seq": 2, "text": " send it back"}
+{"run": "r1", "seq": 2, "text": " that your phone"}
+{"run": "r2", "end": "done", "first_word_ms": 210, "total_ms": 1900, "tokens": {"in": 620, "out": 84}, "cost": 0.00006}
+{"run": "r1", "end": "error", "why": "model is overloaded", "try_again": true}</code></pre>
+<p>Run 1 failed in the middle. The page keeps the text that has arrived, marks it as not complete, and offers "try again" for this one only.</p>
+<h2>7. Deep dive: versions</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<p><strong>The problem.</strong> Priya says: "Last Tuesday I had a perfect answer. How do I get it back?"</p>
+<pre data-lang="text" data-file="The three tables"><code>prompt    id, name, owner, team
+version   id, prompt_id, number, content (never changes), author, note, created
+run       id, version_id, exact_model, inputs, answer, tokens, time, cost, created
+label     prompt_id, name ("production"), version_id, moved_by, moved_at</code></pre>
+<table class="stack">
+<thead>
+<tr>
+<th>Question of the user</th>
+<th>How the data answers it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"What did I run on Tuesday?"</td>
+<td>Runs of the user, by date. Each knows its version</td>
+</tr>
+<tr>
+<td>"What is different between 12 and 14?"</td>
+<td>Both texts are stored, so the page shows the lines that changed</td>
+</tr>
+<tr>
+<td>"Who changed production?"</td>
+<td>The history of the label</td>
+</tr>
+<tr>
+<td>"Go back!"</td>
+<td>Move the label from 15 to 14. One row, one second</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Two people edit at the same time.</strong> Priya and Arun both start from version 14. Priya saves: version 15. Arun saves: his request says "based on 14". The server sees that 15 exists. It does not overwrite, and it does not refuse. It saves version 16 with the note "based on 14", and shows both a comparison. For a tool of this size, this is enough. Editing together live, like in a shared document, is much more work, and few people ask for it.</p>
+<div class="live"><h4>The interviewer pushes on versions</h4><div class="tn i"><b>Interviewer</b><p>Each run without saving makes a hidden version. Does that not fill the database?</p></div><div class="tn y"><b>You</b><p>The same content gets the same id, because the id is made from the content. So 30 runs without a change are one version. Drafts without a name are deleted after 30 days, together with their runs, except the ones the user has marked.</p></div><div class="tn i"><b>Interviewer</b><p>The rules text is 50 pages long and is in every run.</p></div><div class="tn y"><b>You</b><p>Then I store it once, as a file with its own id, and the run points to it. The run is still exact, because the file never changes. A new text is a new file.</p></div><div class="tn i"><b>Interviewer</b><p>Why not simply use Git?</p></div><div class="tn y"><b>You</b><p>For teams of developers, an export to Git is good. But most users here are not developers, and they need "production" to change without a code release. The idea is the same as Git, though: content that never changes, and names that point to it.</p></div><div class="tn n"><b>What just happened</b><p>Each answer is concrete. The comparison with Git shows that the candidate knows where the idea comes from.</p></div></div>
+<h2>8. Deep dive: sharing and safety</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Risk</th>
+<th>Example</th>
+<th>What we do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Private data in a shared link</td>
+<td>The input contains a real customer email</td>
+<td>Share only the prompt by default. If runs are included, show them first</td>
+</tr>
+<tr>
+<td>The owner pays for everybody</td>
+<td>A link is posted in a forum, 50,000 runs</td>
+<td>The reader's account pays. Without an account: read only</td>
+</tr>
+<tr>
+<td>A dangerous page</td>
+<td>An answer contains HTML with a script</td>
+<td>Show text and safe formatting only, never run what a model writes</td>
+</tr>
+<tr>
+<td>Free model for others</td>
+<td>Someone uses a script to get free answers</td>
+<td>Limits per account, a check at sign-up</td>
+</tr>
+<tr>
+<td>Company rules</td>
+<td>A prompt with secrets leaves the company</td>
+<td>A team can switch off public links</td>
+</tr>
+</tbody>
+</table>
+<p>The third row is a real attack: a prompt asks the model to write a page that sends the reader's session to somebody. If our page shows this as HTML, the reader's account is stolen. If the user wants to <em>see</em> a web page that the model wrote, it runs on a different domain, in a closed frame.</p>
+<h2>9. Deep dive: use in production</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<pre data-lang="text" data-file="How the customer&#x27;s code uses it"><code>on start:            get "refund-answer / production" -&gt; version 14, keep it in memory and on disk
+every 60 seconds:    has the label moved? yes -&gt; load version 15
+playground is down:  continue with the last version
+each answer:         log "refund-answer v14", so that quality can be connected to a version</code></pre>
+<p><strong>The model call does not go through the playground.</strong> The code takes only the prompt from us and calls the model itself. If all calls went through us, we would be a new part that can fail in the product of each customer, and we would add time.</p>
+<div class="live"><h4>The interviewer pushes on releases</h4><div class="tn i"><b>Interviewer</b><p>Somebody moves the label by mistake. All customers get a bad prompt.</p></div><div class="tn y"><b>You</b><p>Three protections. Only some people may move "production". The page shows the difference and the results on the saved cases before the click. And a label can be moved for 5% first: the code gets both versions and chooses by user. If it goes wrong, the way back is one click and takes at most 60 seconds.</p></div><div class="tn i"><b>Interviewer</b><p>Version 15 has a new variable, <code>{{country}}</code>. The code does not send it.</p></div><div class="tn y"><b>You</b><p>Then the prompt would contain an empty place. So a label may only move to a version with new variables if they have a default value. The page checks this. It is the same rule as for a public API: old callers must keep working.</p></div><div class="tn n"><b>What just happened</b><p>The second question is a hidden trap, and it happens in real life. The candidate used a known rule from API design.</p></div></div>
+<h2>10. Failures</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>What fails</th>
+<th>What happens</th>
+<th>What we do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One model</td>
+<td>One column shows an error</td>
+<td>The others continue, "try again" for one</td>
+</tr>
+<tr>
+<td>Connection of the browser</td>
+<td>The stream stops</td>
+<td>The server finishes the run. After a reload, the answer is there</td>
+</tr>
+<tr>
+<td>Database</td>
+<td>No saving</td>
+<td>The draft stays in the browser, and it is sent later</td>
+</tr>
+<tr>
+<td>Playground completely</td>
+<td>No new prompts</td>
+<td>Products continue with their copy</td>
+</tr>
+</tbody>
+</table>
+<h2>11. Your turn: review this design</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p>A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.</p>
+<pre data-lang="text" data-file="Design proposal: playground v1"><code> 1.  The browser calls the model provider directly, with our key.
+ 2.  "Save" overwrites the text of the prompt.
+ 3.  The run stores the prompt id and the answer.
+ 4.  The model is stored as "medium".
+ 5.  A shared link shows the prompt with all its runs.
+ 6.  The answer is shown as HTML, so that tables look nice.
+ 7.  Products call our API for each answer, and we call the model.
+ 8.  All runs are kept forever in the main database.</code></pre>
+<details class="qa"><summary><span>Line 1: who can use this key?</span></summary><div><p>Everybody who opens the developer tools of the browser. Keys stay on the server.</p></div></details>
+<details class="qa"><summary><span>Line 2: what can Priya never get back?</span></summary><div><p>Her perfect version from Tuesday. Versions never change. "Save" makes a new one.</p></div></details>
+<details class="qa"><summary><span>Line 3: what is missing to repeat a run?</span></summary><div><p>The version, the settings, the inputs and the exact model.</p></div></details>
+<details class="qa"><summary><span>Line 4: what changes in March, without anybody doing anything?</span></summary><div><p>"Medium" points to a new model. Store the exact version and tell the user.</p></div></details>
+<details class="qa"><summary><span>Line 5: what do you share by accident?</span></summary><div><p>The real customer data in the inputs. Share only the prompt, by default.</p></div></details>
+<details class="qa"><summary><span>Line 6: what can the text of a model do on our page?</span></summary><div><p>Run a script and steal the reader's session. <strong>This is a security hole.</strong> Show safe formatting only.</p></div></details>
+<details class="qa"><summary><span>Line 7: what happens to all customers when we are down for an hour?</span></summary><div><p>Their products stop. Give them the prompt, let them call the model, and let them keep a copy.</p></div></details>
+<details class="qa"><summary><span>Line 8: name two problems.</span></summary><div><p>The table grows by 7 TB a year and slows everything, and private data stays forever. Use file storage and an end date.</p></div></details>
+<h2>12. Decision log</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choice</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Data</td>
+<td>Prompt, version, run, label</td>
+<td>Every answer can be explained</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Versions</td>
+<td>Never change, id from the content</td>
+<td>Repeat, compare, go back</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Compare</td>
+<td>One request, several streams on one connection</td>
+<td>Simple browser, keys stay safe</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Production</td>
+<td>Label and a copy at the customer</td>
+<td>A release in seconds, no dependence</td>
+<td>Customers want us to call the model: a separate, larger service</td>
+</tr>
+<tr>
+<td>Editing together</td>
+<td>New version, no live editing</td>
+<td>Enough for most teams</td>
+<td>Users ask for it</td>
+</tr>
+</tbody>
+</table>
+<h2>13. The 45 minutes on this question</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Minutes</th>
+<th>On the board</th>
+<th>Aloud</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 to 5</td>
+<td>Who uses it, what is out</td>
+<td>"A prompt is like code"</td>
+</tr>
+<tr>
+<td>5 to 9</td>
+<td>70 runs per second</td>
+<td>"This is small, so quality is the subject"</td>
+</tr>
+<tr>
+<td>9 to 22</td>
+<td>Four tables, one comparison</td>
+<td>"For every answer, I can show what made it"</td>
+</tr>
+<tr>
+<td>22 to 35</td>
+<td>"Yesterday it was better", sharing</td>
+<td>"Who pays for the run?"</td>
+</tr>
+<tr>
+<td>35 to 45</td>
+<td>Labels in production, cases</td>
+<td>"Our failure must not stop their product"</td>
+</tr>
+</tbody>
+</table>
+<section class="xtra"><h2>14. Follow-up questions</h2>
+<div class="lvl extra">Extra depth<span>about 3 min to say</span></div>
+<details class="qa"><summary><span>How do you add a new model provider?</span></summary><div><p>One adapter in the gateway: it translates messages, settings, streams and errors into our format. A small table says what the model can do: images, tools, longest input. The page reads this table and hides settings that the model does not know.</p></div></details>
+<details class="qa"><summary><span>How do users try prompts with tools?</span></summary><div><p>In the playground, a tool is a description plus a sample answer that the user types. So they can see if the model calls the right tool with the right arguments, without any real system. Real tools need the protections from the page <a href="#agent-loop">Tools and the agent loop</a>.</p></div></details>
+<details class="qa"><summary><span>How do you show the cost before the run?</span></summary><div><p>Count the tokens of the filled prompt, and take the maximum for the answer. "At most $0.004." For 300 cases on 4 models, ask for a yes above a limit.</p></div></details>
+<details class="qa"><summary><span>The interviewer says: &quot;Now for our 500 employees only.&quot; What do you remove?</span></summary><div><p>Public links, the check at sign-up, and the limits per account become one limit per team. Versions, labels and stored runs stay. They are the product.</p></div></details>
+</section><section class="xtra"><h2>15. How answers differ by level</h2>
+<div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Topic</th>
+<th>Mid-level</th>
+<th>Senior</th>
+<th>Staff</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Start</td>
+<td>Form and model call</td>
+<td>Prompt, version, run</td>
+<td>Finds the real product: from idea to production</td>
+</tr>
+<tr>
+<td>Comparison</td>
+<td>Three calls</td>
+<td>One request, partial failure</td>
+<td>Explains why answers differ, and shows it</td>
+</tr>
+<tr>
+<td>Sharing</td>
+<td>A public link</td>
+<td>Private data</td>
+<td>Who pays, dangerous content, company rules</td>
+</tr>
+<tr>
+<td>Production</td>
+<td>Copy the text</td>
+<td>Label</td>
+<td>Works without us, rules for variables</td>
+</tr>
+</tbody>
+</table>
+<div class="keys"><h4>Remember these five</h4><ul>
+<li>A prompt is like code: versions that never change, and names that point to them.</li>
+<li>Store the exact model, the inputs and the settings with each run.</li>
+<li>One failed model must not stop the comparison.</li>
+<li>Never run what a model wrote on your own page.</li>
+<li>The playground must not be able to stop a customer's product.</li>
+</ul></div>
+<ol class="refs">
+<li>OWASP, "Top 10 for Large Language Model Applications". A list of the most frequent security problems. "Improper output handling" is the one from row three of the sharing table: text of a model is used without a check. What it means for you: treat the output of a model like the input of an unknown user. <a target="_blank" rel="noopener" href="https://genai.owasp.org/">Site</a></li>
+<li>The way that streams continue after a lost connection is on the page <a href="#streaming">Streaming</a>.</li>
+</ol></section>

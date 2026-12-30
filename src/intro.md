@@ -69,14 +69,14 @@ The order follows how often each design appears in public interview reports. Ran
 | 2 | [Enterprise RAG with permissions](#case-rag) | Ready |
 | 3 | [ChatGPT-style assistant](#case-chat) | Ready |
 | 4 | [GPU scheduling platform](#case-gpu-scheduler) | Ready |
-| 5 | Prompt playground | Planned |
+| 5 | [Prompt playground](#case-playground) | Ready |
 | 6 | [Sending model weights to many GPUs](#case-weights) | Ready |
 | 7 | [Coding assistant and code review agent](#case-coding) | Ready |
 | 8 | [Agent platform with safe tool use](#case-agents) | Ready |
 | 9 | [Evaluation platform and launch gate](#case-evalplatform) | Ready |
-| 10 | AI search and answer engine | Planned |
-| 11 | Multi-tenant LLM API: limits and billing | Planned |
-| 12 | Sandboxed code execution | Planned |
+| 10 | [AI search and answer engine](#case-search) | Ready |
+| 11 | [Multi-tenant LLM API: limits and billing](#case-api) | Ready |
+| 12 | [Sandboxed code execution](#case-sandbox) | Ready |
 | 13 | Multimodal assistant | Planned |
 | 14 | Harmful content detection and guardrails | Planned |
 | 15 | Customer support agent | Planned |
