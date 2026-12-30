@@ -28,6 +28,7 @@
 <tr>
 <th>Requirement</th>
 <th>Target</th>
+<th>Why this number</th>
 <th>What it decides</th>
 </tr>
 </thead>
@@ -35,36 +36,43 @@
 <tr>
 <td>First word</td>
 <td>Under 1 second</td>
+<td>People try 20 times in a row. Each second of waiting is felt 20 times</td>
 <td>Streams, a short way to the models</td>
 </tr>
 <tr>
 <td>Compare</td>
 <td>Up to 4 models at once</td>
+<td>More than four columns do not fit on a screen</td>
 <td>One request, several runs</td>
 </tr>
 <tr>
 <td>Repeat</td>
 <td>Any run can be shown again exactly</td>
+<td>"What did I run?" is the most frequent question</td>
 <td>Versions that never change, copies of inputs</td>
 </tr>
 <tr>
 <td>Do not lose work</td>
 <td>No typed text is lost when the browser closes</td>
+<td>The browser can crash at any time. Two seconds of typing are easy to write again</td>
 <td>Draft saved every 2 seconds</td>
 </tr>
 <tr>
 <td>Share</td>
 <td>By link, with clear rights</td>
+<td>Prompts contain customer data more often than people think</td>
 <td>One version, no private data by default</td>
 </tr>
 <tr>
 <td>Production use</td>
 <td>Our failure does not stop them</td>
+<td>Our release must never be a risk for their product</td>
 <td>Label, copy in memory</td>
 </tr>
 <tr>
 <td>Cost</td>
 <td>A user cannot spend more than they want</td>
+<td>One click can start 2,400 calls</td>
 <td>Estimate before, limit per day</td>
 </tr>
 </tbody>
@@ -327,6 +335,15 @@ Cleaned     refund 9 of 10 (small letters, no dot)      the format is the first 
 </tbody>
 </table>
 <p>The third row is a real attack: a prompt asks the model to write a page that sends the reader's session to somebody. If our page shows this as HTML, the reader's account is stolen. If the user wants to <em>see</em> a web page that the model wrote, it runs on a different domain, in a closed frame.</p>
+<h3>What a link really shows</h3>
+<pre data-lang="text" data-file="Before the link is made, the page shows exactly this"><code>You share         refund-answer, version 14
+Included          system text, user text, settings, model
+Not included      your 31 runs, your input "email_priya.txt"
+Found             1 email address in the system text: meera@kiran.example      [remove it] [keep it]
+Who can open it   [only my team]   [everybody with the link]
+Valid             30 days</code></pre>
+<p>The fourth line is a simple search for addresses, phone numbers and keys. It finds real secrets every day, because people write examples into the system text and forget them.</p>
+<div class="live"><h4>The interviewer pushes on sharing</h4><div class="tn i"><b>Interviewer</b><p>The link shows version 14. I save version 15. What do my readers see?</p></div><div class="tn y"><b>You</b><p>Still 14. A link that changes after I sent it is dangerous: somebody approved 14, and later it says something else. If I want to show the newest one, I can share the <em>prompt</em> and not the version. The page says which of the two it is.</p></div><div class="tn i"><b>Interviewer</b><p>Somebody shares a prompt that tells people how to do harm.</p></div><div class="tn y"><b>You</b><p>Public prompts are content, like posts. So the same checks as in <a href="#case-moderation">case 14</a> run when a link becomes public, and there is a button to report it. Private prompts are only checked when they run, by the rules of the model.</p></div><div class="tn i"><b>Interviewer</b><p>A reader copies my prompt and sells it.</p></div><div class="tn y"><b>You</b><p>Technically I cannot stop that. A shared text can be copied. I would say this honestly in the window: "Everybody with the link can copy this prompt." If a customer wants to share the <em>use</em> but not the text, they should offer an own page or API with their prompt behind it.</p></div><div class="tn n"><b>What just happened</b><p>Honest about what technology can do, and three different answers for three different problems.</p></div></div>
 <h2>10. Deep dive: 300 cases on 4 models</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <p><strong>The problem.</strong> A user has saved 300 inputs and wants to compare version 14 and 15 on four models. That is 300 × 2 × 4 = 2,400 calls from one click.</p>
@@ -358,6 +375,11 @@ playground is down:  continue with the last version
 each answer:         log "refund-answer v14", so that quality can be connected to a version</code></pre>
 <p><strong>The model call does not go through the playground.</strong> The code takes only the prompt from us and calls the model itself. If all calls went through us, we would be a new part that can fail in the product of each customer, and we would add time.</p>
 <div class="live"><h4>The interviewer pushes on releases</h4><div class="tn i"><b>Interviewer</b><p>Somebody moves the label by mistake. All customers get a bad prompt.</p></div><div class="tn y"><b>You</b><p>Three protections. Only some people may move "production". The page shows the difference and the results on the saved cases before the click. And a label can be moved for 5% first: the code gets both versions and chooses by user. If it goes wrong, the way back is one click and takes at most 60 seconds.</p></div><div class="tn i"><b>Interviewer</b><p>Version 15 has a new variable, <code>{{country}}</code>. The code does not send it.</p></div><div class="tn y"><b>You</b><p>Then the prompt would contain an empty place. So a label may only move to a version with new variables if they have a default value. The page checks this. It is the same rule as for a public API: old callers must keep working.</p></div><div class="tn n"><b>What just happened</b><p>The second question is a hidden trap, and it happens in real life. The candidate used a known rule from API design.</p></div></div>
+<h3>The label service in numbers</h3>
+<pre data-lang="text" data-file="Small traffic, large responsibility"><code>20,000 customer servers x one question per minute       = 333 per second
+Answer: "still version 14" (50 bytes) in 99.9% of them  = almost no data
+Memory for all production prompts: 50,000 x 5 KB        = 250 MB, fits into every server</code></pre>
+<p>So this service is three small machines in each region, with everything in memory. It does not even need the database to answer. If the database is down, labels cannot be <em>moved</em>, but they can be <em>read</em>. This is the reason to separate it from the editor.</p>
 <h2>12. Deep dive: never lose what somebody typed</h2>
 <div class="lvl must">Must know<span>about 3 min to say</span></div>
 <p><strong>The problem.</strong> People work for an hour on a prompt. Then the browser crashes. If the text is gone, they never come back.</p>
@@ -392,12 +414,14 @@ After 2 s pause    -&gt; server, as a draft of this user</code></pre>
 </table>
 <p><strong>Two tabs.</strong> In tab A, Priya changes the first line. In tab B, open since yesterday, she changes the last one. Both save drafts every two seconds, and each overwrites the other. Her change in A is gone, and she does not notice.</p>
 <p>The solution is a number: each draft has a counter. Tab B sends "I change draft 41". The server is already at 57 and says no. Tab B shows: "This prompt was changed in another window. Show the difference?" Without the counter, the last one always wins, and "last" is only chance.</p>
+<div class="live"><h4>The interviewer pushes on saving</h4><div class="tn i"><b>Interviewer</b><p>Why not save every key to the server? Then nothing is ever lost.</p></div><div class="tn y"><b>You</b><p>100,000 people, four keys per second while they type: at the peak maybe 20,000 writes per second, for texts that nobody reads. With a pause of two seconds, it is about 1,000. And the storage of the browser holds the last two seconds. So the result for the user is the same, for a twentieth of the work.</p></div><div class="tn i"><b>Interviewer</b><p>The draft and the saved versions: what is the difference for the user?</p></div><div class="tn y"><b>You</b><p>Versions are steps that they chose, "save". The draft is only a net under them. When they come back, the page says: "You have unsaved changes from yesterday, 17:40. Continue or throw away?" A draft is never used by anybody else, never shared, and deleted after 30 days.</p></div><div class="tn n"><b>What just happened</b><p>The same comfort for a twentieth of the cost, and a clear border between the net and the real thing.</p></div></div>
 <h2>13. Failures</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
 <tr>
 <th>What fails</th>
+<th>How you notice</th>
 <th>What happens</th>
 <th>What we do</th>
 </tr>
@@ -405,21 +429,25 @@ After 2 s pause    -&gt; server, as a draft of this user</code></pre>
 <tbody>
 <tr>
 <td>One model</td>
+<td>Errors by model, on one page</td>
 <td>One column shows an error</td>
 <td>The others continue, "try again" for one</td>
 </tr>
 <tr>
 <td>Connection of the browser</td>
+<td>The stream has no reader any more</td>
 <td>The stream stops</td>
 <td>The server finishes the run. After a reload, the answer is there</td>
 </tr>
 <tr>
 <td>Database</td>
+<td>Writes fail</td>
 <td>No saving</td>
 <td>The draft stays in the browser, and it is sent later</td>
 </tr>
 <tr>
 <td>Playground completely</td>
+<td>Health check of the small label service, from outside</td>
 <td>No new prompts</td>
 <td>Products continue with their copy</td>
 </tr>

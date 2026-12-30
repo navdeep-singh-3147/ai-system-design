@@ -78,14 +78,14 @@ N: "Missing, not wrong" is right, and it is why the list from experts is needed.
 5. How much may one report cost?
 
 ### Targets, and what each one decides
-| Requirement | Target | What it decides |
-|---|---|---|
-| Time | Under 10 minutes at p95, first sign of life in 5 seconds | Helpers at the same time, plan is shown |
-| Supported sentences | 97% | Table with exact words, check |
-| Important facts found | 80% of an expert's list | Plan, search for holes |
-| Cost | Under 40 cents | Limits per helper |
-| Long task | Survives a restart, user may close the page | State after each step |
-| Honest | Says what is missing | Open questions in the report |
+| Requirement | Target | Why this number | What it decides |
+|---|---|---|---|
+| Time | Under 10 minutes at p95, first sign of life in 5 seconds | Longer, and people forget that they asked | Helpers at the same time, plan is shown |
+| Supported sentences | 97% | A report has about 40 sentences. 97% means one is not supported | Table with exact words, check |
+| Important facts found | 80% of an expert's list | An expert needs half a day for the same. 80% in ten minutes is useful | Plan, search for holes |
+| Cost | Under 40 cents | An hour of a person costs 100 times more | Limits per helper |
+| Long task | Survives a restart, user may close the page | We release every day | State after each step |
+| Honest | Says what is missing | An invented fact in a report can decide about real money | Open questions in the report |
 
 ## How big is it? {must|2}
 ```text file="The numbers"
@@ -274,6 +274,23 @@ The curve falls quickly and then has a surprise. So "few new facts" alone is not
 
 Each question stops alone. In the solar example, the price was clear after four searches, and the support for companies was still open after eight. So the time goes where it is needed.
 
+### Three reports, three different ends
+| Question | Stopped after | Because |
+|---|---|---|
+| "How high is the tax on electric scooters in Kerala?" | 3 searches, 40 seconds | One official source. The sign was reached |
+| "Solar power for our roof" | 27 searches, 5 minutes | Five searches without a new fact |
+| "Are there studies about our own product?" | 12 searches, 2 minutes | Nothing at all. "I found no study" is the result |
+
+The third one is difficult for a model. It wants to deliver something, so it takes studies about *similar* products and calls them "relevant". The rule for the writer: if a question has no fact in the table, it gets one honest sentence and not a paragraph.
+
+@live The interviewer pushes on stopping
+I: How do you know that a fact is new? The same thing can be said in other words.
+Y: Each fact has a short form: subject, number, date, place. "60,000 rupees per kW, 2026, with installation". If the new one has the same form, it is not new, it only makes the old one stronger, if the origin is another one. For facts without numbers, a small model compares them with the ten most similar rows in the table.
+I: A user pays per report. Would you stop early and take the full price?
+Y: The price should depend on the work, or at least the report should show it: "27 searches, 41 pages read". If I am paid for length, the system will produce length. How you are paid changes how you build, so I would raise this question early.
+N: The last sentence is unusual and true. Metrics and prices shape a system as much as code.
+@end
+
 ## Deep dive: from 60 facts to a report {must|4}
 **The problem.** The writer has 61 facts. A bad report puts them one after the other. A good one answers the question.
 
@@ -323,6 +340,25 @@ N: The quote from the table is useful for a third time: for the check, for the w
 
 If the user also gives **private files** to the agent, this changes. Then a search query itself can carry secrets out. So queries are checked: nothing from the private files may be in a public search.
 
+### From page to origin
+```text file="The helper finds: 'Studies show that 70% of companies save money with solar power'"
+Page 1    a blog, "studies show"                         no name. Search: "70% of companies solar save money study"
+Page 2    a news site: "according to a survey by SolarX"  a name. Go there
+Page 3    SolarX, press release: "70% of our customers"   customers, not companies!
+Page 4    the survey itself, page 12: 214 customers asked, 61 answered, 43 of them satisfied
+
+43 of 61 = 70%.  Real fact: "43 of 61 customers who answered a survey by the seller were satisfied"
+```
+Three steps, and "70% of companies" became 43 customers of a seller. This way back takes four of the eight searches of a helper. It is worth it for each number that will stand in the *summary*, and not for the others. So the leader marks which facts are important, and only these are followed to their origin.
+
+@live The interviewer pushes on sources
+I: Two good sources disagree: a ministry says 1,450, a university says 1,320.
+Y: First I look if they measure the same: the ministry for the best roof direction, the university for an average of real roofs. Then both are right, and the report explains the difference. For the user's roof, the lower one is the safer number. Only if I cannot explain it, I show both and calculate with the lower one, because then the user is not disappointed.
+I: Your list of trusted sites is made by you. That is an opinion.
+Y: Yes. So it is written, people can see it, and for controversial topics I do not only take sites from one side. The list says how carefully a site works, not if I like what it says. And the user can see for each sentence where it comes from, and decide.
+N: Explaining a difference is better than choosing a winner. And the candidate admits that trust values are a human decision.
+@end
+
 ## Deep dive: with private files {extra|3}
 **The problem.** A company uploads its plan for next year and asks: "How do our prices compare to the market?" Now secrets and the public web are in the same task.
 
@@ -334,13 +370,31 @@ If the user also gives **private files** to the agent, this changes. Then a sear
 
 **The clean way:** two kinds of helpers. Some may only read the private files and have no web. The others have the web, and get only the *question*, written by the leader without names: "typical prices for project software in India". The leader joins the facts. So no helper has both: secrets and a way to the outside.
 
+```text file="One question, divided so that no secret leaves"
+User (private)      "Our plan: Falcon, 499 rupees a month, start in March. How is the market?"
+Leader writes for the web helpers:
+   helper 1         "Prices of project management software for small companies in India, 2026"
+   helper 2         "Which project management tools started in India in the last 12 months?"
+Leader writes for the file helper:
+   helper 3         "Which price, which customers and which date are in the plan?"       (no web)
+Check by code       queries of helper 1 and 2 contain none of: Falcon, 499, March, [48 more words from the files]
+```
+
+@live The interviewer pushes on secrets
+I: The leader writes the questions for the web helpers. It has read the private file. Can it not leak something by itself?
+Y: It can, by mistake or because the file contains hidden instructions. That is why the check by code comes after it: each query is compared with the list of names, numbers and rare words from the files. A query with a hit is stopped, and the leader must write it more generally. In doubt, the user is asked: "May I search the web for 'Falcon'?"
+I: Your check does not find "the bird of prey project".
+Y: No. A description in other words gets through. So for really secret plans, there is a second mode: the web questions are written *before* the file is read, only from the user's own question. The report is less exact, and nothing can leak. The company decides which mode is allowed for which files.
+N: The candidate shows the hole in the own protection, and then offers a stricter way with its price.
+@end
+
 ## Failures {must|2}
-| What fails | What happens | What we do |
-|---|---|---|
-| A page cannot be read | A fact is missing | Another page. In the report: "the original was not reachable" |
-| Search is down for a minute | Helpers get nothing | Wait and try again, the time limit moves by the same time |
-| The server restarts at minute 4 | Everything would be lost | Plan and table are stored. Continue there |
-| The user closes the page | - | It goes on, with a message when it is ready |
+| What fails | How you notice | What happens | What we do |
+|---|---|---|---|
+| A page cannot be read | The page is empty, or needs a login | A fact is missing | Another page. In the report: "the original was not reachable" |
+| Search is down for a minute | Errors, or 0 results for all helpers | Helpers get nothing | Wait and try again, the time limit moves by the same time |
+| The server restarts at minute 4 | No sign of life from the worker for 30 seconds | Everything would be lost | Plan and table are stored. Continue there |
+| The user closes the page | - | - | It goes on, with a message when it is ready |
 
 ## One report that went wrong {must|4}
 @story The market of 4 billion

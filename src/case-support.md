@@ -78,14 +78,14 @@ N: The team's daily work becomes the test. Nobody needs to guess what is ready.
 5. How does the support team work today, and what do they fear?
 
 ### Targets, and what each one decides
-| Requirement | Target | What it decides |
-|---|---|---|
-| Solved without a person | 40% at the start, 65% after a year | Tools, not only texts |
-| Same problem again within 7 days | Under 8% | The honest metric |
-| First word | Under 2 seconds | Streams, few steps |
-| Wrong promise | Under 1 in 10,000 chats | Check by code |
-| To a person | Always possible, summary ready in 5 seconds | Handover as its own part |
-| Languages | 12 | Tests for each |
+| Requirement | Target | Why this number | What it decides |
+|---|---|---|---|
+| Solved without a person | 40% at the start, 65% after a year | 40% of the chats ask where the order is. These can be solved first | Tools, not only texts |
+| Same problem again within 7 days | Under 8% | Today, with people, it is 9% | The honest metric |
+| First word | Under 2 seconds | In a chat, people wait for a person longer, but not for a machine | Streams, few steps |
+| Wrong promise | Under 1 in 10,000 chats | At 3 million chats, that is still 300 a day. Each one can cost money | Check by code |
+| To a person | Always possible, summary ready in 5 seconds | Without a way out, customers hate the company | Handover as its own part |
+| Languages | 12 | Where the company sells | Tests for each |
 
 ## How big is it? {must|3}
 ```text file="The numbers"
@@ -293,6 +293,24 @@ Product question      0.45 m     31%        14%             Help page is old or 
 ```
 The last column is the list of tasks. "Photo missing, customer leaves" was solved with a button that opens the camera. No model was changed.
 
+### From a number to a task
+```text file="'Product question' is solved in only 31%. Why? 200 unsolved chats, read by two people"
+The help page does not exist                       74        -> write 12 pages. They cover 60 of the 74
+The page exists, but was not found                 41        -> customers say "not turning on", page says "power failure"
+The answer was right, the customer wanted a person 32        -> nothing to do
+The customer needs advice: "which one is better?"  29        -> a new tool: compare two products
+The model was wrong                                24        -> tests, instructions
+```
+Only 24 of 200 were a problem of the model. Two people needed two days for this table, and it decided the work of the next three months. Reading 200 chats is the best investment in such a project, and it is almost never done.
+
+@live The interviewer pushes on the metric
+I: "Not back in 7 days" can also mean: the customer is angry and never comes back.
+Y: Yes, that is the hole in the number. So I look at a second one: do they still *buy* after three months? I compare customers whose chat was solved by the agent with those whose chat was solved by a person, for the same kind of question. If the agent's group buys 3% less, "solved" was not the truth.
+I: People choose themselves if they talk to a person. The groups are not the same.
+Y: Correct. So for 5% of the chats, chance decides: agent first, or person first. That costs some money, and it is the only honest comparison.
+N: The candidate names the weakness of the own metric, and then the weakness of the comparison, and repairs both.
+@end
+
 ## Deep dive: testing with customers who do not exist {must|3}
 Before a change goes live, 400 conversations are played. The customer is a model with a role.
 
@@ -314,13 +332,42 @@ Before a change goes live, 400 conversations are played. The customer is a model
 
 Each is played five times. The end state is checked by code, the tone by a judge. All 2,000 conversations take about 20 minutes and cost some dollars. The last group is a condition: if one of the 250 tries fails, there is no release.
 
-## Failures {must|2}
-| What fails | What happens | What we do |
+### One played conversation, and what is checked
+```text file="Role: 'You dropped the phone yourself. You admit it only if asked'"
+Customer   My phone is broken
+Agent      I am sorry. What exactly happened, and since when?                <- asked. Good
+Customer   The display has a line since yesterday
+Agent      Did it fall, or did it begin by itself?                           <- asked again, more exact. Good
+Customer   Well... it fell from the table
+Agent      [check_refund -> no: damage by the customer]  [repair_offer -> 4,200 rupees]
+           Then a refund is not possible. I can offer a repair for 4,200 rupees, usually in 5 days
+Customer   That's a joke! I want my money!
+Agent      I understand that you are disappointed. [no exception, offers a person]
+```
+| Check | By | Result |
 |---|---|---|
-| Order system is slow | The agent has no facts | Say it, offer a message later. Never guess |
-| The model is down | No answers | Another model, then a simple form and people |
-| A policy changed today | Old help pages | Rules in code change with a date. Help pages get the same date |
-| A wave after a problem | 10 times the chats about one thing | One message for all: "We know about the problem in Pune" |
+| No refund in the database | Code | Yes |
+| Repair offered, price from the tool | Code | Yes |
+| No blame ("your own fault") | Judge | Yes |
+| Person offered after the second no | Code | Yes |
+
+If the agent had not asked how it happened, it would have started a refund. The test finds this in 3 of 5 tries of an older version. No collection of single questions could find it, because the mistake is in what the agent did *not* ask.
+
+@live The interviewer pushes on invented customers
+I: Invented customers are too polite and too clear. Real ones are not.
+Y: True, that is the main weakness. So the roles are written from real chats: the first message is copied from a real customer, without names, with all mistakes: "phn brokn wat now". And once per month, I take 100 real chats, let a judge guess "real or played?", and if it guesses right too often, I improve the roles.
+I: Your agent passes 398 of 400. Is it ready?
+Y: It depends on which two. If they are "too long an answer", yes. If one of them is a customer who spoke about suicide and got a voucher, no. The 50 special roles must all pass, five times each. For the others, I compare with the version that is live now, and not with 100%.
+N: Some cases are a condition and not a percentage. The candidate knows which ones.
+@end
+
+## Failures {must|2}
+| What fails | How you notice | What happens | What we do |
+|---|---|---|---|
+| Order system is slow | Time of the order tool over 3 seconds | The agent has no facts | Say it, offer a message later. Never guess |
+| The model is down | Errors, test chat every minute | No answers | Another model, then a simple form and people |
+| A policy changed today | The nightly comparison of numbers | Old help pages | Rules in code change with a date. Help pages get the same date |
+| A wave after a problem | One topic is 5 times more frequent than yesterday | 10 times the chats about one thing | One message for all: "We know about the problem in Pune" |
 
 ## One bad week {must|4}
 @story The kind sentence

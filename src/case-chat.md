@@ -84,14 +84,14 @@ N: The list of copies shows experience. The word "backup" comes up in every real
 5. Are images, files and tools in scope?
 
 ### Targets, and what each one decides
-| Requirement | Target | What it decides |
-|---|---|---|
-| Users | 50 million a day, 11,600 messages per second at the peak | GPUs, not databases |
-| First word | p95 under 1 second | Router, cache, short queue |
-| A sent message is never lost | Always | Store before anything else |
-| Continue after a lost connection | Within 5 minutes, without missing text | A buffer with numbers |
-| History | Opens in 200 ms | Conversations of one user are stored together |
-| Overload | Clear steps, paying users last | Decided before |
+| Requirement | Target | Why this number | What it decides |
+|---|---|---|---|
+| Users | 50 million a day, 11,600 messages per second at the peak | Given. 8 messages for each person, and the peak is 2.5 times the average | GPUs, not databases |
+| First word | p95 under 1 second | After a second, people think that it does not work | Router, cache, short queue |
+| A sent message is never lost | Always | They typed it. Losing it is the worst thing a chat can do | Store before anything else |
+| Continue after a lost connection | Within 5 minutes, without missing text | A tunnel, a lift, a change from phone to laptop | A buffer with numbers |
+| History | Opens in 200 ms | People look for something and scroll quickly | Conversations of one user are stored together |
+| Overload | Clear steps, paying users last | Everybody comes at the same time after big news | Decided before |
 
 ## How big is it? {must|3}
 ```text file="Traffic and storage"
@@ -295,6 +295,27 @@ Y: For long conversations, yes. I would measure it by tokens and not by messages
 N: The candidate corrected an own number when the interviewer found the weak point. That is much better than defending it.
 @end
 
+### The sorting model at work
+```text file="Six messages, and what is decided"
+"Thanks!"                                                   small   nothing to think about
+"What is the capital of Kenya?"                             small   short fact
+"Write a birthday poem for my mother"                       small   taste, not difficulty
+"Why does my React component render twice?"                 large   code
+"My chest hurts since this morning"                         large   health: always the best model, whatever it costs
+"Can you check this?" + 3 pages of a contract               large   long, and mistakes are expensive
+```
+The fifth line shows that "difficult" is the wrong question. The right one is: *how bad is a weak answer here?* Such topics are a fixed list, decided by people.
+
+**How do you test the sorting model?** Take 5,000 messages, let *both* models answer, and let a judge compare. If the small answer is as good, "small" was right.
+
+```text file="Result for one version (invented)"
+Sent to small, small was good enough         52%      saved money
+Sent to small, but large was clearly better   4%      <- users feel this
+Sent to large, small would have been enough  18%      money lost, no harm
+Sent to large, and needed                    26%
+```
+The two kinds of mistakes are not equal. The 4% cost trust, the 18% cost money. So move the limit until the 4% are under 2%, and accept that the 18% grow.
+
 ## Deep dive: memory over all conversations {must|4}
 **The problem.** On Monday, Priya says that she is a vegetarian. On Friday, in a *new* conversation, she asks for a dinner recipe.
 
@@ -361,14 +382,24 @@ The last row is the interesting one. With a list, one message would overwrite th
 ```
 Three ideas work together: the id from the app, the numbered tokens, and the answer that belongs to the conversation. If one of them is missing, Priya sees her question twice, or half an answer.
 
+@live The interviewer pushes on the tree
+I: A tree is complicated. Why not a list and a flag "old"?
+Y: With a list, "try again" is easy. But then the user edits message 3 of 20. Messages 4 to 20 belong to the old text. With a flag, I must mark 17 messages, and if the user wants to go back, I must unmark them. With a tree, I add one child, and nothing else changes.
+I: How do you load one conversation quickly, if it is a tree?
+Y: All messages of a conversation are stored together, so I read all of them, usually under 100, and the app builds the path. For a very long conversation, I store the path of the open branch as a list of ids. Then I load the last 30.
+I: What does the model see from the other branches?
+Y: Nothing. Only the path. If the user says "take the first version again", they must switch the branch. Otherwise the model would mix two versions, and nobody would understand why.
+N: The candidate compares both ways with one concrete action. That convinces more than "trees are flexible".
+@end
+
 ## Failures {must|2}
-| What fails | Users see | What we do |
-|---|---|---|
-| One replica | A pause of two seconds | Continue on another one, with the text from the buffer |
-| The buffer store | No continue after a break | Send directly, store at the end |
-| Database for one group of users | History does not open | A copy takes over. New messages wait in a queue |
-| The large model | A smaller model, with a note | Steps from the interview above |
-| Bad new version | Strange answers | 1% first, old version stays ready |
+| What fails | How you notice | Users see | What we do |
+|---|---|---|---|
+| One replica | No answer to the health check for 3 seconds | A pause of two seconds | Continue on another one, with the text from the buffer |
+| The buffer store | Errors when writing, tokens without numbers | No continue after a break | Send directly, store at the end |
+| Database for one group of users | Reads fail for one part of the users | History does not open | A copy takes over. New messages wait in a queue |
+| The large model | Waiting time over 300 ms | A smaller model, with a note | Steps from the interview above |
+| Bad new version | "Try again" rises in the 1% group | Strange answers | 1% first, old version stays ready |
 
 ## One bad evening, minute by minute {must|4}
 @story A big news evening

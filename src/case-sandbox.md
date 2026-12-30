@@ -82,14 +82,14 @@ N: "I do not know it, so I plan for it" is the best sentence of the round.
 5. Do we have machines that allow virtual machines?
 
 ### Targets, and what each one decides
-| Requirement | Target | What it decides |
-|---|---|---|
-| Separate | Code of A can never see data of B | One microVM for each conversation |
-| Start | Under 300 ms at p95 | Memory picture, stock of ready VMs |
-| Load | 58 starts per second, 2,300 at the same time | About 15 machines |
-| Limits | 60 s computing, 1 GB, 2 GB disk | Set from outside |
-| State | Variables stay for the next question | VM lives on, then pause |
-| Network | None by default | Packages inside, own package store |
+| Requirement | Target | Why this number | What it decides |
+|---|---|---|---|
+| Separate | Code of A can never see data of B | One leak between customers ends the product | One microVM for each conversation |
+| Start | Under 300 ms at p95 | People wait for the model anyway. 300 ms more are hidden | Memory picture, stock of ready VMs |
+| Load | 58 starts per second, 2,300 at the same time | 2 million a day, peak 2.5 times the average, 40 seconds each | About 15 machines |
+| Limits | 60 s computing, 1 GB, 2 GB disk | 95% of real analyses need under 10 seconds and 500 MB | Set from outside |
+| State | Variables stay for the next question | People ask "and only for Mumbai?" | VM lives on, then pause |
+| Network | None by default | 95% of the tasks need no internet | Packages inside, own package store |
 
 ## What are we afraid of? {must|3}
 Write this list on the board. It is the real start of the design.
@@ -266,6 +266,17 @@ Y: Then the model does this with a separate tool and a yes from the user, not th
 N: Same principle, applied two times. The candidate accepts less comfort and says so.
 @end
 
+### How a file comes out
+```text file="/out has three files after the run. What happens to each?"
+sales.png       says PNG, is PNG (first bytes)                   48 KB     shown in the chat
+report.html     HTML with a script                               12 KB     shown on usercontent.example, in a closed frame
+data.csv        a cell begins with "=HYPERLINK(...)"              2 MB     a formula! -> a ' is put in front, then download
+invoice.pdf     says PDF, but begins with "MZ" (a Windows program)         refused, the model is told
+```
+The third line surprises people. A CSV file looks harmless, but Excel runs a cell that begins with `=`. If the data came from a stranger, the attack happens on the *user's computer*, two days later, far away from our design.
+
+**The order of the checks matters:** first the size, then the type, then the content. If you first open a file to look at its type, a file of 50 GB has already filled your memory.
+
 ## Deep dive: packages and pictures {must|3}
 **The problem.** 300 packages are inside. They come from the internet, and each brings others with it, about 900 in total. Any of them can contain an attack.
 
@@ -291,12 +302,12 @@ N: The second half of this answer is a mistake that real teams made. Knowing it 
 @end
 
 ## Failures {must|2}
-| What fails | What happens | What we do |
-|---|---|---|
-| One machine | 150 conversations lose their VM | New VM, files are brought again. The model is told: "variables are gone, load the file again" |
-| The stock is empty | Start takes 250 ms | Acceptable. Alarm if it lasts a minute |
-| A bad picture after an update | All runs fail | New pictures get 1% first. The old one stays ready |
-| Someone breaks out | They are on a machine without rights | Alarm by the false key, machine is deleted, all are updated |
+| What fails | How you notice | What happens | What we do |
+|---|---|---|---|
+| One machine | No sign of life from the machine | 150 conversations lose their VM | New VM, files are brought again. The model is told: "variables are gone, load the file again" |
+| The stock is empty | Number of ready VMs under 10 | Start takes 250 ms | Acceptable. Alarm if it lasts a minute |
+| A bad picture after an update | Share of runs with errors, by picture version | All runs fail | New pictures get 1% first. The old one stays ready |
+| Someone breaks out | The false key is used, or a machine opens a connection | They are on a machine without rights | Alarm by the false key, machine is deleted, all are updated |
 
 ## One attack, step by step {must|4}
 @story The invoice with a message

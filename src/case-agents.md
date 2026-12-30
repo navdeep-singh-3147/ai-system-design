@@ -78,15 +78,15 @@ N: Trust that grows with evidence. Shadow running is the step that most candidat
 5. Do the teams write code, or do they want to click an agent together?
 
 ### Targets, and what each one decides
-| Requirement | Target | What it decides |
-|---|---|---|
-| Teams and tasks | 300 teams, 2 million tasks a day, 12 steps on average | Tasks in a database, simple workers |
-| Rights | Never more than the user who started it | A gateway that knows both |
-| Dangerous actions | Never without a rule or a yes | Checks in code, not in the prompt |
-| Restart | No action twice, no task lost | "Planned" and "finished", ids |
-| Long tasks | Up to 7 days, with waiting | A task is a row, not a process |
-| Explain | Every action can be explained after a year | A log that nobody can change |
-| Extra time | Under 20 ms for each tool call | Rules in memory |
+| Requirement | Target | Why this number | What it decides |
+|---|---|---|---|
+| Teams and tasks | 300 teams, 2 million tasks a day, 12 steps on average | Given by the company. 5 to 20 steps are typical | Tasks in a database, simple workers |
+| Rights | Never more than the user who started it | An intern must not become a manager by asking an agent | A gateway that knows both |
+| Dangerous actions | Never without a rule or a yes | Money that is gone does not come back | Checks in code, not in the prompt |
+| Restart | No action twice, no task lost | We release every day, and each release restarts all workers | "Planned" and "finished", ids |
+| Long tasks | Up to 7 days, with waiting | People need days to answer, suppliers need weeks | A task is a row, not a process |
+| Explain | Every action can be explained after a year | Internal auditors and the law ask for it | A log that nobody can change |
+| Extra time | Under 20 ms for each tool call | A task has 12 calls, and nobody should feel the platform | Rules in memory |
 
 ## How big is it? {must|2}
 ```text file="The numbers"
@@ -195,6 +195,24 @@ Y: Yes, that is typical. So limits are set for the *effect*, "money to a custome
 N: The last question is excellent, and so is the answer. Agents look for other ways when one is closed.
 @end
 
+### One call through all rules
+```text file="refund_order(20931), 1,800 rupees. The gateway answers in 6 milliseconds"
+1  Is the pass valid, for this tool?                 yes
+2  Is "support" in allowed_agents?                   yes
+3  Does the order belong to the customer of t-88?    yes          (asked at the order system)
+4  Amount from the ORDER, not from the agent         1,800
+5  Over 2,000?                                       no
+6  Refunds for this customer this month              2 of 3       ok
+7  Sum of this agent today                           161,000 + 1,800 = 162,800 of 200,000   ok
+8  Untrusted text read, and is the receiver new?     email read. Receiver = card of the order   not new
+-> allowed.  Written down: rule version 7, all eight results
+```
+Line 4 is a small but important choice. If the agent *sends* the amount, a fooled agent can send 1,999 for an order of 300. The gateway asks the system that knows the truth.
+
+Line 7 has a trap: two calls at the same moment both read 161,000 and both say yes. So "add and check" must be one step in the database, as with limits in [case 11](#case-api).
+
+**How are rules tested?** Like code. Each rule file has examples: "refund of 2,001 → ask", "fourth refund in a month → ask", "agent marketing → no". They run at every change. And before a new rule is active, it runs for a day beside the old one and shows: "14 of 9,000 calls would be decided in another way."
+
 ## Deep dive: who is the agent? {must|5}
 **The problem.** A tool must know: who is asking? "The agent" is not enough. There are three identities in each call, and most systems keep only one.
 
@@ -262,6 +280,16 @@ Three details deserve attention. "Yes, but" is not a yes, so nothing was ordered
 
 **Which model version continues on Wednesday?** The same as on Monday. A task keeps its version until the end. A new version could understand the old steps in another way.
 
+@live The interviewer pushes on people
+I: People press "yes" without reading.
+Y: I measure it. If somebody answers 60 questions in ten minutes, always yes, the questions are worthless. Two things help. Fewer questions, by better rules. And sometimes a test question with a clear mistake: "Refund of 40,000 for an order of 4,000". If the person says yes, they get a friendly message, and the team talks about it.
+I: That sounds like a trap for employees.
+Y: It must be announced, and it is never used to punish. Airports do the same at the security check. The purpose is to see if our *questions* are good. If many people miss the mistake, the window is bad, not the people.
+I: What does a good question look like?
+Y: One sentence with what happens, one with why, and the one thing that is unusual, in bold: "**First refund to a new bank account.**" If nothing is unusual, a rule should have decided it.
+N: "If nothing is unusual, a rule should have decided" is a precise test for every approval step.
+@end
+
 ## Deep dive: from the first test to full trust {must|4}
 | Stage | What the agent can do | It may go on when |
 |---|---|---|
@@ -314,13 +342,13 @@ N: The same rule as for people in good companies: rights that are not used are t
 @end
 
 ## Failures {must|2}
-| What fails | What happens | What we do |
-|---|---|---|
-| The gateway | No agent can do anything | Several copies. Without it, everything stops. This is on purpose |
-| One tool is down | Tasks wait or go another way | Stop calling it for a time, tell the agent clearly |
-| An agent goes wild | Many small actions | Sum limits, alarm, a switch for one agent |
-| The model is worse after an update | Strange decisions | Fixed versions, daily tests |
-| The log is not writable | Nobody could explain an action | Then no dangerous action is done |
+| What fails | How you notice | What happens | What we do |
+|---|---|---|---|
+| The gateway | Every tool call fails at once | No agent can do anything | Several copies. Without it, everything stops. This is on purpose |
+| One tool is down | Errors and time for each tool | Tasks wait or go another way | Stop calling it for a time, tell the agent clearly |
+| An agent goes wild | Actions per hour over 3 times the normal | Many small actions | Sum limits, alarm, a switch for one agent |
+| The model is worse after an update | Daily test tasks fall under the limit | Strange decisions | Fixed versions, daily tests |
+| The log is not writable | Writing the log needs more than a second | Nobody could explain an action | Then no dangerous action is done |
 
 The last row surprises people. If we cannot write down that we paid, we do not pay.
 

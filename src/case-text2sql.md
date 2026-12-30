@@ -78,14 +78,14 @@ N: Examples from the company beat training. And the failures show what the *data
 5. What happens today when somebody has a question?
 
 ### Targets, and what each one decides
-| Requirement | Target | What it decides |
-|---|---|---|
-| Right for defined numbers | 98% | Semantic layer |
-| Right for free questions | 75% at the start, and clearly marked | Cards, examples, checks |
-| Wrong without a sign | Under 5% | Checks, one sentence about the meaning |
-| Time | Answer in 10 s, simple ones in 4 | At most two repairs |
-| Rights | Never more than the user has | User's own account in the database |
-| Cost | No single query over $5 without a yes | Estimate before |
+| Requirement | Target | Why this number | What it decides |
+|---|---|---|---|
+| Right for defined numbers | 98% | The formula is fixed. Only the choice can be wrong | Semantic layer |
+| Right for free questions | 75% at the start, and clearly marked | Real company data, no miracles. It grows with the examples | Cards, examples, checks |
+| Wrong without a sign | Under 5% | A wrong number in a meeting costs more than ten "I am not sure" | Checks, one sentence about the meaning |
+| Time | Answer in 10 s, simple ones in 4 | Today, people wait two days for an analyst | At most two repairs |
+| Rights | Never more than the user has | Sales must not see salaries | User's own account in the database |
+| Cost | No single query over $5 without a yes | A query over 1 TB costs about $5 | Estimate before |
 
 ## How big is it? {must|3}
 ```text file="The numbers"
@@ -321,6 +321,16 @@ Try 3    ... GROUP BY o.city
 
 **At most two repairs.** After that, the chance is under 15%, and the user has waited 15 seconds. Then the honest way: "I could not do it. Shall I send the question to an analyst?" The analyst gets the question, the three tries and the errors. That saves half of the work.
 
+@live The interviewer pushes on repairs
+I: The database gives the error text to the model. Is that dangerous?
+Y: It can be. "Permission denied for table salaries_2026" tells the model, and then the user, that this table exists. So rights errors are changed into one neutral sentence before the model sees them. Other errors go through as they are, because the details help.
+I: The model repairs the error by removing the difficult part. Now it runs, and the filter for returned orders is gone.
+Y: That is the typical bad repair: it runs because it does less. So after a repair, I compare with the *question* and not with the error: a small model gets the question and the new SQL and lists what each filter does. "Returned orders are not removed" does not fit to the first plan, so it goes back. Code can check a part of this too: the second try must not have fewer filters than the first.
+I: Why not three or five repairs?
+Y: I measured it on failed questions: the first repair helps in 70%, the second in 30% of the rest, the third in under 15%. And with each try, the chance of "runs, but is wrong" grows. After two, a person is the better choice.
+N: "It runs because it does less" is the most important sentence about automatic repair, for SQL and for code.
+@end
+
 ## Deep dive: safe and not too expensive {must|3}
 | Danger | Protection |
 |---|---|
@@ -333,13 +343,41 @@ Try 3    ... GROUP BY o.city
 
 `by query and rights` matters: if Arun's result for "revenue by city" is given to somebody with other rights, the cache has opened a hole that the database had closed.
 
+### The estimate before the run
+```text file="'Show all orders of our customers with their items since 2020'"
+Estimate of the database:   reads 6.2 TB, about $31, 3 minutes
+Rule: over 1 TB -> not without help. What can make it smaller?
+   only the columns that are needed (6 of 41)                6.2 TB -> 0.9 TB
+   only this year                                            0.9 TB -> 0.15 TB
+   daily sums and not single orders (sales.daily)            0.15 TB -> 0.002 TB
+Answer: "This would read 6 TB. Do you need every single order? For totals by month, I can answer in 2 seconds."
+```
+The first saving is free and always right: never `SELECT *`. In a warehouse that stores data by columns, reading 6 of 41 columns costs a seventh. A rule in the parser refuses `*` before anything runs.
+
+### Rights, with an example
+```text file="The same question from three people: 'Revenue by region'"
+Meera, head of sales        north 12.1    south 14.8    west 21.0    east 6.3
+Arun, manager west                                      west 21.0                     <- the database shows only his rows
+                            the answer says: "For the regions that you can see: west"
+An intern                   "You have no access to sales numbers. Ask Meera K."
+```
+Arun's answer needs the sentence in the third line. If it only said "Revenue: 21.0", he would think that this is the revenue of the company. **A filter by rights changes the meaning of a number,** so it must be visible.
+
+@live The interviewer pushes on cost
+I: 50,000 questions a day, 100 GB each. That is $25,000 a day!
+Y: If it were so, yes. In reality, most questions are about daily sums: 2 GB or less, one cent. I look at the list of the most expensive questions each week. Usually ten questions make half of the cost, and for them, a small table with prepared sums is made. That is the oldest trick of data warehouses, and now the log tells me exactly which tables to build.
+I: Somebody uploads our tool into a program and asks every second.
+Y: Limits for each user, in money and not in questions: $5 a day without asking, more with a yes from the manager. Money is the right unit, because one question can cost a thousand times more than another. The same thought as with tokens in the LLM API.
+N: The log becomes the plan for the data team. And the last sentence connects two cases.
+@end
+
 ## Failures {must|2}
-| What fails | What happens | What we do |
-|---|---|---|
-| A column was renamed | Old examples and cards are wrong | Compare cards with the database each night, test all examples each week |
-| Database is slow | Questions wait | Show "still calculating", stop after 60 seconds |
-| Two repairs without success | Endless tries | Stop. "I could not do it", with the best try for an analyst |
-| Data is late | Yesterday is missing | "Data until 29 December, 06:00" in each answer |
+| What fails | How you notice | What happens | What we do |
+|---|---|---|---|
+| A column was renamed | The nightly comparison of cards and database | Old examples and cards are wrong | Compare cards with the database each night, test all examples each week |
+| Database is slow | Time of simple queries | Questions wait | Show "still calculating", stop after 60 seconds |
+| Two repairs without success | The counter of repairs | Endless tries | Stop. "I could not do it", with the best try for an analyst |
+| Data is late | Time of the last load, for each table | Yesterday is missing | "Data until 29 December, 06:00" in each answer |
 
 ## One bad Monday {must|4}
 @story The meeting with two numbers

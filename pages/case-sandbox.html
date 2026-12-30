@@ -31,6 +31,7 @@
 <tr>
 <th>Requirement</th>
 <th>Target</th>
+<th>Why this number</th>
 <th>What it decides</th>
 </tr>
 </thead>
@@ -38,31 +39,37 @@
 <tr>
 <td>Separate</td>
 <td>Code of A can never see data of B</td>
+<td>One leak between customers ends the product</td>
 <td>One microVM for each conversation</td>
 </tr>
 <tr>
 <td>Start</td>
 <td>Under 300 ms at p95</td>
+<td>People wait for the model anyway. 300 ms more are hidden</td>
 <td>Memory picture, stock of ready VMs</td>
 </tr>
 <tr>
 <td>Load</td>
 <td>58 starts per second, 2,300 at the same time</td>
+<td>2 million a day, peak 2.5 times the average, 40 seconds each</td>
 <td>About 15 machines</td>
 </tr>
 <tr>
 <td>Limits</td>
 <td>60 s computing, 1 GB, 2 GB disk</td>
+<td>95% of real analyses need under 10 seconds and 500 MB</td>
 <td>Set from outside</td>
 </tr>
 <tr>
 <td>State</td>
 <td>Variables stay for the next question</td>
+<td>People ask "and only for Mumbai?"</td>
 <td>VM lives on, then pause</td>
 </tr>
 <tr>
 <td>Network</td>
 <td>None by default</td>
+<td>95% of the tasks need no internet</td>
 <td>Packages inside, own package store</td>
 </tr>
 </tbody>
@@ -374,6 +381,13 @@ From the stock               --       --                  about 20 ms</code></pr
 </table>
 <p>The last row is a favorite of interviewers. "We block the internet, but DNS still works" is an open door: the attacker's name server receives every question, and the secret is in the name.</p>
 <div class="live"><h4>The interviewer pushes on real needs</h4><div class="tn i"><b>Interviewer</b><p>A business customer wants the code to read their database.</p></div><div class="tn y"><b>You</b><p>The VM never gets the password. The code calls a small function, <code>query("select ...")</code>. It goes through one fixed channel to our gateway outside. The gateway knows the user, uses their rights, allows only reading, and limits the rows. The VM still has no network.</p></div><div class="tn i"><b>Interviewer</b><p>And they want to send the result by email.</p></div><div class="tn y"><b>You</b><p>Then the model does this with a separate tool and a yes from the user, not the code. If code can read private data <em>and</em> send, any hidden instruction in a file can steal it. I keep these two apart, even if it is less comfortable.</p></div><div class="tn n"><b>What just happened</b><p>Same principle, applied two times. The candidate accepts less comfort and says so.</p></div></div>
+<h3>How a file comes out</h3>
+<pre data-lang="text" data-file="/out has three files after the run. What happens to each?"><code>sales.png       says PNG, is PNG (first bytes)                   48 KB     shown in the chat
+report.html     HTML with a script                               12 KB     shown on usercontent.example, in a closed frame
+data.csv        a cell begins with "=HYPERLINK(...)"              2 MB     a formula! -&gt; a ' is put in front, then download
+invoice.pdf     says PDF, but begins with "MZ" (a Windows program)         refused, the model is told</code></pre>
+<p>The third line surprises people. A CSV file looks harmless, but Excel runs a cell that begins with <code>=</code>. If the data came from a stranger, the attack happens on the <em>user's computer</em>, two days later, far away from our design.</p>
+<p><strong>The order of the checks matters:</strong> first the size, then the type, then the content. If you first open a file to look at its type, a file of 50 GB has already filled your memory.</p>
 <h2>11. Deep dive: packages and pictures</h2>
 <div class="lvl must">Must know<span>about 3 min to say</span></div>
 <p><strong>The problem.</strong> 300 packages are inside. They come from the internet, and each brings others with it, about 900 in total. Any of them can contain an attack.</p>
@@ -387,6 +401,7 @@ From the stock               --       --                  about 20 ms</code></pr
 <thead>
 <tr>
 <th>What fails</th>
+<th>How you notice</th>
 <th>What happens</th>
 <th>What we do</th>
 </tr>
@@ -394,21 +409,25 @@ From the stock               --       --                  about 20 ms</code></pr
 <tbody>
 <tr>
 <td>One machine</td>
+<td>No sign of life from the machine</td>
 <td>150 conversations lose their VM</td>
 <td>New VM, files are brought again. The model is told: "variables are gone, load the file again"</td>
 </tr>
 <tr>
 <td>The stock is empty</td>
+<td>Number of ready VMs under 10</td>
 <td>Start takes 250 ms</td>
 <td>Acceptable. Alarm if it lasts a minute</td>
 </tr>
 <tr>
 <td>A bad picture after an update</td>
+<td>Share of runs with errors, by picture version</td>
 <td>All runs fail</td>
 <td>New pictures get 1% first. The old one stays ready</td>
 </tr>
 <tr>
 <td>Someone breaks out</td>
+<td>The false key is used, or a machine opens a connection</td>
 <td>They are on a machine without rights</td>
 <td>Alarm by the false key, machine is deleted, all are updated</td>
 </tr>

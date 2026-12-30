@@ -28,6 +28,7 @@
 <tr>
 <th>Requirement</th>
 <th>Target</th>
+<th>Why this number</th>
 <th>What it decides</th>
 </tr>
 </thead>
@@ -35,31 +36,37 @@
 <tr>
 <td>Load</td>
 <td>5 million messages with files a day, 145 per second at the peak</td>
+<td>Every tenth message has a file</td>
 <td>About 150 GPUs</td>
 </tr>
 <tr>
 <td>Photo: first word</td>
 <td>Under 2 seconds after sending</td>
+<td>A photo in a chat should feel like a text</td>
 <td>Work begins at the upload</td>
 </tr>
 <tr>
 <td>PDF of 200 pages</td>
 <td>Ready for questions after 20 seconds, first pages after 3</td>
+<td>People need about 15 seconds to type a question</td>
 <td>Many pages at the same time</td>
 </tr>
 <tr>
 <td>Numbers</td>
 <td>98% right on bills and tables</td>
+<td>A person who types makes about 1 mistake in 100</td>
 <td>Text and picture together</td>
 </tr>
 <tr>
 <td>Limits</td>
 <td>20 MB for a picture, 500 pages, 100 MB for a file</td>
+<td>Covers over 99% of the files that people have</td>
 <td>Checked before opening</td>
 </tr>
 <tr>
 <td>Privacy</td>
 <td>Files are deleted with the conversation</td>
+<td>Files are more private than questions</td>
 <td>One list of all parts of a file</td>
 </tr>
 </tbody>
@@ -284,6 +291,7 @@ Write the answer from the list                                                  
 <p>More pixels help until the letters are clear. After that, they only cost. The rule: letters should be about 15 pixels high.</p>
 <p><strong>Cutting into parts.</strong> A screenshot of a very long web page has 1,200 × 9,000 pixels. If it is made smaller to fit, nothing is readable. So it is cut into six parts with a small overlap, and the model gets one small complete picture for the overview and the parts for details.</p>
 <p><strong>Zoom as a tool.</strong> For hard cases, the model can ask: <code>zoom(page 88, right lower corner)</code>. It gets this part in high quality. This costs one more round, about one second, and is used only when the model needs it. It is like a person who takes a second look.</p>
+<div class="live"><h4>The interviewer pushes on size</h4><div class="tn i"><b>Interviewer</b><p>Why not simply always use the largest size? 4,500 tokens cost 0.08 cents.</p></div><div class="tn y"><b>You</b><p>For one picture, fine. But 5 million messages a day with 1.5 pictures: 1,300 tokens keep 13 replicas busy with reading, 4,500 would be 43. With 70% use, that is about 175 GPUs more. And the user waits longer. So large only where it helps.</p></div><div class="tn i"><b>Interviewer</b><p>How does the small model know the size of the letters?</p></div><div class="tn y"><b>You</b><p>It sees a small version, 300 by 400 pixels, and finds the areas with text. From the height of the lines there and the original size, code calculates: letters are 9 pixels high in the original, and would be 4 in the normal size. That is not readable, so take the larger one. If they are 9 pixels in the <em>original</em>, no size helps, and the user must take a better photo.</p></div><div class="tn i"><b>Interviewer</b><p>A whole newspaper page.</p></div><div class="tn y"><b>You</b><p>Cut it into columns by the white space between them, not into equal squares. A cut through the middle of a column destroys every line. And each part gets a note: "column 3 of 5, page 1".</p></div><div class="tn n"><b>What just happened</b><p>The answer to "why not always large" was a number of GPUs. And "cut where the content allows it" is the same idea as cutting documents at headings.</p></div></div>
 <h2>10. Deep dive: tables with 50,000 rows</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <p><strong>The problem.</strong> "Which city had the best December?" A model that reads 50,000 rows would need 1.5 million tokens, and it cannot add.</p>
@@ -334,6 +342,12 @@ The last row is the total            the sum is exactly twice as high</code></pr
 </table>
 <p><strong>Order in the prompt:</strong> instructions, file pages, conversation, new question. If the pages for question two are different ones, they are added at the end and do not replace the old ones. Then the beginning stays the same, and the cache works.</p>
 <div class="live"><h4>The interviewer pushes on the same file</h4><div class="tn i"><b>Interviewer</b><p>5,000 employees upload the same handbook. Do you prepare it 5,000 times?</p></div><div class="tn y"><b>You</b><p>Within one company, I can find the same file by its hash and prepare it once. Rights still count: the parts are found only through <em>your</em> upload. Between different companies, I do not share, not even by speed. If an upload is suddenly very fast, you learn that somebody else already has this file. That can be a secret.</p></div><div class="tn i"><b>Interviewer</b><p>The user deletes the conversation.</p></div><div class="tn y"><b>You</b><p>Then everything made from the file must go: file, pages, pictures, index, numbers, caches. That is why there is one list per file with all its parts. If other uploads of the same company use the same parts, only the link is deleted, and the parts go with the last link.</p></div><div class="tn n"><b>What just happened</b><p>The leak by speed is a very fine point. It is the same idea as in the prompt cache of case 1.</p></div></div>
+<pre data-lang="text" data-file="Five questions about one report with 200 pages. What is really read?"><code>Question 1    5 pages, new                        5,000 tokens
+Question 2    2 of the 5 pages again + 3 new      3 pages are added at the END: 2,300. The old ones are in the cache
+Question 3    "and in 2024?"                      nothing new:       20
+Question 4    3 other pages                       2,300
+Question 5    nothing new:       20              the context has 11 pages now. At 30,000 tokens, the oldest are thrown away once
+Together      9,600 tokens. If the pages were chosen fresh for each question: 25,000</code></pre>
 <h2>12. Deep dive: pictures must not stop the others</h2>
 <div class="lvl must">Must know<span>about 3 min to say</span></div>
 <p><strong>The problem.</strong> The image part of the model works 20 ms on a picture. On the same GPU, 96 people wait for their next token.</p>
@@ -344,12 +358,14 @@ At 220 pictures per second over 37 replicas = 6 pictures per second and replica 
 <p>With an own group of 6 GPUs, the streams do not notice. The image part sends its result, about 5 to 10 MB for a picture, over the network in 2 ms.</p>
 <p><strong>Now the two groups must fit.</strong> In the evening, people send more photos. During the day, more documents. If the image group is full, text questions must not wait. So the queue for pictures is separate, and a message without a picture never enters it.</p>
 <p><strong>Together with the cache:</strong> the result for a picture is stored for one hour. In a conversation about one photo, the image part works once and not ten times.</p>
+<div class="live"><h4>The interviewer pushes on two groups</h4><div class="tn i"><b>Interviewer</b><p>Two groups of GPUs. Now one is full and the other empty.</p></div><div class="tn y"><b>You</b><p>That is the price. I watch the ratio: pictures per second against tokens per second. The image model is small, 2 GB, so <em>every</em> GPU can hold it. In the evening, I give two more GPUs to the image work within seconds, because nothing must be loaded.</p></div><div class="tn i"><b>Interviewer</b><p>Then why not run it on all of them all the time?</p></div><div class="tn y"><b>You</b><p>Because of the 200 ms pauses. The memory is not the problem, the time is. A middle way for small systems: run pictures on the same GPU, but only one at a time between two steps. Then the pause is 20 ms and not 200, and nobody sees it. Under about 20 pictures per second in total, I would do that.</p></div><div class="tn n"><b>What just happened</b><p>The candidate knows a simpler design for a smaller size, and where the border is.</p></div></div>
 <h2>13. Failures</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
 <tr>
 <th>What fails</th>
+<th>How you notice</th>
 <th>What happens</th>
 <th>What we do</th>
 </tr>
@@ -357,21 +373,25 @@ At 220 pictures per second over 37 replicas = 6 pictures per second and replica 
 <tbody>
 <tr>
 <td>A page cannot be read</td>
+<td>Pages without text, although there is something in the picture</td>
 <td>A hole in the document</td>
 <td>Say it: "Pages 41 to 43 are not readable"</td>
 </tr>
 <tr>
 <td>Dark or unsharp photo</td>
+<td>The small model gives a value for sharpness</td>
 <td>The model invents</td>
 <td>Check sharpness before, ask for a new photo</td>
 </tr>
 <tr>
 <td>The image GPUs are full</td>
+<td>Queue of the image group over one second</td>
 <td>Pictures wait</td>
 <td>Text questions continue. Show "reading the picture"</td>
 </tr>
 <tr>
 <td>A file with a password</td>
+<td>The file opens only with a password</td>
 <td>Nothing works</td>
 <td>Ask the user, never store the password</td>
 </tr>

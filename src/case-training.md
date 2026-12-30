@@ -78,14 +78,14 @@ N: The rehearsal with caused failures is what serious teams do. A great end.
 5. Dense model, or mixture of experts?
 
 ### Targets, and what each one decides
-| Requirement | Target | What it decides |
-|---|---|---|
-| Ready | 17 days | 10.5 million tokens per second on average |
-| Useful time | Over 95% | Fast recovery, spare servers |
-| Lost work at a failure | Under 10 minutes | Saves in memory |
-| Same result | A restart continues exactly | Position in the text, random numbers, all are saved |
-| Bad learning | Noticed in 30 minutes | Alarms on the error, tests every 3 hours |
-| At night | No person needed for 90% of the failures | Automatic repair |
+| Requirement | Target | Why this number | What it decides |
+|---|---|---|---|
+| Ready | 17 days | 6.5 million GPU-hours on 16,384 GPUs | 10.5 million tokens per second on average |
+| Useful time | Over 95% | 1% is $160,000 | Fast recovery, spare servers |
+| Lost work at a failure | Under 10 minutes | Failures come every 3 hours. 10 minutes are 5% | Saves in memory |
+| Same result | A restart continues exactly | Otherwise you can never tell a failure from bad learning | Position in the text, random numbers, all are saved |
+| Bad learning | Noticed in 30 minutes | After 30 minutes, a bad run has cost $20,000 | Alarms on the error, tests every 3 hours |
+| At night | No person needed for 90% of the failures | Eight failures a day, three of them at night | Automatic repair |
 
 ## How big is it? {must|3}
 ```text file="Time and money"
@@ -290,6 +290,14 @@ Our program has a mistake          an older one from storage, before the mistake
 
 **Test the way back.** On the first day, and then every week: load a save on *other* servers, do 10 steps, and compare the error with the original run. It must be the same to the last digits. If not, something is missing in the save. The most frequent missing thing is the position in the text.
 
+@live The interviewer pushes on saves
+I: Why the neighbor? You could simply save to storage every 8 minutes.
+Y: 840 GB every 8 minutes are possible for the storage. But all 2,048 servers write at the same moment, and one slow disk makes everybody wait. With the neighbor, each server talks to one other, so there is no common point that can be slow. And after a failure, reading from the neighbor takes a second, and reading for all from the storage takes minutes.
+I: The save is taken while the GPUs already calculate the next step. Is it correct?
+Y: Only if the copy in the server's memory is finished *before* the weights change. The way through the model does not change them, only the last 0.2 seconds of a step do. So I have 4.6 seconds for a copy that needs 3. If it is late, the step waits.
+N: The exact moment inside a step when a copy is safe. That shows real understanding and not only knowledge of a tool.
+@end
+
 ## Deep dive: is it still learning well? {must|4}
 | Signal | Normal | Alarm | First action |
 |---|---|---|---|
@@ -301,6 +309,27 @@ Our program has a mistake          an older one from storage, before the mistake
 **The text has an order, and the order can hurt.** If all legal texts come on day 9, the model becomes a lawyer on day 9. So the text is mixed well before the start, and each hour has the same mix.
 
 **Small first.** A model with 1 billion weights on the same text shows 90% of the problems for 1% of the price. With models of 1, 3 and 8 billion, you can draw a line and predict the error of the large one. If the large one is far above this line on day 2, stop. Do not wait for day 17.
+
+### Is the model better than predicted? The line
+```text file="Three small models, and what they say about the large one (invented values)"
+Model size      Error after 1.8 trillion tokens (12% of the text)
+1 billion       2.69
+3 billion       2.51
+8 billion       2.36
+Each time the size grows 3 times, the error falls by about 0.17
+70 billion      8 -> 70 is almost 9 times = two such steps      predicted: about 2.02
+```
+On day 2, the large model has read the same 12%. Measured: 2.03. Continue.
+
+If it were 2.15, something would be wrong: a mistake in the program, bad text, wrong speed of learning. And you would know it after $2 million and not after 16. **This line is the best insurance of the project.** The three small models read only 12% of the text, so together they cost about 2% of the large one.
+
+@live The interviewer pushes on learning
+I: The error is on the line, but the tests for mathematics are bad.
+Y: The error is an average over all text. Mathematics is maybe 3% of it. So I look at the error for each *kind* of text: web, code, mathematics, Hindi. If mathematics is above its own line, there is too little of it, or it is broken. A typical reason: the cleaning removed the formulas.
+I: Can you repair this on day 9?
+Y: For the rest of the text, yes: I can change the mix, for example 5% mathematics and not 3%. The first nine days are not lost. But each change in the middle makes it harder to compare with the line. So I change one thing, and write it down with the step number.
+N: From one average to the parts, as in every other case. And changes are written down with a number.
+@end
 
 ## Deep dive: how large should a step be? {extra|4}
 **The problem.** With 1,024 copies, one step reads 52 million tokens. With more copies, even more. Is that good for learning?
@@ -327,12 +356,12 @@ N: Each answer starts with where the data goes. This is the red thread of the de
 @end
 
 ## Failures around the training {must|2}
-| What fails | What happens | What we do |
-|---|---|---|
-| Storage is full | Saves fail, nobody notices | An alarm if the last complete save is older than 45 minutes |
-| A save cannot be loaded | You learn it at the next failure | Every save is loaded once by the test GPUs. So the test is also a check |
-| Two failures at the same time | The neighbor's copy is gone too | Save from the storage, up to 30 minutes lost |
-| Tests are in the text | Wonderful results | Compare the text with all tests before the start |
+| What fails | How you notice | What happens | What we do |
+|---|---|---|---|
+| Storage is full | Age of the last save with "complete" | Saves fail, nobody notices | An alarm if the last complete save is older than 45 minutes |
+| A save cannot be loaded | The test GPUs load each save | You learn it at the next failure | Every save is loaded once by the test GPUs. So the test is also a check |
+| Two failures at the same time | Both servers are silent | The neighbor's copy is gone too | Save from the storage, up to 30 minutes lost |
+| Tests are in the text | Same word groups in text and tests | Wonderful results | Compare the text with all tests before the start |
 
 ## One bad night: the error jumps {must|4}
 @story Day 9, 03:12

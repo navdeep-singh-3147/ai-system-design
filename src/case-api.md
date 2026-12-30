@@ -78,14 +78,14 @@ N: Three protections, and a human end. Good.
 5. One region or several?
 
 ### Targets, and what each one decides
-| Requirement | Target | What it decides |
-|---|---|---|
-| Load | 10,000 per second at the peak, 111,000 streams | Gateways without state, many of them |
-| Extra time of the gateway | Under 10 ms at p99 | Limits counted locally in packages |
-| Fair | A customer under their limit never waits because of another one, up to a normal load | Own rows, weights |
-| Bill | Wrong by less than 0.01% | Events with ids, a second count |
-| Available | 99.9% | No single part whose failure closes everything |
-| Clear errors | The customer knows what to do | Code, reason, time to wait |
+| Requirement | Target | Why this number | What it decides |
+|---|---|---|---|
+| Load | 10,000 per second at the peak, 111,000 streams | Given. A request lives 11 seconds, so 111,000 are open | Gateways without state, many of them |
+| Extra time of the gateway | Under 10 ms at p99 | The first word takes 300 ms. 10 ms more are not felt | Limits counted locally in packages |
+| Fair | A customer under their limit never waits because of another one, up to a normal load | A shop in India must not suffer because a bank in London is busy | Own rows, weights |
+| Bill | Wrong by less than 0.01% | 1% is $4,000 a day, and customers check | Events with ids, a second count |
+| Available | 99.9% | 43 minutes a month. Customers build products on us | No single part whose failure closes everything |
+| Clear errors | The customer knows what to do | A program on the other side must decide alone what to do | Code, reason, time to wait |
 
 ## How big is it? {must|3}
 ```text file="The numbers"
@@ -255,6 +255,22 @@ Y: I look at the history: the sum of all limits is maybe ten times our capacity,
 N: The overselling is described honestly, with its danger and with a plan.
 @end
 
+### Who is next? With names
+Four customers wait. Reading counts 1, writing counts 5, as our costs.
+
+| Customer | Weight | Received in the last 10 s | Received / weight | Turn |
+|---|---|---|---|---|
+| ShopNow, large | 4 | 400,000 | 100,000 | 4 |
+| Bank | 2 | 120,000 | 60,000 | 3 |
+| Arun Travel | 1 | 9,000 | 9,000 | 2 |
+| Student | 1 | 0 | 0 | **1** |
+
+The student sends one question and goes first, although ShopNow has 5,000 requests waiting. ShopNow hardly notices it: one request of 300 tokens.
+
+**A trap:** a request of the bank may write 4,000 tokens or 100. We do not know it when it starts. So it is counted with the normal length first, and corrected at the end. If a customer sets `max_tokens` very low to look small, nothing changes, because we count what was really used.
+
+**A second trap:** somebody opens 50 free accounts to get 50 rows. So free accounts share *one* row for all of them together, with a small weight. A row of your own begins with the first payment.
+
 ## Deep dive: selling the empty hours {must|3}
 **The problem.** The GPUs are built for the peak at 15:00. At 4:00, only 40% of that load is there. They cost the same.
 
@@ -315,6 +331,19 @@ Y: They have an end time, 10 minutes. After that, the money is free again. The e
 N: The candidate uses one idea, "reserve and correct", for the third time. A design with few ideas is a good design.
 @end
 
+### One event that comes twice, and one that never comes
+```text file="How the bill stays right"
+10:15:07   req-7c1e ends, 280 tokens. The server writes it to its disk, then to Kafka
+10:15:07   Kafka stores it, but the answer "stored" gets lost in the network
+10:15:09   The server sends it again. Now it is in Kafka twice
+10:20:00   The billing job: "insert req-7c1e if it is not there"      first: yes   second: is there -> ignored
+
+11:02:44   Server 88 dies during req-81aa. Last note on the way: "140 tokens so far"
+11:03:15   No end event for 30 seconds. The job for open requests writes: 140 tokens, fault = ours
+           -> price 0 for the customer. But we know what it cost us
+```
+The word for the first case is "at least once, and count each id once". Nobody can build "exactly once" over a network. You build "at least once" and make a repeat harmless.
+
 ## Deep dive: three regions {extra|4}
 **The problem.** Customers in India, Europe and the US. Some may only use servers in Europe, by law.
 
@@ -338,14 +367,22 @@ Without the 10%, a customer who starts in the US would get "limit reached", alth
 
 **When a region fails,** its traffic goes to the next one. Only if there is room, and only for customers who may leave the region. So a European bank gets an error, and a shop in the US gets a slower answer. That must be written in the contract *before*, and the customer chooses.
 
+@live The interviewer pushes on regions
+I: The connection between the regions is cut for an hour.
+Y: Each region continues alone with the part of the limits that it had. Customers and keys are in memory everywhere. A new key made in Europe does not work in India for this hour. Events wait in the local log. So the only thing that customers notice is the new key. That is a good result for such a failure.
+I: And the balance of a prepaid customer? Both regions can spend the same money.
+Y: The balance is divided like the limit: each region holds a part. India has $60 of the $100, Europe $30, the US $10. If the parts cannot be moved, a customer may be stopped in the US, although there is money in India. For large customers, I allow a small minus instead, up to $50, because losing $50 is cheaper than stopping them.
+N: The candidate put a price on both mistakes, and the smaller one won.
+@end
+
 ## Failures {must|2}
-| What fails | What happens | What we do |
-|---|---|---|
-| Counters (Redis) | Exact limits are gone | Rough local limits. The API stays open |
-| Key database | New keys do not work | Known keys stay in memory for one hour |
-| Event log | Bills could be lost | Events wait on the local disk for up to 24 hours |
-| One model | Its customers get errors | Clear error, others are not touched, because rows are per model |
-| A stolen key | High cost | Limits per key, alarm, slow down |
+| What fails | How you notice | What happens | What we do |
+|---|---|---|---|
+| Counters (Redis) | Errors from Redis, local limits are active | Exact limits are gone | Rough local limits. The API stays open |
+| Key database | New keys give "unknown key" | New keys do not work | Known keys stay in memory for one hour |
+| Event log | The local disk of the model servers fills | Bills could be lost | Events wait on the local disk for up to 24 hours |
+| One model | Errors by model | Its customers get errors | Clear error, others are not touched, because rows are per model |
+| A stolen key | 10 times the normal use, new countries | High cost | Limits per key, alarm, slow down |
 
 ## One Monday morning, minute by minute {must|4}
 @story Two problems at the same time

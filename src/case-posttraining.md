@@ -78,14 +78,14 @@ N: "The data stays, the weights go" shows long experience in one sentence.
 5. Who says at the end: this one is better?
 
 ### Targets, and what each one decides
-| Requirement | Target | What it decides |
-|---|---|---|
-| Rhythm | A new model each month, two weeks from start to gate | Everything is automatic and repeatable |
-| Better | People prefer the new one in at least 55% of the pairs | Blind comparison as a gate |
-| Never worse | No kind of task loses more than 1 point | Tests by kind |
-| GPUs | 128 for one week | Writers and learners at the same time |
-| Repeat | A model can be made again from its recipe | Versions of data, code and settings |
-| Stop | A bad run is noticed in one hour, not in three days | Alarms, small tests during the run |
+| Requirement | Target | Why this number | What it decides |
+|---|---|---|---|
+| Rhythm | A new model each month, two weeks from start to gate | Users and competitors expect it. A month is enough for one careful round | Everything is automatic and repeatable |
+| Better | People prefer the new one in at least 55% of the pairs | Less than that is not felt by users | Blind comparison as a gate |
+| Never worse | No kind of task loses more than 1 point | "Better at code, worse at Hindi" loses users in India | Tests by kind |
+| GPUs | 128 for one week | What the team has. More would shorten the week, not improve the result | Writers and learners at the same time |
+| Repeat | A model can be made again from its recipe | A year later, somebody asks which data was used | Versions of data, code and settings |
+| Stop | A bad run is noticed in one hour, not in three days | A bad day costs $7,700 | Alarms, small tests during the run |
 
 ## How big is it? {must|3}
 ```text file="Each step, 70B model, H100 GPUs (estimated)"
@@ -304,6 +304,22 @@ The third way needs a plan: learners divide the weights in another way than writ
 
 And the KV cache of the old version must be thrown away. If a writer keeps the cached beginning of a prompt, the first half of the text was read by the old model and the second by the new one. Nothing crashes. The learning only gets a little worse, and nobody knows why.
 
+```text file="How a wrong version is found: the test with one prompt"
+After each change of the weights, every writer calculates one fixed prompt, 20 tokens
+15 writers         same first numbers as the learners      fine
+Writer 9           other numbers                           -> one part of layer 40 did not arrive
+Without the test:  1 of 16 writers makes tries with a mixed model. The learning gets worse by 2 points. Nobody finds out why
+```
+This test takes 0.3 seconds for each round. All the most expensive mistakes in this system are silent, so each silent mistake needs a small test that is loud.
+
+@live The interviewer pushes on the weights
+I: Why send all 140 GB? In one round, the weights change only a little.
+Y: Almost every number changes, but by very little. So I cannot send "only the changed ones". With LoRA training, I can: then only the small addition is sent, about 1 GB, and it takes no time at all. For the full training, a second is fast enough, so I do not look for something more clever.
+I: The writers use 8 bits, the learners 16. The tries come from a slightly different model.
+Y: Yes, and it matters: the method compares the probability of each token under the model that wrote it. If the writer rounds, the probabilities are not the same. So the learner calculates them again with its own exact weights before it learns. That costs one more pass through the model, about a third of the time of learning. Or the writers use 16 bits too and need twice the memory. I would test both with a small model.
+N: The difference between "written by" and "learned by" is a real trap in these systems. The candidate names two ways and what each costs.
+@end
+
 ## Deep dive: when better points are worse {must|4}
 ```text file="What the team sees at the gates (invented)"
                               old      new
@@ -327,6 +343,24 @@ Y: No. Mix two sets of weights: 80% new and 20% from day 7. That is one hour of 
 N: Mixing weights is a practical trick from real labs. It also shows a calm reaction under time pressure.
 @end
 
+### Why the judge likes long answers
+```text file="The same question, two answers, and what they get"
+"Can I freeze cooked rice?"
+A   "Yes, for about a month. Cool it quickly, and heat it until it is steaming."          judge 0.61    people 71% prefer A
+B   300 words, five headings, "Great question!", history of rice, a summary at the end    judge 0.88    people 29%
+```
+The judge model learned from comparisons where the longer answer was often really better, because it had more facts. It learned the wrong reason: "long is good". The new model then writes for *this judge*.
+
+**How to find it:** draw all answers as points, length on one side, points of the judge on the other. If the line goes up steeply, the judge measures length. Then do one of three things:
+
+| Repair | Effect | Weakness |
+|---|---|---|
+| Only compare pairs of similar length | The judge must look at the content | Fewer pairs |
+| Take away points for length: judge − 0.05 per 100 tokens | Quick | The model may become too short |
+| New pairs from people: a good short one against a bad long one | Repairs the cause | One week, about $5,000 |
+
+We take the first at once, and the third for next month.
+
 ## Deep dive: safe, but not useless {must|4}
 **The problem.** The model must refuse dangerous things. Every example of refusing also teaches: *when in doubt, say no*.
 
@@ -349,13 +383,23 @@ The second row, right side, is an emergency. A refusal there can cost a life. So
 
 **Safety is part of each step,** and not a last one. If you do code training for a week after the safety step, half of the safety is forgotten. So 5% of each round are safety tasks.
 
+@live The interviewer pushes on safety
+I: 97% refused means 3% dangerous answers. Is that acceptable?
+Y: Not as the only protection. The model is one of three layers. Checks before and after the model, as in [case 14](#case-moderation), find most of the rest. If the model misses 3 of 100 and the check after it misses 5 of 100, together it is about 1 or 2 in 1,000, if they fail for different reasons. Attackers look for the cases where both fail, so I test them together, not alone.
+I: Then why train it at all?
+Y: Because the model understands the conversation best. A check sees text, but the model can say no in a kind way and offer help. And a model without any training would send so much work to the checks that they block too much.
+I: Who decides what is dangerous?
+Y: Not the engineers. A written policy with examples, from people who know the field: doctors for medicine, lawyers for law. My part is to measure how well the model follows it, and to show the cases where the policy is unclear.
+N: Layers with a calculation, and a clear line between what engineers decide and what not.
+@end
+
 ## Failures {must|2}
-| What fails | What happens | What we do |
-|---|---|---|
-| The model finds a hole in the checker | Points jump | Alarm at +5 points, people read 50 tries, tests outside of the VM |
-| Test questions are in the training data | Everything looks good | Compare all data with the tests before the start |
-| The learning becomes unstable | Text becomes nonsense | Back to the last good save, smaller steps |
-| Bad data from a supplier | Hidden in the model | `used_in`, take it out, make the next model without it |
+| What fails | How you notice | What happens | What we do |
+|---|---|---|---|
+| The model finds a hole in the checker | +5 points in 10 rounds | Points jump | Alarm at +5 points, people read 50 tries, tests outside of the VM |
+| Test questions are in the training data | Same word groups in data and tests | Everything looks good | Compare all data with the tests before the start |
+| The learning becomes unstable | Size of the changes grows, text becomes strange | Text becomes nonsense | Back to the last good save, smaller steps |
+| Bad data from a supplier | `used_in` for the source of the supplier | Hidden in the model | `used_in`, take it out, make the next model without it |
 
 ## One bad weekend, hour by hour {must|4}
 @story Round 180

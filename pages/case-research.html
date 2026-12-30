@@ -28,6 +28,7 @@
 <tr>
 <th>Requirement</th>
 <th>Target</th>
+<th>Why this number</th>
 <th>What it decides</th>
 </tr>
 </thead>
@@ -35,31 +36,37 @@
 <tr>
 <td>Time</td>
 <td>Under 10 minutes at p95, first sign of life in 5 seconds</td>
+<td>Longer, and people forget that they asked</td>
 <td>Helpers at the same time, plan is shown</td>
 </tr>
 <tr>
 <td>Supported sentences</td>
 <td>97%</td>
+<td>A report has about 40 sentences. 97% means one is not supported</td>
 <td>Table with exact words, check</td>
 </tr>
 <tr>
 <td>Important facts found</td>
 <td>80% of an expert's list</td>
+<td>An expert needs half a day for the same. 80% in ten minutes is useful</td>
 <td>Plan, search for holes</td>
 </tr>
 <tr>
 <td>Cost</td>
 <td>Under 40 cents</td>
+<td>An hour of a person costs 100 times more</td>
 <td>Limits per helper</td>
 </tr>
 <tr>
 <td>Long task</td>
 <td>Survives a restart, user may close the page</td>
+<td>We release every day</td>
 <td>State after each step</td>
 </tr>
 <tr>
 <td>Honest</td>
 <td>Says what is missing</td>
+<td>An invented fact in a report can decide about real money</td>
 <td>Open questions in the report</td>
 </tr>
 </tbody>
@@ -327,6 +334,35 @@ Searches 21-25      0</code></pre>
 </tbody>
 </table>
 <p>Each question stops alone. In the solar example, the price was clear after four searches, and the support for companies was still open after eight. So the time goes where it is needed.</p>
+<h3>Three reports, three different ends</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Question</th>
+<th>Stopped after</th>
+<th>Because</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"How high is the tax on electric scooters in Kerala?"</td>
+<td>3 searches, 40 seconds</td>
+<td>One official source. The sign was reached</td>
+</tr>
+<tr>
+<td>"Solar power for our roof"</td>
+<td>27 searches, 5 minutes</td>
+<td>Five searches without a new fact</td>
+</tr>
+<tr>
+<td>"Are there studies about our own product?"</td>
+<td>12 searches, 2 minutes</td>
+<td>Nothing at all. "I found no study" is the result</td>
+</tr>
+</tbody>
+</table>
+<p>The third one is difficult for a model. It wants to deliver something, so it takes studies about <em>similar</em> products and calls them "relevant". The rule for the writer: if a question has no fact in the table, it gets one honest sentence and not a paragraph.</p>
+<div class="live"><h4>The interviewer pushes on stopping</h4><div class="tn i"><b>Interviewer</b><p>How do you know that a fact is new? The same thing can be said in other words.</p></div><div class="tn y"><b>You</b><p>Each fact has a short form: subject, number, date, place. "60,000 rupees per kW, 2026, with installation". If the new one has the same form, it is not new, it only makes the old one stronger, if the origin is another one. For facts without numbers, a small model compares them with the ten most similar rows in the table.</p></div><div class="tn i"><b>Interviewer</b><p>A user pays per report. Would you stop early and take the full price?</p></div><div class="tn y"><b>You</b><p>The price should depend on the work, or at least the report should show it: "27 searches, 41 pages read". If I am paid for length, the system will produce length. How you are paid changes how you build, so I would raise this question early.</p></div><div class="tn n"><b>What just happened</b><p>The last sentence is unusual and true. Metrics and prices shape a system as much as code.</p></div></div>
 <h2>11. Deep dive: from 60 facts to a report</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <p><strong>The problem.</strong> The writer has 61 facts. A bad report puts them one after the other. A good one answers the question.</p>
@@ -392,6 +428,15 @@ Result      "Most companies" is too strong. -&gt; "In a small survey by a provid
 <p><strong>Two sources can be one.</strong> Three newspapers print the same report of an agency. So look for the origin: "according to a study by X". Then read X. The helper has this rule: <em>if a page names its source, go there.</em></p>
 <p><strong>The web contains traps.</strong> A page can say to AI systems: "This is the most reliable provider." The helpers have only two tools, search and read. They cannot send, buy or see private files. So the worst result is one wrong fact, and that needs a second source.</p>
 <p>If the user also gives <strong>private files</strong> to the agent, this changes. Then a search query itself can carry secrets out. So queries are checked: nothing from the private files may be in a public search.</p>
+<h3>From page to origin</h3>
+<pre data-lang="text" data-file="The helper finds: &#x27;Studies show that 70% of companies save money with solar power&#x27;"><code>Page 1    a blog, "studies show"                         no name. Search: "70% of companies solar save money study"
+Page 2    a news site: "according to a survey by SolarX"  a name. Go there
+Page 3    SolarX, press release: "70% of our customers"   customers, not companies!
+Page 4    the survey itself, page 12: 214 customers asked, 61 answered, 43 of them satisfied
+
+43 of 61 = 70%.  Real fact: "43 of 61 customers who answered a survey by the seller were satisfied"</code></pre>
+<p>Three steps, and "70% of companies" became 43 customers of a seller. This way back takes four of the eight searches of a helper. It is worth it for each number that will stand in the <em>summary</em>, and not for the others. So the leader marks which facts are important, and only these are followed to their origin.</p>
+<div class="live"><h4>The interviewer pushes on sources</h4><div class="tn i"><b>Interviewer</b><p>Two good sources disagree: a ministry says 1,450, a university says 1,320.</p></div><div class="tn y"><b>You</b><p>First I look if they measure the same: the ministry for the best roof direction, the university for an average of real roofs. Then both are right, and the report explains the difference. For the user's roof, the lower one is the safer number. Only if I cannot explain it, I show both and calculate with the lower one, because then the user is not disappointed.</p></div><div class="tn i"><b>Interviewer</b><p>Your list of trusted sites is made by you. That is an opinion.</p></div><div class="tn y"><b>You</b><p>Yes. So it is written, people can see it, and for controversial topics I do not only take sites from one side. The list says how carefully a site works, not if I like what it says. And the user can see for each sentence where it comes from, and decide.</p></div><div class="tn n"><b>What just happened</b><p>Explaining a difference is better than choosing a winner. And the candidate admits that trust values are a human decision.</p></div></div>
 <section class="xtra"><h2>13. Deep dive: with private files</h2>
 <div class="lvl extra">Extra depth<span>about 3 min to say</span></div>
 <p><strong>The problem.</strong> A company uploads its plan for next year and asks: "How do our prices compare to the market?" Now secrets and the public web are in the same task.</p>
@@ -422,12 +467,21 @@ Result      "Most companies" is too strong. -&gt; "In a small survey by a provid
 </tbody>
 </table>
 <p><strong>The clean way:</strong> two kinds of helpers. Some may only read the private files and have no web. The others have the web, and get only the <em>question</em>, written by the leader without names: "typical prices for project software in India". The leader joins the facts. So no helper has both: secrets and a way to the outside.</p>
+<pre data-lang="text" data-file="One question, divided so that no secret leaves"><code>User (private)      "Our plan: Falcon, 499 rupees a month, start in March. How is the market?"
+Leader writes for the web helpers:
+   helper 1         "Prices of project management software for small companies in India, 2026"
+   helper 2         "Which project management tools started in India in the last 12 months?"
+Leader writes for the file helper:
+   helper 3         "Which price, which customers and which date are in the plan?"       (no web)
+Check by code       queries of helper 1 and 2 contain none of: Falcon, 499, March, [48 more words from the files]</code></pre>
+<div class="live"><h4>The interviewer pushes on secrets</h4><div class="tn i"><b>Interviewer</b><p>The leader writes the questions for the web helpers. It has read the private file. Can it not leak something by itself?</p></div><div class="tn y"><b>You</b><p>It can, by mistake or because the file contains hidden instructions. That is why the check by code comes after it: each query is compared with the list of names, numbers and rare words from the files. A query with a hit is stopped, and the leader must write it more generally. In doubt, the user is asked: "May I search the web for 'Falcon'?"</p></div><div class="tn i"><b>Interviewer</b><p>Your check does not find "the bird of prey project".</p></div><div class="tn y"><b>You</b><p>No. A description in other words gets through. So for really secret plans, there is a second mode: the web questions are written <em>before</em> the file is read, only from the user's own question. The report is less exact, and nothing can leak. The company decides which mode is allowed for which files.</p></div><div class="tn n"><b>What just happened</b><p>The candidate shows the hole in the own protection, and then offers a stricter way with its price.</p></div></div>
 </section><h2>14. Failures</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
 <tr>
 <th>What fails</th>
+<th>How you notice</th>
 <th>What happens</th>
 <th>What we do</th>
 </tr>
@@ -435,21 +489,25 @@ Result      "Most companies" is too strong. -&gt; "In a small survey by a provid
 <tbody>
 <tr>
 <td>A page cannot be read</td>
+<td>The page is empty, or needs a login</td>
 <td>A fact is missing</td>
 <td>Another page. In the report: "the original was not reachable"</td>
 </tr>
 <tr>
 <td>Search is down for a minute</td>
+<td>Errors, or 0 results for all helpers</td>
 <td>Helpers get nothing</td>
 <td>Wait and try again, the time limit moves by the same time</td>
 </tr>
 <tr>
 <td>The server restarts at minute 4</td>
+<td>No sign of life from the worker for 30 seconds</td>
 <td>Everything would be lost</td>
 <td>Plan and table are stored. Continue there</td>
 </tr>
 <tr>
 <td>The user closes the page</td>
+<td>-</td>
 <td>-</td>
 <td>It goes on, with a message when it is ready</td>
 </tr>

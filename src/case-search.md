@@ -78,14 +78,14 @@ N: The candidate measures the risk by what the system can do. That is mature.
 5. What is worse: no answer, or a wrong one?
 
 ### Targets, and what each one decides
-| Requirement | Target | What it decides |
-|---|---|---|
-| First words | 1.5 s at the median, 3 s at p95 | One round of search, a small model for steps |
-| Sources visible | 0.7 s | Shown before the answer |
-| Supported sentences | 95% | A check for each sentence |
-| Fresh | News after 10 minutes | A mark for the question, a fast crawler |
-| Load | 1,000 questions per second at the peak | About 2,500 GPUs without savings |
-| Cost | Under 1 cent for each question | Cache for search |
+| Requirement | Target | Why this number | What it decides |
+|---|---|---|---|
+| First words | 1.5 s at the median, 3 s at p95 | Normal search needs 0.5 s. For a complete answer, people wait about three times as long | One round of search, a small model for steps |
+| Sources visible | 0.7 s | It must feel as fast as a search engine | Shown before the answer |
+| Supported sentences | 95% | With five sentences, one false in 20 means one in every four answers. More would destroy trust | A check for each sentence |
+| Fresh | News after 10 minutes | News sites need some minutes themselves | A mark for the question, a fast crawler |
+| Load | 1,000 questions per second at the peak | 30 million a day, and the evening has three times the average | About 2,500 GPUs without savings |
+| Cost | Under 1 cent for each question | Advertising brings maybe 2 to 3 cents for a normal search | Cache for search |
 
 ## How big is it? {must|3}
 ```text file="The model, with the numbers from Capacity planning"
@@ -246,6 +246,22 @@ Y: That is a real question of law and business, not only of technology. We follo
 N: Knowing that a design has a part that is not technical, and naming it calmly, is a sign of a senior person.
 @end
 
+### One answer through the check
+```text file="Five sentences, five results. All at the same time, 50 ms each"
+1  "The bridge opened in January 2024 [3]."                     [3] says "opened on 12 January 2024"         yes
+2  "It is 21.8 km long, the longest sea bridge in India [3]."   [3] says both                                yes
+3  "The toll for a car is 250 rupees [1]."                      [1] says "250 for a single trip"             partly -> "for a single trip"
+4  "Motorbikes are allowed [2]."                                [2] says "not allowed for motorbikes"        NO, the opposite!
+5  "The view is beautiful at sunset."                           no number                                    opinion, no source needed? -> removed
+```
+Sentence 4 is the worst kind: the right source, the right topic, and the opposite meaning. A search for similar words would say "supported", because the sentence and the source share almost all words. That is why the check must be a model that *reads*, and not a measure of similarity.
+
+```text file="How good must the check be? 1,000 sentences, 100 of them wrong"
+Finds 90 of the 100 wrong ones. Complains about 27 of the 900 right ones
+Shown to users:  873 right + 10 wrong        -> 98.9% supported
+Lost:            27 right sentences          -> the answer is a little shorter. Nobody is harmed
+```
+
 ## Deep dive: fresh facts and old caches {must|4}
 **The problem.** A cache saves money, and makes answers old. Which answers may be how old?
 
@@ -299,6 +315,23 @@ Own index of 5 billion pages: machines, crawling, 30 people   = perhaps $40 mill
 ```
 **Choice:** start with bought search and store each page that we load. After one year, we own the pages that people really need. Then an own index for these, and bought search for the rest.
 
+### What an own index means
+| Part | Size | What is difficult |
+|---|---|---|
+| Collecting pages | 5 billion pages, 2,000 per second | Being polite: at most one request per second for each small site |
+| Cleaning | 100 KB of page become 10 KB of text | Menus, advertising, cookie windows |
+| Copies | About 30% of the web | Find them before you store them |
+| Index | 5 billion × 10 KB = 50 TB of text | Divided over some hundred servers, each question asks all |
+| Order | - | **This is the hard part.** Search companies have learned for 20 years from clicks |
+
+@live The interviewer pushes on building
+I: Why not start with a small own index of the best 100 million pages?
+Y: That is what I would do in year two. 100 million pages are 1 TB of text, a small cluster. They answer maybe 60% of the questions, because people ask about the same things. The bought search remains for the rare ones. So the cost falls by about half, and I learn how to order pages with the easy part first.
+I: The provider of your search is also your competitor.
+Y: Then he can raise the price or stop the contract. So two providers from the first day, behind one own interface, and I measure each week how good my answers are with each of them alone. If one disappears, I know what I lose.
+N: A step in the middle, with numbers, and a plan for a real business risk.
+@end
+
 ## Deep dive: when one search is not enough {must|3}
 ```text file="How the system decides"
 "Capital of Kenya?"                                         no search, or one
@@ -323,13 +356,32 @@ Round 2       "Bosch dishwasher error E24"    best 0.94: page of the producer
 ```
 The best rewrite does not add clever words. It adds what the user already said *before*.
 
+### A question with several rounds
+```text file="'Which of the five best phones of this year has the longest battery?'"
+0.2 s   Plan, visible for the user:   1. find the five phones   2. battery test for each   3. compare
+0.9     Round 1: "best phones 2026 test"      three test sites -> they name 9 phones, 5 of them twice or more
+1.1     Round 2: five searches at the same time, "[name] battery test hours"
+1.9     For four phones: measured hours. For one: only the producer's own number
+2.1     Round 3, only for this one: "[name] battery test independent"  -> found
+3.0     First words. The table has the hours, the site of the test, and the kind of test
+```
+Two things make the answer honest. The five phones come from *several* tests, and the answer says how they were chosen. And measured hours are never mixed with the numbers of the producers, because those are always higher.
+
+@live The interviewer pushes on rounds
+I: The best value is 0.55. Write or search again?
+Y: It depends on the cost of a weak answer. For "best restaurant in Pune", I write. For "may I take this medicine with alcohol", I search again, and if it stays under 0.8, I show the pages and no answer of my own. So the limit is part of the kind of question, like the rules for the cache.
+I: The second search takes 700 ms. Your promise was 1.5 seconds.
+Y: The promise is for the median. Second rounds happen in about 10% of the questions, and those take 2.2 seconds. The user sees "Searching again for Bosch E24", so they know why. And p95 stays under 3 seconds, which is the second half of my promise.
+N: The candidate checks a new idea against the numbers that were promised at the start.
+@end
+
 ## Failures {must|2}
-| What fails | What happens | What we do |
-|---|---|---|
-| Search provider | No results | A second provider, then our own store with a note |
-| One slow website | Would block the answer | 400 ms limit, continue without it |
-| Nothing good found | The model wants to answer from memory | Say "I found nothing reliable" and show the nearest pages |
-| Peak after big news | Many same questions about fresh facts | Share one answer for 60 seconds |
+| What fails | How you notice | What happens | What we do |
+|---|---|---|---|
+| Search provider | Errors or empty results over 1% | No results | A second provider, then our own store with a note |
+| One slow website | Time for each site, on a list | Would block the answer | 400 ms limit, continue without it |
+| Nothing good found | Best value of the ranking model under 0.5 | The model wants to answer from memory | Say "I found nothing reliable" and show the nearest pages |
+| Peak after big news | One name is asked 10 times more than usual | Many same questions about fresh facts | Share one answer for 60 seconds |
 
 ## One big news evening, minute by minute {must|3}
 @story An earthquake

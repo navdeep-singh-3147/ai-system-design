@@ -80,14 +80,14 @@ N: Looking only at the differences is an efficient trick: a hundred pages tell y
 The last question gives you the number to beat. People who type all day make about one mistake in 100 fields. "Perfect" is not the comparison.
 
 ### Targets, and what each one decides
-| Requirement | Target | What it decides |
-|---|---|---|
-| Load | 2 million pages a day, 56 per second in ten hours | Queue, workers that grow |
-| Ready | 95% within 30 minutes, urgent ones in 2 | Two queues |
-| Wrong amounts that nobody sees | Under 1 in 10,000 invoices | Checks by code, people |
-| Without a person | 92% of the pages | Good reading, good "how sure" |
-| Nothing lost | Every page has an end state | State per page |
-| Explain | Each value shows its place for 7 years | Place on the page is stored |
+| Requirement | Target | Why this number | What it decides |
+|---|---|---|---|
+| Load | 2 million pages a day, 56 per second in ten hours | Given. Post and emails come during working hours | Queue, workers that grow |
+| Ready | 95% within 30 minutes, urgent ones in 2 | Suppliers call after a day, urgent payments cannot wait | Two queues |
+| Wrong amounts that nobody sees | Under 1 in 10,000 invoices | One wrong invoice costs more than a hundred correct ones save | Checks by code, people |
+| Without a person | 92% of the pages | Today, 330 people for 8%. For 20%, it would be more than 800 | Good reading, good "how sure" |
+| Nothing lost | Every page has an end state | A lost invoice becomes a reminder with a fee | State per page |
+| Explain | Each value shows its place for 7 years | The law asks for it | Place on the page is stored |
 
 ## How big is it? {must|3}
 ```text file="Pages, model and people"
@@ -314,6 +314,32 @@ A good screen saves more than a good model: from 60 to 20 seconds on average is 
 
 **But people make mistakes too,** about 1 in 100. So 2% of their work is checked by a second person, and known pages are mixed in.
 
+### What 40 seconds are worth
+```text file="From a bad screen to a good one"
+160,000 pages a day for people
+60 seconds each      = 2,670 hours a day = 330 people
+20 seconds each      =   890 hours a day = 110 people
+Saved: 1,780 hours a day at $4 = $7,100 a day.   The model costs $1,204 a day
+```
+So one good designer for the screen saves six times more than the complete model costs. This is the number to say when somebody asks where to invest.
+
+```text file="The good screen, for one case"
+Supplier Kiran Papers, invoice KP-2207                          3 of 412 today
++---------------------------------------------+
+|  ...  Total            43,660.00  ...       |     <- the cut from the page, enlarged
++---------------------------------------------+
+Is the total   [1] 43,660     [2] 48,660     [3] type another     [4] cannot read
+Why we ask:    two readings are different. The sum of the lines is 43,660
+```
+
+@live The interviewer pushes on people
+I: If you show the machine's proposal, people press 1 without looking.
+Y: That is a real danger. So in 1 of 50 cases, we show a page where we know the answer, and the first proposal is wrong. A person who misses more than 10% of these gets a break or another task. And for large amounts, we do not show a proposal. The person must type it, and then we compare.
+I: Two people type different numbers.
+Y: A third one decides. And the case goes into a list. Often the *page* is the reason: an old printer, or a form where a stamp always covers the total. Then we ask the supplier for a PDF, and the problem is gone forever.
+N: The last step goes back to the cause. It is better to remove the bad page than to read it better.
+@end
+
 ## Deep dive: change without fear {must|3}
 **The problem.** In May, the model gets better and the form gets a new field. What happens with the 40 million pages that are already done?
 
@@ -339,13 +365,23 @@ By field:  date    new is better  +610
 ```
 The new version is better in total and still not released. First, the 45 amounts are studied. They were all invoices with a discount, and one example in the prompt repaired it.
 
+@live The interviewer pushes on change
+I: You found the mistake with Mehta's dates after three months. 2,140 invoices. What exactly do you do?
+Y: First, how bad is it? The dates decide when we pay. So 2,140 invoices were paid too early or too late. I run them again with the repaired version and compare: 780 have another date, because for days above 12, there was no confusion. Of these, 41 cost a fee. The finance team gets this list of 41, not of 2,140.
+I: And the data in the other systems?
+Y: They get a correction with the old and the new value, as in accounting: never overwrite, always add a correction. Then everybody can see later what was known on which day.
+I: How could you have found it earlier?
+Y: A date check: an invoice date in the future, or older than 60 days, is suspicious. With Mehta, "03/12" was read as 12 March, and it arrived in December. This check would have found it on the first day. After each mistake, I ask which simple rule would have seen it.
+N: From 2,140 to 41 by asking what the damage is. And each mistake becomes a rule.
+@end
+
 ## Failures {must|2}
-| What fails | What happens | What we do |
-|---|---|---|
-| Model service down for an hour | 80,000 to 200,000 pages wait | Nothing is lost, work through it later, urgent first |
-| One page crashes the program | It would be tried forever | After three tries: separate list, a person looks |
-| New layout of a large supplier | Many unclear cases | Alarm per supplier, add an example |
-| A bad release | Many wrong results | 5% first, both versions compared, run again by version |
+| What fails | How you notice | What happens | What we do |
+|---|---|---|---|
+| Model service down for an hour | Number of waiting pages, age of the oldest one | 80,000 to 200,000 pages wait | Nothing is lost, work through it later, urgent first |
+| One page crashes the program | The third try fails | It would be tried forever | After three tries: separate list, a person looks |
+| New layout of a large supplier | Unclear cases by supplier, five times the normal | Many unclear cases | Alarm per supplier, add an example |
+| A bad release | Wrong sums rise within an hour of the release | Many wrong results | 5% first, both versions compared, run again by version |
 
 ## The last day of the month {must|4}
 @story 8 million pages

@@ -152,6 +152,19 @@ col: i|Index|vectors, words, groups|r|All pieces of one document change in one s
 edge: s>c, c>p, p>e, e>i
 @end
 
+### Which technology, and why
+| Part | Reasonable choice | Why | Change it when |
+|---|---|---|---|
+| Both searches | One engine that can do words, vectors and filters, such as OpenSearch, Elasticsearch or Vespa | Permissions must be filtered in *one* place, the same way for both | Under 5 million pieces: PostgreSQL with pgvector |
+| Embedding model | An open model for many languages, 1,024 numbers | Texts stay in the company | Tests with your own questions say another one |
+| Reranker | A cross-encoder with 100 to 600 million weights on one GPU | 50 pieces in 80 ms | - |
+| Reading files | An own service with a special reader for each type | SharePoint pages, PDFs and tables are three different problems | - |
+| Changes | Kafka or a simple queue in the database | Order, and nothing gets lost | - |
+| Groups | The company directory, for example Entra ID, kept for one minute | It is the only truth about people | - |
+| Large model | The company's platform or an API | 24 own GPUs would be almost empty | Legal reasons |
+
+**Why not a pure vector database?** Many are excellent for vectors, and weaker for words and for filters with 120 groups. Then you need a second system for words, and *two* places where a permission can be wrong. One engine that is good at all three is safer than two that are perfect at one.
+
 ## One question, start to finish {must|4}
 Priya is a manager in Pune. She has asked about hotels in Delhi, and now she writes: "and for managers?"
 
@@ -231,6 +244,27 @@ I: Some questions need text from three documents.
 Y: Yes, for example "compare the leave rules in India and Germany". Then I split the question, search for each part, and give the best 3 of each to the model. For real research over many steps, I would use an agent. That is slower, and only few questions need it.
 N: Each answer has a cost in it. And the candidate knew where this design ends.
 @end
+
+### Bad pieces: the mistake before the search
+Many teams improve the search for weeks, and the problem is in the cutting. Open 50 pieces and read them. If *you* cannot say what a piece is about, no search can.
+
+```text file="The same table, cut badly and well"
+Bad      "6,000 | 9,000 | 12,000 | Class B requires approval"
+
+Good     "Travel policy 2026 > Hotels > Limits per night in rupees (table)
+          City: Mumbai, Delhi. Employee: 9,000. Manager: 12,000.
+          City: all others in India. Employee: 6,000. Manager: 9,000."
+```
+The bad piece has all the numbers and no meaning. It will never be found with "hotel in Delhi", and if it is found by luck, the model must guess which number is which.
+
+| Kind of content | How to cut it |
+|---|---|
+| Rules and guides | At headings, with the path of titles in front |
+| Tables | Each row becomes a sentence with the names of the columns |
+| Slides | One slide with its title, plus the notes of the speaker |
+| Tickets | Question and *solution* together, without greetings and signatures |
+| Chats | A complete thread, never single messages |
+| Scans | Text by OCR. If the quality is bad, leave it out and tell the owner |
 
 ## Deep dive: permissions {must|5}
 **The problem.** 10 million documents from four systems, each with its own rights. One mistake is a leak, and it will be in the news.
@@ -314,17 +348,78 @@ N: Honest about users, and still a reason. "Best practice" would not have been o
 
 Three queues are enough: deletions and rights, changes in documents that were opened in the last 30 days, and the rest. Each queue has its own workers. So a large import can never take the workers of the first queue.
 
+@live The interviewer pushes on fresh data
+I: A message from SharePoint gets lost. The document changes, and your index does not know.
+Y: That happens every day with ten million documents. So each night, a job compares lists: id and date of change in the source against our index. That is only a list, no texts, so 10 million rows take some minutes for each source. What is different goes into the queue. So a lost message costs one day at the most.
+I: For removed rights, one day is too long.
+Y: Right, and that is why there is the live check. The index may be one day old for rights, and still nobody sees the document, because we ask the source for the best 50 pieces. The index is for speed, the live check is for truth.
+I: What do users see on that Monday with 1.2 million changes?
+Y: The old wiki is still there and works. I switch only when the new pages are complete: first import, then compare the number of pages, then switch the source. Never show a half-imported source, because "I could not find this" would be a lie.
+N: Three layers against one problem: messages, nightly comparison, live check. And a safe order for the move.
+@end
+
+```text file="How long does the wiki take?"
+1.2 million pages x 6 pieces = 7.2 million pieces x 400 tokens = 2.9 billion tokens
+One GPU embeds about 50,000 tokens per second                  = 16 hours
+With four more GPUs, rented for one day                        = 3.2 hours, about $32
+```
+
 ## Failures {must|3}
-| What fails | Users see | What we do |
-|---|---|---|
-| Vector search is down | Slightly worse answers | Use only word search, and say so |
-| Company directory is down | Nobody can sign in anyway | Use groups for at most 10 more minutes, then stop |
-| Large model is slow | Late first word | Show the 5 sources first, then the text |
-| Import has stopped | Old answers | Alarm on the age of the newest piece. A note in the answer after one hour |
-| Bad new prompt or model | Worse answers, no error | 500 test questions before the release, then 5% of the users |
-| One source has damaged data | Strange answers from this source | A switch that turns off one source in a minute |
+| What fails | How you notice | Users see | What we do |
+|---|---|---|---|
+| Vector search is down | Errors, and the share of answers with only word search | Slightly worse answers | Use only word search, and say so |
+| Company directory is down | Sign-ins fail | Nobody can sign in anyway | Use groups for at most 10 more minutes, then stop |
+| Large model is slow | Time to the first word, p95 | Late first word | Show the 5 sources first, then the text |
+| Import has stopped | Age of the newest piece in the index, for each source | Old answers | Alarm on the age of the newest piece. A note in the answer after one hour |
+| Bad new prompt or model | "This is wrong" from users, test questions | Worse answers, no error | 500 test questions before the release, then 5% of the users |
+| One source has damaged data | Many bad answers from one source in an hour | Strange answers from this source | A switch that turns off one source in a minute |
 
 The second row is a good question to discuss. After ten minutes without the directory, we do not know the rights any more. So we stop. A closed assistant is an inconvenience, an open one is a leak.
+
+## One bad Tuesday, hour by hour {must|4}
+@story The salaries in the search
+An assistant has run for three months without problems. On Tuesday at 09:40, an employee asks: "What does a team leader earn?" The answer has real names and salaries. Invented for practice.
+@end
+
+| Time | What happens |
+|---|---|
+| 09:40 | The answer comes from a file "Planning_final_v3.xlsx" in SharePoint |
+| 09:44 | The employee presses "should not be visible". The file is hidden for everybody at once |
+| 09:45 | The owner of the file and the security team get a message |
+| 10:05 | The rights of the file: "Everybody in the company". Somebody had shared it that way two years ago |
+| 10:20 | The question: who has seen it? The log shows: 3 people asked questions whose answers used this file |
+| 11:00 | A program looks for other files: open for all, with words such as "salary", "warning", "diagnosis". It finds 214 |
+| 14:00 | All 214 are hidden, and their owners are asked |
+
+**Our system did nothing wrong,** and that did not help at all. For two years, this file was open, and nobody found it, because nobody searched. The assistant made it easy to find. So the old protection was not the permission. It was that nobody knew.
+
+@steps
+1. **Before each new source:** look for files that are open for all and contain sensitive words. Owners must confirm them.
+2. **A list of words** at question time: for salaries, health and dismissals, only sources from an approved list are used.
+3. **The log must answer "who has seen it?"** in five minutes. Without this, the company must assume that everybody has.
+4. **The button "should not be visible"** saved the day. From the question to hidden: four minutes.
+@end
+
+## How do you know that it is good? {must|3}
+Follow a question through the steps, and count where it gets lost.
+
+```text file="1,000 test questions, 850 of them have an answer in the documents"
+The right piece is in the index                 833      17 lost: not read, or cut badly
+It is in the 50 after merging                   765      68 lost: search
+It is in the 5 after the reranker               724      41 lost: reranker
+The answer uses it correctly                    690      34 lost: model
+                                               = 81% of 850
+The other 150 have no answer.  "I do not know"  138      12 invented answers  <- the most dangerous number
+```
+Now you know what to do next: the search loses the most, so a better model would hardly help. Without this table, most teams change the model first, because that is easy.
+
+| In daily use | Good sign |
+|---|---|
+| Answers with a click on a source | Over 20%: people check, and they trust |
+| The same person asks again within a minute | Under 10% |
+| "I could not find this", by topic | Shows which documents are *missing* in the company. Give this list to the departments each month |
+
+The last row is a gift for the company. Often it is the first time that somebody can say: "400 people asked about parental leave, and there is no page about it."
 
 ## Your turn: review this design {must|5}
 A colleague proposes the design below. I wrote it for practice, with nine problems in it. Find them, sort them by damage, and then open the answers.

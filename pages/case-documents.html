@@ -29,6 +29,7 @@
 <tr>
 <th>Requirement</th>
 <th>Target</th>
+<th>Why this number</th>
 <th>What it decides</th>
 </tr>
 </thead>
@@ -36,31 +37,37 @@
 <tr>
 <td>Load</td>
 <td>2 million pages a day, 56 per second in ten hours</td>
+<td>Given. Post and emails come during working hours</td>
 <td>Queue, workers that grow</td>
 </tr>
 <tr>
 <td>Ready</td>
 <td>95% within 30 minutes, urgent ones in 2</td>
+<td>Suppliers call after a day, urgent payments cannot wait</td>
 <td>Two queues</td>
 </tr>
 <tr>
 <td>Wrong amounts that nobody sees</td>
 <td>Under 1 in 10,000 invoices</td>
+<td>One wrong invoice costs more than a hundred correct ones save</td>
 <td>Checks by code, people</td>
 </tr>
 <tr>
 <td>Without a person</td>
 <td>92% of the pages</td>
+<td>Today, 330 people for 8%. For 20%, it would be more than 800</td>
 <td>Good reading, good "how sure"</td>
 </tr>
 <tr>
 <td>Nothing lost</td>
 <td>Every page has an end state</td>
+<td>A lost invoice becomes a reminder with a fee</td>
 <td>State per page</td>
 </tr>
 <tr>
 <td>Explain</td>
 <td>Each value shows its place for 7 years</td>
+<td>The law asks for it</td>
 <td>Place on the page is stored</td>
 </tr>
 </tbody>
@@ -368,6 +375,19 @@ No order found                                9,000      person</code></pre>
 <p>A good screen saves more than a good model: from 60 to 20 seconds on average is a third of the people.</p>
 <p><strong>Corrections are gold.</strong> Each one is a page where the machine was wrong. Every week, they are sorted by supplier and field. "Supplier Mehta: date wrong in 40%." Then one example of Mehta's layout goes into the prompt for this supplier, and the mistake is gone the next day, without training.</p>
 <p><strong>But people make mistakes too,</strong> about 1 in 100. So 2% of their work is checked by a second person, and known pages are mixed in.</p>
+<h3>What 40 seconds are worth</h3>
+<pre data-lang="text" data-file="From a bad screen to a good one"><code>160,000 pages a day for people
+60 seconds each      = 2,670 hours a day = 330 people
+20 seconds each      =   890 hours a day = 110 people
+Saved: 1,780 hours a day at $4 = $7,100 a day.   The model costs $1,204 a day</code></pre>
+<p>So one good designer for the screen saves six times more than the complete model costs. This is the number to say when somebody asks where to invest.</p>
+<pre data-lang="text" data-file="The good screen, for one case"><code>Supplier Kiran Papers, invoice KP-2207                          3 of 412 today
++---------------------------------------------+
+|  ...  Total            43,660.00  ...       |     &lt;- the cut from the page, enlarged
++---------------------------------------------+
+Is the total   [1] 43,660     [2] 48,660     [3] type another     [4] cannot read
+Why we ask:    two readings are different. The sum of the lines is 43,660</code></pre>
+<div class="live"><h4>The interviewer pushes on people</h4><div class="tn i"><b>Interviewer</b><p>If you show the machine's proposal, people press 1 without looking.</p></div><div class="tn y"><b>You</b><p>That is a real danger. So in 1 of 50 cases, we show a page where we know the answer, and the first proposal is wrong. A person who misses more than 10% of these gets a break or another task. And for large amounts, we do not show a proposal. The person must type it, and then we compare.</p></div><div class="tn i"><b>Interviewer</b><p>Two people type different numbers.</p></div><div class="tn y"><b>You</b><p>A third one decides. And the case goes into a list. Often the <em>page</em> is the reason: an old printer, or a form where a stamp always covers the total. Then we ask the supplier for a PDF, and the problem is gone forever.</p></div><div class="tn n"><b>What just happened</b><p>The last step goes back to the cause. It is better to remove the bad page than to read it better.</p></div></div>
 <h2>12. Deep dive: change without fear</h2>
 <div class="lvl must">Must know<span>about 3 min to say</span></div>
 <p><strong>The problem.</strong> In May, the model gets better and the form gets a new field. What happens with the 40 million pages that are already done?</p>
@@ -405,12 +425,14 @@ Different, checked by people (1,590)      new is right in 1,120, old in 390, bot
 By field:  date    new is better  +610
            amount  new is worse   -45         &lt;- stop. Amounts count more than dates</code></pre>
 <p>The new version is better in total and still not released. First, the 45 amounts are studied. They were all invoices with a discount, and one example in the prompt repaired it.</p>
+<div class="live"><h4>The interviewer pushes on change</h4><div class="tn i"><b>Interviewer</b><p>You found the mistake with Mehta's dates after three months. 2,140 invoices. What exactly do you do?</p></div><div class="tn y"><b>You</b><p>First, how bad is it? The dates decide when we pay. So 2,140 invoices were paid too early or too late. I run them again with the repaired version and compare: 780 have another date, because for days above 12, there was no confusion. Of these, 41 cost a fee. The finance team gets this list of 41, not of 2,140.</p></div><div class="tn i"><b>Interviewer</b><p>And the data in the other systems?</p></div><div class="tn y"><b>You</b><p>They get a correction with the old and the new value, as in accounting: never overwrite, always add a correction. Then everybody can see later what was known on which day.</p></div><div class="tn i"><b>Interviewer</b><p>How could you have found it earlier?</p></div><div class="tn y"><b>You</b><p>A date check: an invoice date in the future, or older than 60 days, is suspicious. With Mehta, "03/12" was read as 12 March, and it arrived in December. This check would have found it on the first day. After each mistake, I ask which simple rule would have seen it.</p></div><div class="tn n"><b>What just happened</b><p>From 2,140 to 41 by asking what the damage is. And each mistake becomes a rule.</p></div></div>
 <h2>13. Failures</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
 <tr>
 <th>What fails</th>
+<th>How you notice</th>
 <th>What happens</th>
 <th>What we do</th>
 </tr>
@@ -418,21 +440,25 @@ By field:  date    new is better  +610
 <tbody>
 <tr>
 <td>Model service down for an hour</td>
+<td>Number of waiting pages, age of the oldest one</td>
 <td>80,000 to 200,000 pages wait</td>
 <td>Nothing is lost, work through it later, urgent first</td>
 </tr>
 <tr>
 <td>One page crashes the program</td>
+<td>The third try fails</td>
 <td>It would be tried forever</td>
 <td>After three tries: separate list, a person looks</td>
 </tr>
 <tr>
 <td>New layout of a large supplier</td>
+<td>Unclear cases by supplier, five times the normal</td>
 <td>Many unclear cases</td>
 <td>Alarm per supplier, add an example</td>
 </tr>
 <tr>
 <td>A bad release</td>
+<td>Wrong sums rise within an hour of the release</td>
 <td>Many wrong results</td>
 <td>5% first, both versions compared, run again by version</td>
 </tr>

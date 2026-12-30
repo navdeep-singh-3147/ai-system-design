@@ -393,6 +393,21 @@ Separate GPUs for prefill would give a more even speed. But then you have two gr
 
 **When to change:** if long prompts are more than about a third of all tokens, or if a customer pays for a very even speed. Then use separate GPUs for prefill.
 
+```text file="One prompt with 16,000 tokens, and Asha who reads her answer"
+Read at once       step 1: 700 ms.  Asha's next token is 0.7 s late. The text stops, and she sees it
+Chunks of 512      32 steps of 43 ms = 1.4 s.  Asha gets a token in each step, every 43 ms and not every 20
+Chunks of 2,048    8 steps of about 110 ms = 0.9 s.  The new user is faster, but Asha's text becomes jerky
+```
+@live The interviewer pushes on the batch
+I: Why 512? Why not 256 or 1,024?
+Y: I start from the promise: at most 50 ms for each token. A step with only writing takes 20 ms. So 30 ms are left for reading, and at 22,600 tokens per second, that is about 680 tokens. 512 is below that, with a small margin. If the promise were 100 ms, I would take about 1,500.
+I: Two long prompts arrive at the same time. Do both get 512?
+Y: No, 512 is for the whole step, for all together. The first one is read to the end, then the second. If I divide it, both finish late. If I serve the shorter one first, the average gets better. But then a very long prompt could wait forever, so each prompt gets a higher value the longer it waits.
+I: What do you do with the space in the batch when nobody reads?
+Y: Nothing. The step is then 20 ms and not 43, so everybody gets a faster text. I do not fill it by force.
+N: The number 512 came out of a calculation and not from a habit. That is what the "why" was looking for.
+@end
+
 ## 9. Deep dive: which replica? {must|4}
 **The problem.** We have two wishes, and they fight each other. We could always choose the machine with the least work. But then a user often lands on a machine that does not know their conversation, and everything must be read again. Or we could always choose the machine that knows the conversation. But then a popular one gets too much work.
 
@@ -434,6 +449,16 @@ We use the first and the last one. A similar question does not always need the s
 **The router's information is always a little old.** Each replica reports every 200 ms. In that time 200 new requests arrive, and all of them see the same report. So all of them choose the same "best" replica. I simulated this with 10 replicas. In the end, one had 241,000 tokens waiting and another only 1,700. When the router also counted what it had just sent, all ten ended near 28,000.
 
 So there are two fixes. First, the router adds its own new decisions to its numbers at once, and does not wait for the next report. Second, if there are several routers, each one looks at only a few random replicas, plus the ones that already know the prompt.
+
+@live The interviewer pushes on the router
+I: Why subtract *half* of the waiting tokens? Why not all?
+Y: The number is a balance. With 0, only the cache counts, and popular replicas get too full. With 1, the queue counts as much as the reading that I save, and conversations move too often. I tested 0.25, 0.5 and 1 with real traffic of one day, played again. 0.5 was best for the first word at p95. With other traffic, it could be another number, so it is a setting.
+I: A replica was restarted and is empty. What does the router do with it?
+Y: It has no cache, so the value is 0. It has no queue either. Compared with a full replica at minus 1,500, it wins often, so it fills by itself. The danger is the first second: all routers see it empty and send everything there. So a new replica gets a limit that rises over 30 seconds.
+I: You have three routers. Each knows only its own decisions.
+Y: Right. Each one adds what it sent itself, and gets the reports for the rest. So they are wrong for at most 200 ms about the two others. To keep them from choosing the same one, each looks at the replicas with a cached beginning plus three random ones, and not at all 166.
+N: A number with a test behind it, and two moments where the simple rule breaks: a new replica, and several routers.
+@end
 
 ## 10. Deep dive: fairness and overload {must|5}
 **The problem.** One customer sends 50,000 long requests in a minute. Everyone else waits.
@@ -494,6 +519,16 @@ Agree on this order before the first bad day. Then overload costs a little quali
 
 Never switch to a smaller model silently. The customer tested their product on the one they chose.
 
+@live The interviewer pushes on overload
+I: The customer who gets 429 is your largest one. Their boss calls your boss.
+Y: Then two things matter. Was the limit in the contract? And did we tell them early? At 80% of the limit, they get a message. For a contract like this, I offer reserved replicas: they pay for them the whole month, and nobody can take them. What I would not do is raise the limit for one customer in the middle of a bad evening, because all others pay for that.
+I: Why not let everybody wait a little longer instead of refusing some?
+Y: Because waiting does not make the work smaller. If 1,300 arrive and I can do 1,000, the queue grows by 300 every second, forever. After a minute, *everybody* waits 18 seconds, and most have left. A queue helps against a short peak. Against too much work, only refusing or more machines help.
+I: How do you test this before the evening comes?
+Y: I play the traffic of a normal day at double speed against ten replicas. I look at one thing: does the number of *finished* requests stay at the maximum when I send more, or does it fall? If it falls, the system breaks under load, and I must find out why.
+N: "Does it fall when I send more?" is the best single question about any overloaded system.
+@end
+
 ## 11. Deep dive: failures {must|4}
 With 662 GPUs, something is always broken. Plan each case.
 
@@ -538,6 +573,16 @@ When a machine dies, its notes about the conversation are lost. But the *text* t
 This is not perfect. The new machine may continue with other words than the first one would have used. That is fine, because the text still fits. But 100 broken answers together are 215,000 tokens to read again. So send them to many different replicas.
 
 **Do not try again forever.** If one prompt crashes the engine, it will crash the next replica too, and the next. So count the crashes for each request. After two, return an error and keep the prompt for a closer look.
+
+@live The interviewer pushes on failures
+I: The health check says "fine", but the replica writes nonsense.
+Y: That happens with a damaged GPU memory or a wrong file. So the check is not only "are you alive?". Every minute, each replica gets one fixed prompt with temperature 0, and the first 20 tokens are compared with the expected ones. One prompt per minute costs nothing. If they are different two times, the replica is taken out.
+I: A user has paid for an answer that broke in the middle twice.
+Y: They pay only for a complete answer, or for one that they stopped themselves. The event has the reason of the end. If it was our fault, the price is zero. And the stored text is still there, so they can continue from it.
+I: 30% of all replicas fail at the same time.
+Y: Then it is not hardware, it is something common: a release, a certificate that has expired, a bad prompt that travels from replica to replica. So first I stop all releases and look at what is the same in the failed ones. New servers would only fail too. In the meantime, the order from "what gives way first" protects the paying customers.
+N: "30% at once means a common cause" shows experience. Many candidates would start to replace servers.
+@end
 
 ## Deep dive: two models on eight GPUs {must|5}
 **The problem.** You own exactly 8 GPUs. The large model needs 4 of them. The small one needs 1. Both must answer quickly, and their traffic changes during the day.
@@ -614,6 +659,16 @@ The reason was the **chat template**. This is the text that marks where the syst
 
 Tell a story like this when they ask how you release a new version. It shows that you know the special danger of language models: when they fail, the text still looks good.
 
+```text file="A normal weekday: what the forecast does (100 = the load at 09:00)"
+Time       Load      Replicas by live signal only        Replicas by forecast + signal
+17:30      100       100                                 100
+17:45      110       100  (alarm at 17:46)               130  (ordered at 17:35, because it is a weekday)
+18:00      130       110  (first ones are ready)         145
+18:15      145       125   <- too few, users wait        150
+18:30      150       150                                 150
+```
+Without the forecast, the new replicas always arrive ten minutes too late. The live signal is for surprises, the forecast is for every normal day. And surprises are rarer than people think.
+
 ## Deep dive: batch jobs {extra|3}
 A customer uploads a file with 500,000 requests and wants the results tomorrow. This needs a different design. Nobody is waiting at the screen, but no request may get lost.
 
@@ -661,6 +716,14 @@ Users stay in one region for a whole conversation, because their cache is there.
 | Copying the model through its answers | Millions of varied prompts from many accounts | Limits per account, detection across accounts, terms of use. It can be made expensive, not impossible |
 | Guessing other customers' prompts by timing | Same prompt start, small variations, measuring the first token | Cache per customer |
 | Making the engine crash | Unusual inputs at the limits | Check lengths and characters at the gateway, count crashes per request |
+
+@live The interviewer pushes on abuse
+I: How do you notice that somebody copies your model?
+Y: Single requests look normal. The pattern does not: 40 accounts, created in the same week, each just under the limit, 24 hours a day, prompts that cover every possible topic evenly. Real customers have *their* topic and sleep at night. I compare the spread of topics for each account and look for groups that pay from the same place.
+I: And then?
+Y: Not a block at once. First I look if it is an honest customer, for example a company that tests models. If not, the terms of use forbid it, and the accounts are closed together. Closing them one by one only teaches the other side what we look for.
+N: "All together, not one by one" is a small sentence with much experience behind it.
+@end
 
 ## 13. Quality, safety and cost {must|2}
 **Is the output still right?** A change in serving can make the answers worse without any error message. Examples are a new engine version, 8-bit weights or a wrong chat template. So before each release, run a fixed set of prompts on the old and the new version, and compare. In production, run a small set on every replica each hour. One faulty GPU can write nonsense, and this is how you find it.

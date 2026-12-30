@@ -28,6 +28,7 @@
 <tr>
 <th>Requirement</th>
 <th>Target</th>
+<th>Why this number</th>
 <th>What it decides</th>
 </tr>
 </thead>
@@ -35,31 +36,37 @@
 <tr>
 <td>Load</td>
 <td>10,000 per second at the peak, 111,000 streams</td>
+<td>Given. A request lives 11 seconds, so 111,000 are open</td>
 <td>Gateways without state, many of them</td>
 </tr>
 <tr>
 <td>Extra time of the gateway</td>
 <td>Under 10 ms at p99</td>
+<td>The first word takes 300 ms. 10 ms more are not felt</td>
 <td>Limits counted locally in packages</td>
 </tr>
 <tr>
 <td>Fair</td>
 <td>A customer under their limit never waits because of another one, up to a normal load</td>
+<td>A shop in India must not suffer because a bank in London is busy</td>
 <td>Own rows, weights</td>
 </tr>
 <tr>
 <td>Bill</td>
 <td>Wrong by less than 0.01%</td>
+<td>1% is $4,000 a day, and customers check</td>
 <td>Events with ids, a second count</td>
 </tr>
 <tr>
 <td>Available</td>
 <td>99.9%</td>
+<td>43 minutes a month. Customers build products on us</td>
 <td>No single part whose failure closes everything</td>
 </tr>
 <tr>
 <td>Clear errors</td>
 <td>The customer knows what to do</td>
+<td>A program on the other side must decide alone what to do</td>
 <td>Code, reason, time to wait</td>
 </tr>
 </tbody>
@@ -287,6 +294,52 @@ A row for each customer:   C gets 5, B gets 10, A gets 85.  B and C do not feel 
 </tbody>
 </table>
 <div class="live"><h4>The interviewer pushes on reserved capacity</h4><div class="tn i"><b>Interviewer</b><p>A reserved customer uses only 30% of their share at night. Do you leave the GPUs empty?</p></div><div class="tn y"><b>You</b><p>No. Batch work uses them, because batch can be stopped at any time. When the customer comes back, the batch requests are stopped within a second or two and go back to their queue. Batch customers paid half for exactly this.</p></div><div class="tn i"><b>Interviewer</b><p>How much do you oversell?</p></div><div class="tn y"><b>You</b><p>I look at the history: the sum of all limits is maybe ten times our capacity, but the real peak of all together was 65%. As long as this holds, it works. The danger is something that hits everybody at the same time, like Monday morning, or a big news day. So there is an order for bad days: first batch waits, then free customers, then smaller answers for the free ones. Paying customers are last.</p></div><div class="tn n"><b>What just happened</b><p>The overselling is described honestly, with its danger and with a plan.</p></div></div>
+<h3>Who is next? With names</h3>
+<p>Four customers wait. Reading counts 1, writing counts 5, as our costs.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Customer</th>
+<th>Weight</th>
+<th>Received in the last 10 s</th>
+<th>Received / weight</th>
+<th>Turn</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ShopNow, large</td>
+<td>4</td>
+<td>400,000</td>
+<td>100,000</td>
+<td>4</td>
+</tr>
+<tr>
+<td>Bank</td>
+<td>2</td>
+<td>120,000</td>
+<td>60,000</td>
+<td>3</td>
+</tr>
+<tr>
+<td>Arun Travel</td>
+<td>1</td>
+<td>9,000</td>
+<td>9,000</td>
+<td>2</td>
+</tr>
+<tr>
+<td>Student</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td><strong>1</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The student sends one question and goes first, although ShopNow has 5,000 requests waiting. ShopNow hardly notices it: one request of 300 tokens.</p>
+<p><strong>A trap:</strong> a request of the bank may write 4,000 tokens or 100. We do not know it when it starts. So it is counted with the normal length first, and corrected at the end. If a customer sets <code>max_tokens</code> very low to look small, nothing changes, because we count what was really used.</p>
+<p><strong>A second trap:</strong> somebody opens 50 free accounts to get 50 rows. So free accounts share <em>one</em> row for all of them together, with a small weight. A row of your own begins with the first payment.</p>
 <h2>10. Deep dive: selling the empty hours</h2>
 <div class="lvl must">Must know<span>about 3 min to say</span></div>
 <p><strong>The problem.</strong> The GPUs are built for the peak at 15:00. At 4:00, only 40% of that load is there. They cost the same.</p>
@@ -350,6 +403,16 @@ Tokens written, in the events                            10,811,902,003
 Difference                                                   0.005%      fine (alarm above 0.1%)</code></pre>
 <p><strong>Limits and bills are separate.</strong> Limits must be fast and may be a little wrong. Bills must be exact and may be ten minutes late. If you use one system for both, you get either slow limits or wrong bills.</p>
 <div class="live"><h4>The interviewer pushes on prepaid money</h4><div class="tn i"><b>Interviewer</b><p>Customers pay before. One has $2 left and starts 1,000 requests at the same moment.</p></div><div class="tn y"><b>You</b><p>The same idea again: reserve money, not only tokens. Each request reserves its probable price. With 0.1 cent each, 1,000 requests are $1, fine. At zero, new ones are refused. Running answers are finished, so the balance can go a little below zero. I limit that by limiting how many can run at the same time for small accounts.</p></div><div class="tn i"><b>Interviewer</b><p>The reservations of requests that crashed. They stay forever?</p></div><div class="tn y"><b>You</b><p>They have an end time, 10 minutes. After that, the money is free again. The event tells the truth later.</p></div><div class="tn n"><b>What just happened</b><p>The candidate uses one idea, "reserve and correct", for the third time. A design with few ideas is a good design.</p></div></div>
+<h3>One event that comes twice, and one that never comes</h3>
+<pre data-lang="text" data-file="How the bill stays right"><code>10:15:07   req-7c1e ends, 280 tokens. The server writes it to its disk, then to Kafka
+10:15:07   Kafka stores it, but the answer "stored" gets lost in the network
+10:15:09   The server sends it again. Now it is in Kafka twice
+10:20:00   The billing job: "insert req-7c1e if it is not there"      first: yes   second: is there -&gt; ignored
+
+11:02:44   Server 88 dies during req-81aa. Last note on the way: "140 tokens so far"
+11:03:15   No end event for 30 seconds. The job for open requests writes: 140 tokens, fault = ours
+           -&gt; price 0 for the customer. But we know what it cost us</code></pre>
+<p>The word for the first case is "at least once, and count each id once". Nobody can build "exactly once" over a network. You build "at least once" and make a repeat harmless.</p>
 <section class="xtra"><h2>12. Deep dive: three regions</h2>
 <div class="lvl extra">Extra depth<span>about 4 min to say</span></div>
 <p><strong>The problem.</strong> Customers in India, Europe and the US. Some may only use servers in Europe, by law.</p>
@@ -396,12 +459,14 @@ Use           310,000      20,000       5,000
 Next parts    700,000     200,000     100,000        by use, but everybody keeps at least 10%</code></pre>
 <p>Without the 10%, a customer who starts in the US would get "limit reached", although 95% of the limit is free.</p>
 <p><strong>When a region fails,</strong> its traffic goes to the next one. Only if there is room, and only for customers who may leave the region. So a European bank gets an error, and a shop in the US gets a slower answer. That must be written in the contract <em>before</em>, and the customer chooses.</p>
+<div class="live"><h4>The interviewer pushes on regions</h4><div class="tn i"><b>Interviewer</b><p>The connection between the regions is cut for an hour.</p></div><div class="tn y"><b>You</b><p>Each region continues alone with the part of the limits that it had. Customers and keys are in memory everywhere. A new key made in Europe does not work in India for this hour. Events wait in the local log. So the only thing that customers notice is the new key. That is a good result for such a failure.</p></div><div class="tn i"><b>Interviewer</b><p>And the balance of a prepaid customer? Both regions can spend the same money.</p></div><div class="tn y"><b>You</b><p>The balance is divided like the limit: each region holds a part. India has $60 of the $100, Europe $30, the US $10. If the parts cannot be moved, a customer may be stopped in the US, although there is money in India. For large customers, I allow a small minus instead, up to $50, because losing $50 is cheaper than stopping them.</p></div><div class="tn n"><b>What just happened</b><p>The candidate put a price on both mistakes, and the smaller one won.</p></div></div>
 </section><h2>13. Failures</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
 <tr>
 <th>What fails</th>
+<th>How you notice</th>
 <th>What happens</th>
 <th>What we do</th>
 </tr>
@@ -409,26 +474,31 @@ Next parts    700,000     200,000     100,000        by use, but everybody keeps
 <tbody>
 <tr>
 <td>Counters (Redis)</td>
+<td>Errors from Redis, local limits are active</td>
 <td>Exact limits are gone</td>
 <td>Rough local limits. The API stays open</td>
 </tr>
 <tr>
 <td>Key database</td>
+<td>New keys give "unknown key"</td>
 <td>New keys do not work</td>
 <td>Known keys stay in memory for one hour</td>
 </tr>
 <tr>
 <td>Event log</td>
+<td>The local disk of the model servers fills</td>
 <td>Bills could be lost</td>
 <td>Events wait on the local disk for up to 24 hours</td>
 </tr>
 <tr>
 <td>One model</td>
+<td>Errors by model</td>
 <td>Its customers get errors</td>
 <td>Clear error, others are not touched, because rows are per model</td>
 </tr>
 <tr>
 <td>A stolen key</td>
+<td>10 times the normal use, new countries</td>
 <td>High cost</td>
 <td>Limits per key, alarm, slow down</td>
 </tr>

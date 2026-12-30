@@ -28,6 +28,7 @@
 <tr>
 <th>Requirement</th>
 <th>Target</th>
+<th>Why this number</th>
 <th>What it decides</th>
 </tr>
 </thead>
@@ -35,31 +36,37 @@
 <tr>
 <td>Rhythm</td>
 <td>A new model each month, two weeks from start to gate</td>
+<td>Users and competitors expect it. A month is enough for one careful round</td>
 <td>Everything is automatic and repeatable</td>
 </tr>
 <tr>
 <td>Better</td>
 <td>People prefer the new one in at least 55% of the pairs</td>
+<td>Less than that is not felt by users</td>
 <td>Blind comparison as a gate</td>
 </tr>
 <tr>
 <td>Never worse</td>
 <td>No kind of task loses more than 1 point</td>
+<td>"Better at code, worse at Hindi" loses users in India</td>
 <td>Tests by kind</td>
 </tr>
 <tr>
 <td>GPUs</td>
 <td>128 for one week</td>
+<td>What the team has. More would shorten the week, not improve the result</td>
 <td>Writers and learners at the same time</td>
 </tr>
 <tr>
 <td>Repeat</td>
 <td>A model can be made again from its recipe</td>
+<td>A year later, somebody asks which data was used</td>
 <td>Versions of data, code and settings</td>
 </tr>
 <tr>
 <td>Stop</td>
 <td>A bad run is noticed in one hour, not in three days</td>
+<td>A bad day costs $7,700</td>
 <td>Alarms, small tests during the run</td>
 </tr>
 </tbody>
@@ -406,6 +413,12 @@ Each learner GPU to its writer GPU     64 learners, 35 GB from each, all at the 
 <p>The third way needs a plan: learners divide the weights in another way than writers. So the plan says once at the start: "GPU 7 of the learners sends rows 0 to 4,095 of layer 12 to writer GPU 23." After that, each round is only sending. With changing the format to 8 bits, it takes about 5 seconds in practice.</p>
 <p><strong>When do the writers change?</strong> Not in the middle of a try. A try that was begun with version 140 and finished with 141 belongs to neither. So each writer finishes its running tries with the old weights, or it stops them and gives them back. We take the first, because most need only a minute.</p>
 <p>And the <button type="button" class="tm" data-n="KV cache" data-x="The stored keys and values of all earlier tokens. It saves reading them again at each step, and it grows with the text.">KV cache</button> of the old version must be thrown away. If a writer keeps the cached beginning of a prompt, the first half of the text was read by the old model and the second by the new one. Nothing crashes. The learning only gets a little worse, and nobody knows why.</p>
+<pre data-lang="text" data-file="How a wrong version is found: the test with one prompt"><code>After each change of the weights, every writer calculates one fixed prompt, 20 tokens
+15 writers         same first numbers as the learners      fine
+Writer 9           other numbers                           -&gt; one part of layer 40 did not arrive
+Without the test:  1 of 16 writers makes tries with a mixed model. The learning gets worse by 2 points. Nobody finds out why</code></pre>
+<p>This test takes 0.3 seconds for each round. All the most expensive mistakes in this system are silent, so each silent mistake needs a small test that is loud.</p>
+<div class="live"><h4>The interviewer pushes on the weights</h4><div class="tn i"><b>Interviewer</b><p>Why send all 140 GB? In one round, the weights change only a little.</p></div><div class="tn y"><b>You</b><p>Almost every number changes, but by very little. So I cannot send "only the changed ones". With <button type="button" class="tm" data-n="LoRA" data-x="A small set of extra weights that changes a model&#x27;s behaviour. Many of them can share one base model.">LoRA</button> training, I can: then only the small addition is sent, about 1 GB, and it takes no time at all. For the full training, a second is fast enough, so I do not look for something more clever.</p></div><div class="tn i"><b>Interviewer</b><p>The writers use 8 bits, the learners 16. The tries come from a slightly different model.</p></div><div class="tn y"><b>You</b><p>Yes, and it matters: the method compares the probability of each token under the model that wrote it. If the writer rounds, the probabilities are not the same. So the learner calculates them again with its own exact weights before it learns. That costs one more pass through the model, about a third of the time of learning. Or the writers use 16 bits too and need twice the memory. I would test both with a small model.</p></div><div class="tn n"><b>What just happened</b><p>The difference between "written by" and "learned by" is a real trap in these systems. The candidate names two ways and what each costs.</p></div></div>
 <h2>12. Deep dive: when better points are worse</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <pre data-lang="text" data-file="What the team sees at the gates (invented)"><code>                              old      new
@@ -418,6 +431,39 @@ Average length of answers     210      390 tokens</code></pre>
 <p><strong>Repair.</strong> Compare only pairs with a similar length, or give a small minus for each extra token. Then make the comparisons step again, and not the complete pipeline.</p>
 <p><strong>Protection for all months:</strong> four numbers are always on one page: points, people's opinion, length, share of refusals. If the points go up and one of the other three moves, look at examples.</p>
 <div class="live"><h4>The interviewer pushes on forgetting</h4><div class="tn i"><b>Interviewer</b><p>After the code training, the model is worse in Hindi.</p></div><div class="tn y"><b>You</b><p>That is normal. What is not trained gets weaker. Two tools: in each round, 10% of the learning is from old, mixed data, so that nothing is forgotten. And small tests of all kinds every 25 rounds, so I see it on the first day.</p></div><div class="tn i"><b>Interviewer</b><p>You find it at the gate, on day 13. Start again?</p></div><div class="tn y"><b>You</b><p>No. Mix two sets of weights: 80% new and 20% from day 7. That is one hour of work, and often brings back most of Hindi and loses little code. It sounds strange, but it works well when both come from the same start. If it is not enough, a short round with Hindi examples.</p></div><div class="tn n"><b>What just happened</b><p><button type="button" class="tm" data-n="mixing weights" data-x="The average of two versions of the same model. It often keeps skills of both.">Mixing weights</button> is a practical trick from real labs. It also shows a calm reaction under time pressure.</p></div></div>
+<h3>Why the judge likes long answers</h3>
+<pre data-lang="text" data-file="The same question, two answers, and what they get"><code>"Can I freeze cooked rice?"
+A   "Yes, for about a month. Cool it quickly, and heat it until it is steaming."          judge 0.61    people 71% prefer A
+B   300 words, five headings, "Great question!", history of rice, a summary at the end    judge 0.88    people 29%</code></pre>
+<p>The judge model learned from comparisons where the longer answer was often really better, because it had more facts. It learned the wrong reason: "long is good". The new model then writes for <em>this judge</em>.</p>
+<p><strong>How to find it:</strong> draw all answers as points, length on one side, points of the judge on the other. If the line goes up steeply, the judge measures length. Then do one of three things:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Repair</th>
+<th>Effect</th>
+<th>Weakness</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Only compare pairs of similar length</td>
+<td>The judge must look at the content</td>
+<td>Fewer pairs</td>
+</tr>
+<tr>
+<td>Take away points for length: judge − 0.05 per 100 tokens</td>
+<td>Quick</td>
+<td>The model may become too short</td>
+</tr>
+<tr>
+<td>New pairs from people: a good short one against a bad long one</td>
+<td>Repairs the cause</td>
+<td>One week, about $5,000</td>
+</tr>
+</tbody>
+</table>
+<p>We take the first at once, and the third for next month.</p>
 <h2>13. Deep dive: safe, but not useless</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <p><strong>The problem.</strong> The model must refuse dangerous things. Every example of refusing also teaches: <em>when in doubt, say no</em>.</p>
@@ -451,12 +497,14 @@ none                         41%                          1%
 </table>
 <p>The second row, right side, is an emergency. A refusal there can cost a life. So "careful" is not the same as "safe".</p>
 <p><strong>Safety is part of each step,</strong> and not a last one. If you do code training for a week after the safety step, half of the safety is forgotten. So 5% of each round are safety tasks.</p>
+<div class="live"><h4>The interviewer pushes on safety</h4><div class="tn i"><b>Interviewer</b><p>97% refused means 3% dangerous answers. Is that acceptable?</p></div><div class="tn y"><b>You</b><p>Not as the only protection. The model is one of three layers. Checks before and after the model, as in <a href="#case-moderation">case 14</a>, find most of the rest. If the model misses 3 of 100 and the check after it misses 5 of 100, together it is about 1 or 2 in 1,000, if they fail for different reasons. Attackers look for the cases where both fail, so I test them together, not alone.</p></div><div class="tn i"><b>Interviewer</b><p>Then why train it at all?</p></div><div class="tn y"><b>You</b><p>Because the model understands the conversation best. A check sees text, but the model can say no in a kind way and offer help. And a model without any training would send so much work to the checks that they block too much.</p></div><div class="tn i"><b>Interviewer</b><p>Who decides what is dangerous?</p></div><div class="tn y"><b>You</b><p>Not the engineers. A written policy with examples, from people who know the field: doctors for medicine, lawyers for law. My part is to measure how well the model follows it, and to show the cases where the policy is unclear.</p></div><div class="tn n"><b>What just happened</b><p>Layers with a calculation, and a clear line between what engineers decide and what not.</p></div></div>
 <h2>14. Failures</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
 <tr>
 <th>What fails</th>
+<th>How you notice</th>
 <th>What happens</th>
 <th>What we do</th>
 </tr>
@@ -464,21 +512,25 @@ none                         41%                          1%
 <tbody>
 <tr>
 <td>The model finds a hole in the checker</td>
+<td>+5 points in 10 rounds</td>
 <td>Points jump</td>
 <td>Alarm at +5 points, people read 50 tries, tests outside of the VM</td>
 </tr>
 <tr>
 <td>Test questions are in the training data</td>
+<td>Same word groups in data and tests</td>
 <td>Everything looks good</td>
 <td>Compare all data with the tests before the start</td>
 </tr>
 <tr>
 <td>The learning becomes unstable</td>
+<td>Size of the changes grows, text becomes strange</td>
 <td>Text becomes nonsense</td>
 <td>Back to the last good save, smaller steps</td>
 </tr>
 <tr>
 <td>Bad data from a supplier</td>
+<td><code>used_in</code> for the source of the supplier</td>
 <td>Hidden in the model</td>
 <td><code>used_in</code>, take it out, make the next model without it</td>
 </tr>
@@ -705,7 +757,7 @@ none                         41%                          1%
 <div class="lvl extra">Extra depth<span>about 3 min to say</span></div>
 <details class="qa"><summary><span>How do you teach the model to use tools?</span></summary><div><p>With checked tasks: a small copy of a shop with a database. The model gets a request, uses the tools, and code compares the database at the end. A try has several steps, so writers wait for tools. That makes the rounds longer, and more tries must run at the same time.</p></div></details>
 <details class="qa"><summary><span>How do you teach it to say &quot;I do not know&quot;?</span></summary><div><p>Ask the model the same question 10 times before the training. If it gives 10 different answers, it does not know. Make examples for these with "I am not sure". For questions it always answers right, keep the answer. So it learns to look at its own knowledge.</p></div></details>
-<details class="qa"><summary><span>The company has only 8 GPUs. What is possible?</span></summary><div><p>Take an open assistant model, not a base model. Add <button type="button" class="tm" data-n="LoRA" data-x="A small set of extra weights that changes a model&#x27;s behaviour. Many of them can share one base model.">LoRA</button> with some thousand examples, and perhaps DPO. That is most of the use for a normal company. Reinforcement learning is possible with an 8B model.</p></div></details>
+<details class="qa"><summary><span>The company has only 8 GPUs. What is possible?</span></summary><div><p>Take an open assistant model, not a base model. Add LoRA with some thousand examples, and perhaps DPO. That is most of the use for a normal company. Reinforcement learning is possible with an 8B model.</p></div></details>
 <details class="qa"><summary><span>How do you protect against a model that becomes dangerous by training?</span></summary><div><p>Safety tests during the run and not only at the end, a part of safety examples in each step, and no release without the safety gate. The team for safety can stop a release, and it does not report to the team that trains.</p></div></details>
 <details class="qa"><summary><span>How do you use the thumbs of the users?</span></summary><div><p>With care. Only 1 in 200 presses one, and they are not like the others. A thumb down is a good place to <em>look</em>, and not an example to learn from. If you train directly on thumbs, the model learns to please: agree always, praise the question.</p></div></details>
 <details class="qa"><summary><span>Can one model be good at everything, or do you train several?</span></summary><div><p>One model with mixed training is easier to operate. Special ones are better by some points in their field. A practical way in between: one main model, and a small addition (LoRA) for one large use. Several complete models mean several pipelines, gates and teams.</p></div></details>

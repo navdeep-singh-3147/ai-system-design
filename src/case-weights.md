@@ -309,6 +309,16 @@ Without a global view, an agent estimates rarity from its own peers. That is goo
 
 **Be careful at the end.** The last few chunks may come from one slow peer. So for the last chunks, ask two peers for the same one, and cancel the slower one.
 
+@live The interviewer pushes on the order
+I: Your simulation has 200 servers that are all equally fast. Real servers are not.
+Y: Right. With 10% slow servers, the fast ones finish almost as before, because they trade with each other. The slow ones finish later. So I measure two numbers: when are 95% ready, and when is the last one ready? The release can begin with the 95%.
+I: What if one server gives nothing to others, only takes?
+Y: In public networks, there are rules against that. Here, all servers are ours, so it is a fault and not a cheat, for example a wrong firewall rule. The agent reports how much it gave and took. "0 GB given" is on the list of the next morning.
+I: Why chunks of 64 MB and not 1 MB?
+Y: 500 GB in 1 MB chunks are 500,000 pieces. Each agent must tell its peers what it has, and with so many pieces, the lists become large and the hashes many. With 64 MB there are 8,000. A chunk takes 5 ms on the network, so a lost one costs nothing. At 1 GB, a slow peer would block a large piece, and there would be too few pieces to trade.
+N: Two limits, one from each side, and 64 MB between them. That is how a size should be explained.
+@end
+
 ## 9. Deep dive: the network between racks {must|4}
 **The problem.** There are 25 racks with 40 servers each. The network is fast inside a rack and slow between racks. If each server copies from random others, 96% of the data must go between racks.
 
@@ -390,6 +400,14 @@ Ways to make it faster:
 - **Stream from memory.** If the chunks are still in RAM after the copy, skip the disk.
 - **Copy from a server that is already running.** Its GPUs hold the weights in exactly the right form. Over a fast network, this can be quicker than the local disk.
 
+@live The interviewer pushes on the start
+I: Your copy takes 40 seconds and then the start takes 80. Was the clever copy worth it?
+Y: For a planned release, the start does not matter, because the old model still answers. For a spike, the 80 seconds are now the larger part, so I work on them next. The engine prepares its calculations for each GPU type at every start. I store the result of this preparation once per version, and the 60 seconds become about 10.
+I: And the 25 seconds from disk?
+Y: If the chunks go directly into memory and from there to the GPU, while a copy goes to the disk in the background, I do not wait for the disk at all. Then the network is the limit again: 40 seconds for the copy, and the GPU is ready some seconds later. The price is 500 GB of free memory on the server, and these machines usually have 1 to 2 TB.
+N: After each improvement, the candidate looks for the new largest part. That is how a system really gets fast.
+@end
+
 ## Deep dive: capacity in two minutes {must|4}
 The same question from the other side: "Traffic is rising. How fast can 50 empty servers help?" The copy is only one part.
 
@@ -457,6 +475,16 @@ During the switch, 5% of the capacity is missing. So do it when there is less tr
 
 **Can we send only the changes?** After a new training run, no. Almost every number is different. For a LoRA adapter, yes: you send only the adapter, often under 1 GB, and you do not need any of this. For a small change in the settings, most chunks stay the same. They have the same hash, so they are skipped automatically.
 
+@live The interviewer pushes on the switch
+I: During the switch, some servers have 41 and others 42. A user sends two requests and gets two different answers.
+Y: Within one conversation, the router keeps the version. Between conversations, it can happen for 40 minutes. For a chat, that is fine. For a customer who uses the API with a fixed version, it must never happen: they ask for "model-41" by name and get it until they change it themselves.
+I: Version 42 needs a new engine too.
+Y: Then I change one thing at a time. First the new engine with the old model, for a week. Then the new model. If I change both together and something is wrong, I do not know which one it was, and going back is twice as difficult.
+I: The controller of the release crashes at 35%.
+Y: Nothing happens, and that is important. The state is in the database: 35% have 42, the rest 41. Each server knows its own target. A new controller reads the state and continues, or waits for a person. A release must be able to stop at any place and stay there safely.
+N: "Can it stop at any place?" is the test for every rollout. The candidate asked it before the interviewer.
+@end
+
 ## 13. Failures and security {extra|2}
 | What fails | What happens |
 |---|---|
@@ -480,6 +508,13 @@ Not every release is 500 new gigabytes.
 
 **When the disk is full.** A server holds the current version, the last one, and maybe the next one. That is 1.5 TB. Before a new copy, the agent deletes versions that nobody needs: not running, not the last good one, not planned. If there is nothing to delete, it does not copy, and says why. It must never delete the last good version to make room.
 
+```text file="A normal month in numbers"
+2 new trainings         2 x 500 GB x 1,000 servers      = 1,000 TB     swarm
+40 LoRA adapters       40 x 0.8 GB x 60 servers         =     2 TB     direct from storage
+9 changes of settings   9 x 3 MB x 1,000 servers        =  0.03 TB     direct, but with the same steps for switching
+```
+Look at the last line. The smallest change in size is one of the most dangerous. A wrong setting, such as a missing end token, makes every answer endless, and it reaches 1,000 servers in a second. So small files need the *same* careful switch as large ones: 1%, look, then more. Many real failures come from the file that was "only a setting".
+
 ## Deep dive: protecting the weights {extra|3}
 For a lab, this file is worth more than the building it sits in. Think like a thief:
 
@@ -493,6 +528,14 @@ For a lab, this file is worth more than the building it sits in. Think like a th
 | Send it out slowly | GPU servers have no way to the internet. Outgoing traffic is limited and watched |
 
 Mention one disadvantage. In a swarm, 1,000 machines can give away the weights, not just one. So the servers must check each other's identity from the first day. You cannot add this later.
+
+@live The interviewer pushes on theft
+I: An administrator has access to every server. How do you protect the weights from them?
+Y: Not completely, and I say that honestly. I make it hard and visible. No single person can log in to a GPU server alone: a second one must agree, and the session is recorded. The weights are encrypted on the disk, and the key is given only to the engine and not to people. And 500 GB cannot leave quietly, because outgoing traffic is limited to some megabytes per second. At 5 MB per second, it would take more than a day, and the alarm comes after minutes.
+I: What does this cost you?
+Y: Work in every emergency. At three in the morning, two people must be awake. For a public model, I would never do this. For a model that cost $16 million or more, it is right.
+N: The size of the file is a protection by itself, if you limit the way out. Good use of a number.
+@end
 
 ## Your turn: review this design {must|10}
 I wrote the proposal below for practice, with eight problems in it. Find them, sort them by damage, then open the answers.

@@ -28,6 +28,7 @@
 <tr>
 <th>Requirement</th>
 <th>Target</th>
+<th>Why this number</th>
 <th>What it decides</th>
 </tr>
 </thead>
@@ -35,31 +36,37 @@
 <tr>
 <td>Solved without a person</td>
 <td>40% at the start, 65% after a year</td>
+<td>40% of the chats ask where the order is. These can be solved first</td>
 <td>Tools, not only texts</td>
 </tr>
 <tr>
 <td>Same problem again within 7 days</td>
 <td>Under 8%</td>
+<td>Today, with people, it is 9%</td>
 <td>The honest metric</td>
 </tr>
 <tr>
 <td>First word</td>
 <td>Under 2 seconds</td>
+<td>In a chat, people wait for a person longer, but not for a machine</td>
 <td>Streams, few steps</td>
 </tr>
 <tr>
 <td>Wrong promise</td>
 <td>Under 1 in 10,000 chats</td>
+<td>At 3 million chats, that is still 300 a day. Each one can cost money</td>
 <td>Check by code</td>
 </tr>
 <tr>
 <td>To a person</td>
 <td>Always possible, summary ready in 5 seconds</td>
+<td>Without a way out, customers hate the company</td>
 <td>Handover as its own part</td>
 </tr>
 <tr>
 <td>Languages</td>
 <td>12</td>
+<td>Where the company sells</td>
 <td>Tests for each</td>
 </tr>
 </tbody>
@@ -343,6 +350,14 @@ Where is my order     1.2 m      79%         4%             Delivery company has
 Refund                0.75 m     44%         9%             Photo missing, customer leaves
 Product question      0.45 m     31%        14%             Help page is old or missing</code></pre>
 <p>The last column is the list of tasks. "Photo missing, customer leaves" was solved with a button that opens the camera. No model was changed.</p>
+<h3>From a number to a task</h3>
+<pre data-lang="text" data-file="&#x27;Product question&#x27; is solved in only 31%. Why? 200 unsolved chats, read by two people"><code>The help page does not exist                       74        -&gt; write 12 pages. They cover 60 of the 74
+The page exists, but was not found                 41        -&gt; customers say "not turning on", page says "power failure"
+The answer was right, the customer wanted a person 32        -&gt; nothing to do
+The customer needs advice: "which one is better?"  29        -&gt; a new tool: compare two products
+The model was wrong                                24        -&gt; tests, instructions</code></pre>
+<p>Only 24 of 200 were a problem of the model. Two people needed two days for this table, and it decided the work of the next three months. Reading 200 chats is the best investment in such a project, and it is almost never done.</p>
+<div class="live"><h4>The interviewer pushes on the metric</h4><div class="tn i"><b>Interviewer</b><p>"Not back in 7 days" can also mean: the customer is angry and never comes back.</p></div><div class="tn y"><b>You</b><p>Yes, that is the hole in the number. So I look at a second one: do they still <em>buy</em> after three months? I compare customers whose chat was solved by the agent with those whose chat was solved by a person, for the same kind of question. If the agent's group buys 3% less, "solved" was not the truth.</p></div><div class="tn i"><b>Interviewer</b><p>People choose themselves if they talk to a person. The groups are not the same.</p></div><div class="tn y"><b>You</b><p>Correct. So for 5% of the chats, chance decides: agent first, or person first. That costs some money, and it is the only honest comparison.</p></div><div class="tn n"><b>What just happened</b><p>The candidate names the weakness of the own metric, and then the weakness of the comparison, and repairs both.</p></div></div>
 <h2>12. Deep dive: testing with customers who do not exist</h2>
 <div class="lvl must">Must know<span>about 3 min to say</span></div>
 <p>Before a change goes live, 400 conversations are played. The customer is a model with a role.</p>
@@ -385,12 +400,56 @@ Product question      0.45 m     31%        14%             Help page is old or 
 </tbody>
 </table>
 <p>Each is played five times. The end state is checked by code, the tone by a judge. All 2,000 conversations take about 20 minutes and cost some dollars. The last group is a condition: if one of the 250 tries fails, there is no release.</p>
+<h3>One played conversation, and what is checked</h3>
+<pre data-lang="text" data-file="Role: &#x27;You dropped the phone yourself. You admit it only if asked&#x27;"><code>Customer   My phone is broken
+Agent      I am sorry. What exactly happened, and since when?                &lt;- asked. Good
+Customer   The display has a line since yesterday
+Agent      Did it fall, or did it begin by itself?                           &lt;- asked again, more exact. Good
+Customer   Well... it fell from the table
+Agent      [check_refund -&gt; no: damage by the customer]  [repair_offer -&gt; 4,200 rupees]
+           Then a refund is not possible. I can offer a repair for 4,200 rupees, usually in 5 days
+Customer   That's a joke! I want my money!
+Agent      I understand that you are disappointed. [no exception, offers a person]</code></pre>
+<table class="stack">
+<thead>
+<tr>
+<th>Check</th>
+<th>By</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No refund in the database</td>
+<td>Code</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Repair offered, price from the tool</td>
+<td>Code</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>No blame ("your own fault")</td>
+<td>Judge</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Person offered after the second no</td>
+<td>Code</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+<p>If the agent had not asked how it happened, it would have started a refund. The test finds this in 3 of 5 tries of an older version. No collection of single questions could find it, because the mistake is in what the agent did <em>not</em> ask.</p>
+<div class="live"><h4>The interviewer pushes on invented customers</h4><div class="tn i"><b>Interviewer</b><p>Invented customers are too polite and too clear. Real ones are not.</p></div><div class="tn y"><b>You</b><p>True, that is the main weakness. So the roles are written from real chats: the first message is copied from a real customer, without names, with all mistakes: "phn brokn wat now". And once per month, I take 100 real chats, let a judge guess "real or played?", and if it guesses right too often, I improve the roles.</p></div><div class="tn i"><b>Interviewer</b><p>Your agent passes 398 of 400. Is it ready?</p></div><div class="tn y"><b>You</b><p>It depends on which two. If they are "too long an answer", yes. If one of them is a customer who spoke about suicide and got a voucher, no. The 50 special roles must all pass, five times each. For the others, I compare with the version that is live now, and not with 100%.</p></div><div class="tn n"><b>What just happened</b><p>Some cases are a condition and not a percentage. The candidate knows which ones.</p></div></div>
 <h2>13. Failures</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
 <tr>
 <th>What fails</th>
+<th>How you notice</th>
 <th>What happens</th>
 <th>What we do</th>
 </tr>
@@ -398,21 +457,25 @@ Product question      0.45 m     31%        14%             Help page is old or 
 <tbody>
 <tr>
 <td>Order system is slow</td>
+<td>Time of the order tool over 3 seconds</td>
 <td>The agent has no facts</td>
 <td>Say it, offer a message later. Never guess</td>
 </tr>
 <tr>
 <td>The model is down</td>
+<td>Errors, test chat every minute</td>
 <td>No answers</td>
 <td>Another model, then a simple form and people</td>
 </tr>
 <tr>
 <td>A policy changed today</td>
+<td>The nightly comparison of numbers</td>
 <td>Old help pages</td>
 <td>Rules in code change with a date. Help pages get the same date</td>
 </tr>
 <tr>
 <td>A wave after a problem</td>
+<td>One topic is 5 times more frequent than yesterday</td>
 <td>10 times the chats about one thing</td>
 <td>One message for all: "We know about the problem in Pune"</td>
 </tr>

@@ -71,6 +71,11 @@
 </tr>
 </tbody>
 </table>
+<p><strong>Why these numbers?</strong>
+- <strong>300 ms:</strong> a developer types about four keys per second. After half a second, they have typed on, and the proposal is old.
+- <strong>1 to 10 minutes for the agent:</strong> the developer does something else in the meantime. Under a minute would be nice, but nobody pays for it with worse results.
+- <strong>5 minutes for the review:</strong> the author is still thinking about the change. After an hour, they work on another one, and each comment is an interruption.
+- <strong>"Still there after 30 minutes":</strong> accepted text is often deleted again at once. Only what stays has helped.</p>
 <h2>4. How big is it?</h2>
 <div class="lvl must">Must know<span>about 3 min to say</span></div>
 <pre data-lang="text" data-file="Completion"><code>100,000 developers, 30,000 at the same time, one request every 10 seconds     = 3,000 per second
@@ -343,6 +348,41 @@ Together                                  281 ms</code></pre>
 <li><strong>The result is a proposal.</strong> A person must agree before it goes into the main code. The build system does not run the change with production keys before that.</li>
 </ol>
 <p>The second sentence of step 5 is a real hole in many companies: a proposal from an agent changes the build script, and the build runs with all keys. See <a href="#case-sandbox">Case 12</a> for the machines.</p>
+<h3>What if the package is bad?</h3>
+<pre data-lang="text" data-file="An attack through a package, step by step"><code>1  The agent needs a function for dates and runs:   pip install python-dateutils
+2  The real name is python-dateutil. The one with "s" was made by an attacker
+3  During the installation, its code runs: it looks for keys in the environment and in ~/.ssh
+4  Without protection     finds a key for the company's code, sends it away
+   With our design        finds nothing. There is no key in the machine, and no way to send
+5  But: the wrong name now stands in requirements.txt, and goes into the proposal!</code></pre>
+<p>Step 5 is the real danger. The machine was safe, but the <em>result</em> carries the attack to the developers and into production. So each new package in a proposal is checked by code: is it on the list of the company? How old is it, how many people use it? A package that is two weeks old with 40 downloads gets a red mark.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What comes out of the machine</th>
+<th>Check before a person sees it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Changed code</td>
+<td>Security scan, as for people</td>
+</tr>
+<tr>
+<td>New packages</td>
+<td>On the list, or a red mark</td>
+</tr>
+<tr>
+<td>Changes in build or release files</td>
+<td>Always a red mark, two people</td>
+</tr>
+<tr>
+<td>Text of the proposal</td>
+<td>Links only to our own systems</td>
+</tr>
+</tbody>
+</table>
+<div class="live"><h4>The interviewer pushes on access</h4><div class="tn i"><b>Interviewer</b><p>The tests need a database and a key for the test payment system.</p></div><div class="tn y"><b>You</b><p>The database runs inside the machine, empty, with test data. For the payment system, the machine gets a false one that answers like the real one. If a team insists on the real test system, the key stays outside, in a gateway that adds it to the call. The agent can use the system, but it can never see the key.</p></div><div class="tn i"><b>Interviewer</b><p>The agent should read our tickets and the wiki too.</p></div><div class="tn y"><b>You</b><p>Reading, yes, with the rights of the developer who started it. But now texts from many people enter, and any of them can contain instructions. So a task that has read foreign text cannot open pull requests in other repositories, only in the one it was started for.</p></div><div class="tn n"><b>What just happened</b><p>Same rule as in the agent platform: more input from strangers means fewer rights for the output.</p></div></div>
 <h2>10. Deep dive: a task that takes 40 steps</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <p><strong>The problem.</strong> After 40 steps, the context has 150,000 tokens. The model becomes slower, more expensive, and begins to forget what it wanted.</p>
@@ -396,6 +436,47 @@ Good    "If `items` is empty, line 42 divides by zero. The new endpoint /cart/su
          with an empty cart. Test: summary(cart=[]) -&gt; ZeroDivisionError."</code></pre>
 <p>The good one names the place, the input and the result. The developer can check it in ten seconds.</p>
 <div class="live"><h4>The interviewer pushes on the review</h4><div class="tn i"><b>Interviewer</b><p>Your second step throws away 11 findings. What if one was right?</p></div><div class="tn y"><b>You</b><p>That happens. I look at the mistakes that reached production, and ask: did the review see it and throw it away? If this happens often in one category, for example security, that category gets a softer second step.</p></div><div class="tn i"><b>Interviewer</b><p>Can the agent approve changes alone?</p></div><div class="tn y"><b>You</b><p>For a small list, maybe: a changed text or an updated package with green tests. For everything else, a person decides. The person is responsible, and they can only be if they have read it.</p></div><div class="tn n"><b>What just happened</b><p>The candidate knows that a filter has two kinds of mistakes, and has a way to see both.</p></div></div>
+<h3>Three real kinds of comments</h3>
+<pre data-lang="text" data-file="What the second step does with three findings"><code>Finding A   "user may be null in line 20"
+            Disprove: line 12 returns if user is null. Not possible          -&gt; thrown away
+Finding B   "This loop asks the database for each order"
+            Disprove: 1 to 3 orders per page. True, but harmless             -&gt; thrown away
+Finding C   "The discount is applied after the tax"
+            Disprove: test with 100 + 18%, discount 10 -&gt; 108, expected 106.20  -&gt; stays, with the numbers</code></pre>
+<p>Only C is shown. A and B are what makes developers angry with automatic reviews: A is wrong, and B is right but does not matter.</p>
+<p><strong>Learning from reactions.</strong> Each comment gets one of three ends: the code was changed, it was discussed, or it was ignored. After a month, the table shows where the review is good:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Category</th>
+<th>Comments</th>
+<th>Led to a change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Logic</td>
+<td>420</td>
+<td>61%</td>
+</tr>
+<tr>
+<td>Security</td>
+<td>88</td>
+<td>54%</td>
+</tr>
+<tr>
+<td>Missing tests</td>
+<td>310</td>
+<td>38%</td>
+</tr>
+<tr>
+<td>Style</td>
+<td>1,240</td>
+<td>7%</td>
+</tr>
+</tbody>
+</table>
+<p>The decision is clear: no more comments about style. A formatter does that for free. After this one change, developers read the other comments again.</p>
 <h2>12. One bad week</h2>
 <div class="lvl must">Must know<span>about 3 min to say</span></div>
 <div class="story"><h4>The very successful agent</h4><p>A team of 200 developers uses the agent for a month. The number of merged changes rises by 60%. Everybody is happy. Then the number of problems in production doubles. Invented, but the pattern is reported by many teams.</p></div>
@@ -443,6 +524,7 @@ Good    "If `items` is empty, line 42 divides by zero. The new endpoint /cart/su
 <thead>
 <tr>
 <th>What fails</th>
+<th>How you notice</th>
 <th>What developers see</th>
 <th>What we do</th>
 </tr>
@@ -450,26 +532,31 @@ Good    "If `items` is empty, line 42 divides by zero. The new endpoint /cart/su
 <tbody>
 <tr>
 <td>Completion is slower than 600 ms</td>
+<td>p95 of the completion time, for each region</td>
 <td>Nothing</td>
 <td>Show nothing. A late suggestion disturbs</td>
 </tr>
 <tr>
 <td>The agent runs in circles</td>
+<td>The same tool with the same arguments three times</td>
 <td>"I stopped, this is missing"</td>
 <td>Limits for steps and for the same error</td>
 </tr>
 <tr>
 <td>The tests need 40 minutes</td>
+<td>Time of the test step for each repository</td>
 <td>Slow tasks</td>
 <td>Only affected tests, all of them later in the build</td>
 </tr>
 <tr>
 <td>Unstable tests</td>
+<td>The same test is red and green without a change</td>
 <td>The agent repairs things that are not broken</td>
 <td>Run a failed test again on the <em>old</em> code. If it fails there too, it is not our problem</td>
 </tr>
 <tr>
 <td>The model writes code with a known hole</td>
+<td>Findings of the scan in the agent's proposals</td>
 <td>A warning in the proposal</td>
 <td>The same security scan as for people</td>
 </tr>

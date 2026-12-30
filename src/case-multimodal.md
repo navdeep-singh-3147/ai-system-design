@@ -78,14 +78,14 @@ N: The last group is the most valuable one. An invented number from a dark photo
 5. Can our model see pictures, or do we need a second one?
 
 ### Targets, and what each one decides
-| Requirement | Target | What it decides |
-|---|---|---|
-| Load | 5 million messages with files a day, 145 per second at the peak | About 150 GPUs |
-| Photo: first word | Under 2 seconds after sending | Work begins at the upload |
-| PDF of 200 pages | Ready for questions after 20 seconds, first pages after 3 | Many pages at the same time |
-| Numbers | 98% right on bills and tables | Text and picture together |
-| Limits | 20 MB for a picture, 500 pages, 100 MB for a file | Checked before opening |
-| Privacy | Files are deleted with the conversation | One list of all parts of a file |
+| Requirement | Target | Why this number | What it decides |
+|---|---|---|---|
+| Load | 5 million messages with files a day, 145 per second at the peak | Every tenth message has a file | About 150 GPUs |
+| Photo: first word | Under 2 seconds after sending | A photo in a chat should feel like a text | Work begins at the upload |
+| PDF of 200 pages | Ready for questions after 20 seconds, first pages after 3 | People need about 15 seconds to type a question | Many pages at the same time |
+| Numbers | 98% right on bills and tables | A person who types makes about 1 mistake in 100 | Text and picture together |
+| Limits | 20 MB for a picture, 500 pages, 100 MB for a file | Covers over 99% of the files that people have | Checked before opening |
+| Privacy | Files are deleted with the conversation | Files are more private than questions | One list of all parts of a file |
 
 ## How big is it? {must|3}
 ```text file="Tokens of a picture. Example model: one token for 28 x 28 pixels"
@@ -223,6 +223,16 @@ More pixels help until the letters are clear. After that, they only cost. The ru
 
 **Zoom as a tool.** For hard cases, the model can ask: `zoom(page 88, right lower corner)`. It gets this part in high quality. This costs one more round, about one second, and is used only when the model needs it. It is like a person who takes a second look.
 
+@live The interviewer pushes on size
+I: Why not simply always use the largest size? 4,500 tokens cost 0.08 cents.
+Y: For one picture, fine. But 5 million messages a day with 1.5 pictures: 1,300 tokens keep 13 replicas busy with reading, 4,500 would be 43. With 70% use, that is about 175 GPUs more. And the user waits longer. So large only where it helps.
+I: How does the small model know the size of the letters?
+Y: It sees a small version, 300 by 400 pixels, and finds the areas with text. From the height of the lines there and the original size, code calculates: letters are 9 pixels high in the original, and would be 4 in the normal size. That is not readable, so take the larger one. If they are 9 pixels in the *original*, no size helps, and the user must take a better photo.
+I: A whole newspaper page.
+Y: Cut it into columns by the white space between them, not into equal squares. A cut through the middle of a column destroys every line. And each part gets a note: "column 3 of 5, page 1".
+N: The answer to "why not always large" was a number of GPUs. And "cut where the content allows it" is the same idea as cutting documents at headings.
+@end
+
 ## Deep dive: tables with 50,000 rows {must|4}
 **The problem.** "Which city had the best December?" A model that reads 50,000 rows would need 1.5 million tokens, and it cannot add.
 
@@ -273,6 +283,15 @@ Y: Then everything made from the file must go: file, pages, pictures, index, num
 N: The leak by speed is a very fine point. It is the same idea as in the prompt cache of case 1.
 @end
 
+```text file="Five questions about one report with 200 pages. What is really read?"
+Question 1    5 pages, new                        5,000 tokens
+Question 2    2 of the 5 pages again + 3 new      3 pages are added at the END: 2,300. The old ones are in the cache
+Question 3    "and in 2024?"                      nothing new:       20
+Question 4    3 other pages                       2,300
+Question 5    nothing new:       20              the context has 11 pages now. At 30,000 tokens, the oldest are thrown away once
+Together      9,600 tokens. If the pages were chosen fresh for each question: 25,000
+```
+
 ## Deep dive: pictures must not stop the others {must|3}
 **The problem.** The image part of the model works 20 ms on a picture. On the same GPU, 96 people wait for their next token.
 
@@ -288,13 +307,21 @@ With an own group of 6 GPUs, the streams do not notice. The image part sends its
 
 **Together with the cache:** the result for a picture is stored for one hour. In a conversation about one photo, the image part works once and not ten times.
 
+@live The interviewer pushes on two groups
+I: Two groups of GPUs. Now one is full and the other empty.
+Y: That is the price. I watch the ratio: pictures per second against tokens per second. The image model is small, 2 GB, so *every* GPU can hold it. In the evening, I give two more GPUs to the image work within seconds, because nothing must be loaded.
+I: Then why not run it on all of them all the time?
+Y: Because of the 200 ms pauses. The memory is not the problem, the time is. A middle way for small systems: run pictures on the same GPU, but only one at a time between two steps. Then the pause is 20 ms and not 200, and nobody sees it. Under about 20 pictures per second in total, I would do that.
+N: The candidate knows a simpler design for a smaller size, and where the border is.
+@end
+
 ## Failures {must|2}
-| What fails | What happens | What we do |
-|---|---|---|
-| A page cannot be read | A hole in the document | Say it: "Pages 41 to 43 are not readable" |
-| Dark or unsharp photo | The model invents | Check sharpness before, ask for a new photo |
-| The image GPUs are full | Pictures wait | Text questions continue. Show "reading the picture" |
-| A file with a password | Nothing works | Ask the user, never store the password |
+| What fails | How you notice | What happens | What we do |
+|---|---|---|---|
+| A page cannot be read | Pages without text, although there is something in the picture | A hole in the document | Say it: "Pages 41 to 43 are not readable" |
+| Dark or unsharp photo | The small model gives a value for sharpness | The model invents | Check sharpness before, ask for a new photo |
+| The image GPUs are full | Queue of the image group over one second | Pictures wait | Text questions continue. Show "reading the picture" |
+| A file with a password | The file opens only with a password | Nothing works | Ask the user, never store the password |
 
 ## One bad day {must|3}
 @story The receipts of December

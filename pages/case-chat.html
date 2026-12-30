@@ -28,6 +28,7 @@
 <tr>
 <th>Requirement</th>
 <th>Target</th>
+<th>Why this number</th>
 <th>What it decides</th>
 </tr>
 </thead>
@@ -35,31 +36,37 @@
 <tr>
 <td>Users</td>
 <td>50 million a day, 11,600 messages per second at the peak</td>
+<td>Given. 8 messages for each person, and the peak is 2.5 times the average</td>
 <td>GPUs, not databases</td>
 </tr>
 <tr>
 <td>First word</td>
 <td>p95 under 1 second</td>
+<td>After a second, people think that it does not work</td>
 <td>Router, cache, short queue</td>
 </tr>
 <tr>
 <td>A sent message is never lost</td>
 <td>Always</td>
+<td>They typed it. Losing it is the worst thing a chat can do</td>
 <td>Store before anything else</td>
 </tr>
 <tr>
 <td>Continue after a lost connection</td>
 <td>Within 5 minutes, without missing text</td>
+<td>A tunnel, a lift, a change from phone to laptop</td>
 <td>A buffer with numbers</td>
 </tr>
 <tr>
 <td>History</td>
 <td>Opens in 200 ms</td>
+<td>People look for something and scroll quickly</td>
 <td>Conversations of one user are stored together</td>
 </tr>
 <tr>
 <td>Overload</td>
 <td>Clear steps, paying users last</td>
+<td>Everybody comes at the same time after big news</td>
 <td>Decided before</td>
 </tr>
 </tbody>
@@ -373,6 +380,20 @@ Summary once, with cache                        0.06 million, and the context st
 </table>
 <p><strong>Choice:</strong> a sorting model with a rule: if unsure, take the large one. And when the user presses "try again", the large model answers. That is the cheapest sign that the choice was wrong, and it trains the sorting model.</p>
 <div class="live"><h4>The interviewer pushes on the router</h4><div class="tn i"><b>Interviewer</b><p>The user is in the middle of a long talk with the large model. Now they write "ok". Small model?</p></div><div class="tn y"><b>You</b><p>No. The small model has not read this conversation. It would have to read 20,000 tokens for one word. The change costs more than it saves. So I choose at the start of a conversation, or when the topic changes.</p></div><div class="tn i"><b>Interviewer</b><p>So your 60% is too optimistic.</p></div><div class="tn y"><b>You</b><p>For long conversations, yes. I would measure it by tokens and not by messages. My guess is that 40% is realistic, and then I need about 4,500 GPUs.</p></div><div class="tn n"><b>What just happened</b><p>The candidate corrected an own number when the interviewer found the weak point. That is much better than defending it.</p></div></div>
+<h3>The sorting model at work</h3>
+<pre data-lang="text" data-file="Six messages, and what is decided"><code>"Thanks!"                                                   small   nothing to think about
+"What is the capital of Kenya?"                             small   short fact
+"Write a birthday poem for my mother"                       small   taste, not difficulty
+"Why does my React component render twice?"                 large   code
+"My chest hurts since this morning"                         large   health: always the best model, whatever it costs
+"Can you check this?" + 3 pages of a contract               large   long, and mistakes are expensive</code></pre>
+<p>The fifth line shows that "difficult" is the wrong question. The right one is: <em>how bad is a weak answer here?</em> Such topics are a fixed list, decided by people.</p>
+<p><strong>How do you test the sorting model?</strong> Take 5,000 messages, let <em>both</em> models answer, and let a judge compare. If the small answer is as good, "small" was right.</p>
+<pre data-lang="text" data-file="Result for one version (invented)"><code>Sent to small, small was good enough         52%      saved money
+Sent to small, but large was clearly better   4%      &lt;- users feel this
+Sent to large, small would have been enough  18%      money lost, no harm
+Sent to large, and needed                    26%</code></pre>
+<p>The two kinds of mistakes are not equal. The 4% cost trust, the 18% cost money. So move the limit until the 4% are under 2%, and accept that the 18% grow.</p>
 <h2>10. Deep dive: memory over all conversations</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <p><strong>The problem.</strong> On Monday, Priya says that she is a vegetarian. On Friday, in a <em>new</em> conversation, she asks for a dinner recipe.</p>
@@ -457,12 +478,14 @@ Facts: 50 million people x 30 facts x 100 bytes                                 
 10:00:20   phone     is back. It does not know if its message arrived, so it sends it again (id 9f3e)
 10:00:20   server    knows 9f3e -&gt; does not store it, gives back the finished answer from token 41</code></pre>
 <p>Three ideas work together: the id from the app, the numbered tokens, and the answer that belongs to the conversation. If one of them is missing, Priya sees her question twice, or half an answer.</p>
+<div class="live"><h4>The interviewer pushes on the tree</h4><div class="tn i"><b>Interviewer</b><p>A tree is complicated. Why not a list and a flag "old"?</p></div><div class="tn y"><b>You</b><p>With a list, "try again" is easy. But then the user edits message 3 of 20. Messages 4 to 20 belong to the old text. With a flag, I must mark 17 messages, and if the user wants to go back, I must unmark them. With a tree, I add one child, and nothing else changes.</p></div><div class="tn i"><b>Interviewer</b><p>How do you load one conversation quickly, if it is a tree?</p></div><div class="tn y"><b>You</b><p>All messages of a conversation are stored together, so I read all of them, usually under 100, and the app builds the path. For a very long conversation, I store the path of the open branch as a list of ids. Then I load the last 30.</p></div><div class="tn i"><b>Interviewer</b><p>What does the model see from the other branches?</p></div><div class="tn y"><b>You</b><p>Nothing. Only the path. If the user says "take the first version again", they must switch the branch. Otherwise the model would mix two versions, and nobody would understand why.</p></div><div class="tn n"><b>What just happened</b><p>The candidate compares both ways with one concrete action. That convinces more than "trees are flexible".</p></div></div>
 <h2>12. Failures</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
 <tr>
 <th>What fails</th>
+<th>How you notice</th>
 <th>Users see</th>
 <th>What we do</th>
 </tr>
@@ -470,26 +493,31 @@ Facts: 50 million people x 30 facts x 100 bytes                                 
 <tbody>
 <tr>
 <td>One replica</td>
+<td>No answer to the health check for 3 seconds</td>
 <td>A pause of two seconds</td>
 <td>Continue on another one, with the text from the buffer</td>
 </tr>
 <tr>
 <td>The buffer store</td>
+<td>Errors when writing, tokens without numbers</td>
 <td>No continue after a break</td>
 <td>Send directly, store at the end</td>
 </tr>
 <tr>
 <td>Database for one group of users</td>
+<td>Reads fail for one part of the users</td>
 <td>History does not open</td>
 <td>A copy takes over. New messages wait in a queue</td>
 </tr>
 <tr>
 <td>The large model</td>
+<td>Waiting time over 300 ms</td>
 <td>A smaller model, with a note</td>
 <td>Steps from the interview above</td>
 </tr>
 <tr>
 <td>Bad new version</td>
+<td>"Try again" rises in the 1% group</td>
 <td>Strange answers</td>
 <td>1% first, old version stays ready</td>
 </tr>

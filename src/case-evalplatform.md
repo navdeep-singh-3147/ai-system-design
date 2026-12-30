@@ -72,14 +72,14 @@ N: A test set gets old. The candidate has a way to see it.
 5. How fast must the first answer come?
 
 ### Targets, and what each one decides
-| Requirement | Target | What it decides |
-|---|---|---|
-| Quick check | 50 cases in 2 minutes | A fast queue with reserved capacity |
-| Release check | 2,000 cases, 3 tries, 20 minutes | Many calls at the same time, cache |
-| Same input, same result | A run can be repeated after a year | Versions of everything |
-| Trust | A version that passed does not fail at the second try | Enough cases, clear minimum difference |
-| Private data | Test cases can contain real texts | Names removed, rights per team |
-| Cost | Under $3,000 a day | Cache, batch price |
+| Requirement | Target | Why this number | What it decides |
+|---|---|---|---|
+| Quick check | 50 cases in 2 minutes | A developer tries 20 times a day. After 2 minutes, they do something else | A fast queue with reserved capacity |
+| Release check | 2,000 cases, 3 tries, 20 minutes | 2,000 cases show a difference of about 2 points | Many calls at the same time, cache |
+| Same input, same result | A run can be repeated after a year | Somebody will ask: "Why did we release this in March?" | Versions of everything |
+| Trust | A version that passed does not fail at the second try | If the second try passes, nobody believes the gate any more | Enough cases, clear minimum difference |
+| Private data | Test cases can contain real texts | Real questions are the best ones, and they contain names | Names removed, rights per team |
+| Cost | Under $3,000 a day | More than that, and somebody will switch it off to save money | Cache, batch price |
 
 ## How big is it? {must|3}
 ```text file="Work and cost, with the token prices from Latency and cost"
@@ -257,6 +257,16 @@ Long text with 5 points, one of them "30 days"                             judge
 ```
 Two of four. After that, the question was made smaller: not "Is this answer right?", but "Which time limit does the answer name? Which one does the source name?" Then code compares the two numbers. **The best judge is one that only reads, and lets code decide.**
 
+@live The interviewer pushes on judges
+I: Your judge is from the same company as the model that it judges. Is it fair?
+Y: Judges often prefer texts that sound like their own. I test it: 200 pairs where people decided, half of them with an answer by the judge's own family. If it chooses its family more often than people do, I take another judge, or two from different companies. Where the two disagree, a person looks.
+I: Two judges cost twice as much.
+Y: Only for the gate, not for the quick runs. And mostly, I can replace them. Of our ten criteria, six are checked by code: language, length, format, amounts, forbidden words, sources exist. Only four need a model. That is the largest saving.
+I: The judge finds 90% of the bad answers. So your number is wrong by 10%.
+Y: The number itself, yes. The *comparison*, much less, because both versions are judged with the same mistake. And I can correct it: with 90% found and 4% wrongly accused, a measured 12% of bad answers means about 9% real ones.
+N: The correction is easy to check: 0.9 × 9% + 0.04 × 91% = 11.7%. Few candidates can do this at the board.
+@end
+
 ## Deep dive: test sets that stay alive {must|4}
 | Danger | How the platform sees it | What it does |
 |---|---|---|
@@ -273,6 +283,19 @@ I: Who keeps 200 test sets clean? Nobody wants this job.
 Y: Each set has an owner in the team, and the platform makes the work small: every week, ten suggestions. Five new cases from bad real answers, and five old ones that look wrong. One click each, ten minutes together. A set that nobody has touched for three months loses the right to open the gate.
 N: The candidate designed for lazy people, which means for normal people.
 @end
+
+### How a set gets old, in numbers
+```text file="Test set of the support team, and real life after nine months"
+                             In the test      Real questions this week
+Refund                          40%                 24%
+Delivery                        30%                 27%
+New product "Kiran Pay"          0%                 31%       <- came in May. No case!
+Hindi                            5%                 22%
+Average length                  14 words             9 words
+```
+The gate is green each week, and a third of the real questions are never tested. The platform compares both columns every Monday, and shows the largest difference first: "31% of the questions are about *Kiran Pay*. You have 0 cases. Here are 20 real ones."
+
+**What makes a good new case?** Not the average question. Take those where the live version was *wrong*, or where two versions gave different answers. Ten such cases teach more than 200 easy ones. And take out easy ones: if a case was never lost in 30 runs, it costs money and says nothing. Keep a few of them, against surprises.
 
 ## Deep dive: testing agents {must|4}
 **The problem.** An agent does not give one answer. It makes ten steps and changes a database. Two good runs can look completely different.
@@ -311,12 +334,12 @@ N: Every number is there, and the weakness of the method is named before it is a
 @end
 
 ## Failures {must|2}
-| What fails | What happens | What we do |
-|---|---|---|
-| The platform is down | Nobody can release | An emergency way with a named person. Never an open gate |
-| The judge model has a limit | Runs take hours | Reserved capacity for quick checks, the rest waits |
-| The test area differs from production | Green tests, bad reality | Same configuration, compared every night |
-| A tool in the test sends real emails | Real customers get mail | Only copies of tools in the test area |
+| What fails | How you notice | What happens | What we do |
+|---|---|---|---|
+| The platform is down | Releases are waiting, the queue has no worker | Nobody can release | An emergency way with a named person. Never an open gate |
+| The judge model has a limit | Waiting time for quick runs over one minute | Runs take hours | Reserved capacity for quick checks, the rest waits |
+| The test area differs from production | A nightly run of the live version in both places gives different results | Green tests, bad reality | Same configuration, compared every night |
+| A tool in the test sends real emails | A real address in the log of a test tool | Real customers get mail | Only copies of tools in the test area |
 
 ## Three green weeks {must|4}
 @story The gate that always said yes
@@ -361,6 +384,14 @@ Test difference      Users: "asked again"      Same direction?
 4. **Then the complete rule,** when the teams themselves say that the "no" of the last weeks were right.
 @end
 If you begin with step 4, the first wrong "no" on a Friday afternoon ends the project.
+
+@live The interviewer pushes on real life
+I: Why do you need tests at all, if you can try each version with 1% of the users?
+Y: Three reasons. A bad version hurts real people, also with 1%. A test needs 20 minutes and an experiment a week, so with tests I can try 50 ideas and give only the best to users. And for critical mistakes, such as wrong doses, 1% of the users is far too many.
+I: Your team has 2,000 users a day. 1% are 20.
+Y: Then an experiment says nothing. For small products, I use shadow mode: the new version answers all real questions, nobody sees it, and I compare. That gives 2,000 comparisons a day without any risk. Only what users *feel* is missing.
+N: The candidate knows for which size each tool works.
+@end
 
 ## Your turn: review this design {must|4}
 A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.

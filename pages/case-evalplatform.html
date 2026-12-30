@@ -28,6 +28,7 @@
 <tr>
 <th>Requirement</th>
 <th>Target</th>
+<th>Why this number</th>
 <th>What it decides</th>
 </tr>
 </thead>
@@ -35,31 +36,37 @@
 <tr>
 <td>Quick check</td>
 <td>50 cases in 2 minutes</td>
+<td>A developer tries 20 times a day. After 2 minutes, they do something else</td>
 <td>A fast queue with reserved capacity</td>
 </tr>
 <tr>
 <td>Release check</td>
 <td>2,000 cases, 3 tries, 20 minutes</td>
+<td>2,000 cases show a difference of about 2 points</td>
 <td>Many calls at the same time, cache</td>
 </tr>
 <tr>
 <td>Same input, same result</td>
 <td>A run can be repeated after a year</td>
+<td>Somebody will ask: "Why did we release this in March?"</td>
 <td>Versions of everything</td>
 </tr>
 <tr>
 <td>Trust</td>
 <td>A version that passed does not fail at the second try</td>
+<td>If the second try passes, nobody believes the gate any more</td>
 <td>Enough cases, clear minimum difference</td>
 </tr>
 <tr>
 <td>Private data</td>
 <td>Test cases can contain real texts</td>
+<td>Real questions are the best ones, and they contain names</td>
 <td>Names removed, rights per team</td>
 </tr>
 <tr>
 <td>Cost</td>
 <td>Under $3,000 a day</td>
+<td>More than that, and somebody will switch it off to save money</td>
 <td>Cache, batch price</td>
 </tr>
 </tbody>
@@ -271,6 +278,7 @@ Next check      1 April, or when the model changes</code></pre>
 "According to our policy [2], you can return it within 30 days."           judge: RIGHT     &lt;- fooled by the source
 Long text with 5 points, one of them "30 days"                             judge: RIGHT     &lt;- fooled by the length</code></pre>
 <p>Two of four. After that, the question was made smaller: not "Is this answer right?", but "Which time limit does the answer name? Which one does the source name?" Then code compares the two numbers. <strong>The best judge is one that only reads, and lets code decide.</strong></p>
+<div class="live"><h4>The interviewer pushes on judges</h4><div class="tn i"><b>Interviewer</b><p>Your judge is from the same company as the model that it judges. Is it fair?</p></div><div class="tn y"><b>You</b><p>Judges often prefer texts that sound like their own. I test it: 200 pairs where people decided, half of them with an answer by the judge's own family. If it chooses its family more often than people do, I take another judge, or two from different companies. Where the two disagree, a person looks.</p></div><div class="tn i"><b>Interviewer</b><p>Two judges cost twice as much.</p></div><div class="tn y"><b>You</b><p>Only for the gate, not for the quick runs. And mostly, I can replace them. Of our ten criteria, six are checked by code: language, length, format, amounts, forbidden words, sources exist. Only four need a model. That is the largest saving.</p></div><div class="tn i"><b>Interviewer</b><p>The judge finds 90% of the bad answers. So your number is wrong by 10%.</p></div><div class="tn y"><b>You</b><p>The number itself, yes. The <em>comparison</em>, much less, because both versions are judged with the same mistake. And I can correct it: with 90% found and 4% wrongly accused, a measured 12% of bad answers means about 9% real ones.</p></div><div class="tn n"><b>What just happened</b><p>The correction is easy to check: 0.9 × 9% + 0.04 × 91% = 11.7%. Few candidates can do this at the board.</p></div></div>
 <h2>10. Deep dive: test sets that stay alive</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <table class="stack">
@@ -311,6 +319,15 @@ Long text with 5 points, one of them "30 days"                             judge
 </table>
 <p>The fourth row is easy to forget. In January, the refund time changes from 7 to 10 days. The new, correct answers now fail 40 old cases. Without the link to the source, the team would look for a mistake in the prompt.</p>
 <div class="live"><h4>The interviewer pushes on the owner</h4><div class="tn i"><b>Interviewer</b><p>Who keeps 200 test sets clean? Nobody wants this job.</p></div><div class="tn y"><b>You</b><p>Each set has an owner in the team, and the platform makes the work small: every week, ten suggestions. Five new cases from bad real answers, and five old ones that look wrong. One click each, ten minutes together. A set that nobody has touched for three months loses the right to open the gate.</p></div><div class="tn n"><b>What just happened</b><p>The candidate designed for lazy people, which means for normal people.</p></div></div>
+<h3>How a set gets old, in numbers</h3>
+<pre data-lang="text" data-file="Test set of the support team, and real life after nine months"><code>                             In the test      Real questions this week
+Refund                          40%                 24%
+Delivery                        30%                 27%
+New product "Kiran Pay"          0%                 31%       &lt;- came in May. No case!
+Hindi                            5%                 22%
+Average length                  14 words             9 words</code></pre>
+<p>The gate is green each week, and a third of the real questions are never tested. The platform compares both columns every Monday, and shows the largest difference first: "31% of the questions are about <em>Kiran Pay</em>. You have 0 cases. Here are 20 real ones."</p>
+<p><strong>What makes a good new case?</strong> Not the average question. Take those where the live version was <em>wrong</em>, or where two versions gave different answers. Ten such cases teach more than 200 easy ones. And take out easy ones: if a case was never lost in 30 runs, it costs money and says nothing. Keep a few of them, against surprises.</p>
 <h2>11. Deep dive: testing agents</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <p><strong>The problem.</strong> An agent does not give one answer. It makes ten steps and changes a database. Two good runs can look completely different.</p>
@@ -363,6 +380,7 @@ Long text with 5 points, one of them "30 days"                             judge
 <thead>
 <tr>
 <th>What fails</th>
+<th>How you notice</th>
 <th>What happens</th>
 <th>What we do</th>
 </tr>
@@ -370,21 +388,25 @@ Long text with 5 points, one of them "30 days"                             judge
 <tbody>
 <tr>
 <td>The platform is down</td>
+<td>Releases are waiting, the queue has no worker</td>
 <td>Nobody can release</td>
 <td>An emergency way with a named person. Never an open gate</td>
 </tr>
 <tr>
 <td>The judge model has a limit</td>
+<td>Waiting time for quick runs over one minute</td>
 <td>Runs take hours</td>
 <td>Reserved capacity for quick checks, the rest waits</td>
 </tr>
 <tr>
 <td>The test area differs from production</td>
+<td>A nightly run of the live version in both places gives different results</td>
 <td>Green tests, bad reality</td>
 <td>Same configuration, compared every night</td>
 </tr>
 <tr>
 <td>A tool in the test sends real emails</td>
+<td>A real address in the log of a test tool</td>
 <td>Real customers get mail</td>
 <td>Only copies of tools in the test area</td>
 </tr>
@@ -448,6 +470,7 @@ Long text with 5 points, one of them "30 days"                             judge
 <li><strong>Then the complete rule,</strong> when the teams themselves say that the "no" of the last weeks were right.</li>
 </ol>
 <p>If you begin with step 4, the first wrong "no" on a Friday afternoon ends the project.</p>
+<div class="live"><h4>The interviewer pushes on real life</h4><div class="tn i"><b>Interviewer</b><p>Why do you need tests at all, if you can try each version with 1% of the users?</p></div><div class="tn y"><b>You</b><p>Three reasons. A bad version hurts real people, also with 1%. A test needs 20 minutes and an experiment a week, so with tests I can try 50 ideas and give only the best to users. And for critical mistakes, such as wrong doses, 1% of the users is far too many.</p></div><div class="tn i"><b>Interviewer</b><p>Your team has 2,000 users a day. 1% are 20.</p></div><div class="tn y"><b>You</b><p>Then an experiment says nothing. For small products, I use shadow mode: the new version answers all real questions, nobody sees it, and I compare. That gives 2,000 comparisons a day without any risk. Only what users <em>feel</em> is missing.</p></div><div class="tn n"><b>What just happened</b><p>The candidate knows for which size each tool works.</p></div></div>
 <h2>15. Your turn: review this design</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <p>A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.</p>

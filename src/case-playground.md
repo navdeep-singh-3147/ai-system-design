@@ -78,15 +78,15 @@ N: The candidate knows the big solution and proposes the small one.
 5. Who pays for the runs?
 
 ### Targets, and what each one decides
-| Requirement | Target | What it decides |
-|---|---|---|
-| First word | Under 1 second | Streams, a short way to the models |
-| Compare | Up to 4 models at once | One request, several runs |
-| Repeat | Any run can be shown again exactly | Versions that never change, copies of inputs |
-| Do not lose work | No typed text is lost when the browser closes | Draft saved every 2 seconds |
-| Share | By link, with clear rights | One version, no private data by default |
-| Production use | Our failure does not stop them | Label, copy in memory |
-| Cost | A user cannot spend more than they want | Estimate before, limit per day |
+| Requirement | Target | Why this number | What it decides |
+|---|---|---|---|
+| First word | Under 1 second | People try 20 times in a row. Each second of waiting is felt 20 times | Streams, a short way to the models |
+| Compare | Up to 4 models at once | More than four columns do not fit on a screen | One request, several runs |
+| Repeat | Any run can be shown again exactly | "What did I run?" is the most frequent question | Versions that never change, copies of inputs |
+| Do not lose work | No typed text is lost when the browser closes | The browser can crash at any time. Two seconds of typing are easy to write again | Draft saved every 2 seconds |
+| Share | By link, with clear rights | Prompts contain customer data more often than people think | One version, no private data by default |
+| Production use | Our failure does not stop them | Our release must never be a risk for their product | Label, copy in memory |
+| Cost | A user cannot spend more than they want | One click can start 2,400 calls | Estimate before, limit per day |
 
 **Not in this round:** training of models, long agents, a marketplace. Say it aloud.
 
@@ -252,6 +252,27 @@ N: The candidate separates "show it again" from "calculate it again". The first 
 
 The third row is a real attack: a prompt asks the model to write a page that sends the reader's session to somebody. If our page shows this as HTML, the reader's account is stolen. If the user wants to *see* a web page that the model wrote, it runs on a different domain, in a closed frame.
 
+### What a link really shows
+```text file="Before the link is made, the page shows exactly this"
+You share         refund-answer, version 14
+Included          system text, user text, settings, model
+Not included      your 31 runs, your input "email_priya.txt"
+Found             1 email address in the system text: meera@kiran.example      [remove it] [keep it]
+Who can open it   [only my team]   [everybody with the link]
+Valid             30 days
+```
+The fourth line is a simple search for addresses, phone numbers and keys. It finds real secrets every day, because people write examples into the system text and forget them.
+
+@live The interviewer pushes on sharing
+I: The link shows version 14. I save version 15. What do my readers see?
+Y: Still 14. A link that changes after I sent it is dangerous: somebody approved 14, and later it says something else. If I want to show the newest one, I can share the *prompt* and not the version. The page says which of the two it is.
+I: Somebody shares a prompt that tells people how to do harm.
+Y: Public prompts are content, like posts. So the same checks as in [case 14](#case-moderation) run when a link becomes public, and there is a button to report it. Private prompts are only checked when they run, by the rules of the model.
+I: A reader copies my prompt and sells it.
+Y: Technically I cannot stop that. A shared text can be copied. I would say this honestly in the window: "Everybody with the link can copy this prompt." If a customer wants to share the *use* but not the text, they should offer an own page or API with their prompt behind it.
+N: Honest about what technology can do, and three different answers for three different problems.
+@end
+
 ## Deep dive: 300 cases on 4 models {must|4}
 **The problem.** A user has saved 300 inputs and wants to compare version 14 and 15 on four models. That is 300 × 2 × 4 = 2,400 calls from one click.
 
@@ -306,6 +327,14 @@ Y: Then the prompt would contain an empty place. So a label may only move to a v
 N: The second question is a hidden trap, and it happens in real life. The candidate used a known rule from API design.
 @end
 
+### The label service in numbers
+```text file="Small traffic, large responsibility"
+20,000 customer servers x one question per minute       = 333 per second
+Answer: "still version 14" (50 bytes) in 99.9% of them  = almost no data
+Memory for all production prompts: 50,000 x 5 KB        = 250 MB, fits into every server
+```
+So this service is three small machines in each region, with everything in memory. It does not even need the database to answer. If the database is down, labels cannot be *moved*, but they can be *read*. This is the reason to separate it from the editor.
+
 ## Deep dive: never lose what somebody typed {must|3}
 **The problem.** People work for an hour on a prompt. Then the browser crashes. If the text is gone, they never come back.
 
@@ -326,13 +355,21 @@ After 2 s pause    -> server, as a draft of this user
 
 The solution is a number: each draft has a counter. Tab B sends "I change draft 41". The server is already at 57 and says no. Tab B shows: "This prompt was changed in another window. Show the difference?" Without the counter, the last one always wins, and "last" is only chance.
 
+@live The interviewer pushes on saving
+I: Why not save every key to the server? Then nothing is ever lost.
+Y: 100,000 people, four keys per second while they type: at the peak maybe 20,000 writes per second, for texts that nobody reads. With a pause of two seconds, it is about 1,000. And the storage of the browser holds the last two seconds. So the result for the user is the same, for a twentieth of the work.
+I: The draft and the saved versions: what is the difference for the user?
+Y: Versions are steps that they chose, "save". The draft is only a net under them. When they come back, the page says: "You have unsaved changes from yesterday, 17:40. Continue or throw away?" A draft is never used by anybody else, never shared, and deleted after 30 days.
+N: The same comfort for a twentieth of the cost, and a clear border between the net and the real thing.
+@end
+
 ## Failures {must|2}
-| What fails | What happens | What we do |
-|---|---|---|
-| One model | One column shows an error | The others continue, "try again" for one |
-| Connection of the browser | The stream stops | The server finishes the run. After a reload, the answer is there |
-| Database | No saving | The draft stays in the browser, and it is sent later |
-| Playground completely | No new prompts | Products continue with their copy |
+| What fails | How you notice | What happens | What we do |
+|---|---|---|---|
+| One model | Errors by model, on one page | One column shows an error | The others continue, "try again" for one |
+| Connection of the browser | The stream has no reader any more | The stream stops | The server finishes the run. After a reload, the answer is there |
+| Database | Writes fail | No saving | The draft stays in the browser, and it is sent later |
+| Playground completely | Health check of the small label service, from outside | No new prompts | Products continue with their copy |
 
 ## One bad afternoon, minute by minute {must|3}
 @story The wrong label

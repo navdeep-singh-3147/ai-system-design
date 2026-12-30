@@ -113,6 +113,23 @@ When it says "harmful", it is true in       190,000 / 2,188,000 = 9%
 
 So the false alarm rate must be about ten times *smaller* than the rate of harm. "99% accurate" is a useless number here: a system that never says anything is 99.9% accurate.
 
+### The same model at three places
+```text file="Finds 95%, 1% false alarms. Only the place is different"
+Where                                    Harmful        When it says "harmful", it is true in
+All messages                              0.1%           9%
+Messages that users reported             30%            98%
+Messages of accounts under one day old    2%            66%
+```
+The model did not change at all. The *place* made it good or bad. This is the reason for the steps: each step does not only find more, it changes the share of harm for the next one. After the small model, 5% of what remains is harmful and not 0.1%. So the same quality in step two gives a completely different result.
+
+@live The interviewer pushes on the calculation
+I: My new model has 99.9% accuracy.
+Y: On which data? With 0.1% harm, a model that always says "fine" has 99.9% too. I would ask for two numbers: how many of the harmful ones does it find, and how many good ones does it stop, for each million.
+I: 97% found, 200 wrong for each million.
+Y: Then for our 200 million: 194,000 right alarms and 40,000 wrong ones. So 83% are right. That is good enough to send to people, but not to act alone. For acting alone I want 95%, so at most about 10,000 wrong ones, or 50 for each million.
+N: From "wrong per million" to "right in percent" in one step. That is the skill that this question tests.
+@end
+
 ## Architecture {must|5}
 @flow The way of a message. Click a box for the reason, the alternative and the trap.
 col: m|Message|text, picture|bx|From a user, to a user or to our LLM.|-|-|-
@@ -189,6 +206,15 @@ Y: Yes, but with care. Groups of people report somebody because they do not like
 N: "How do you know what you do not see?" is a standard trap. The candidate has a method, and knows its limits.
 @end
 
+### Two limits, and the people in between
+```text file="Insults, 1 day. How many people do we need for each choice?"
+Machine acts above    People look above    Cases for people    People needed (400 cases a day each)    Found
+0.9                   0.8                     1,500                   4                                    74%
+0.9                   0.5                     7,000                  18                                    91%
+0.9                   0.3                    19,000                  48                                    97%
+```
+From 74 to 91% costs 14 people. From 91 to 97% costs 30 more. Now it is a decision that managers can take, because it is written as people and not as "0.5".
+
 ## Deep dive: where the examples come from {must|4}
 **The problem.** The small model needs thousands of examples for each kind. But harm is rare: of 100,000 messages chosen by chance, only 100 are harmful, in all kinds together.
 
@@ -216,6 +242,14 @@ col: c|Day 1|300 examples|a|Search for similar messages, people judge them. Plus
 col: d|Day 2|train, test|t|The small model learns. Test: finds the new one, forgets nothing old, harmless half still passes.|-|-|-
 col: e|Day 3|1%, then all|b|The rule by hand is removed.|-|Keep all rules.|After a year, 900 rules that nobody understands.
 edge: a>b, b>c, c>d, d>e
+@end
+
+@live The interviewer pushes on the examples
+I: You use the large model to judge examples for the small one. Then you do not need people.
+Y: For the clear 80%, I do that: it is a hundred times cheaper. But the small model then learns the mistakes of the large one, too. So people judge three kinds: where both models disagree, a sample by chance, and everything in the serious kinds. About 20,000 a week, and the large model does 500,000.
+I: An attacker reports harmless messages in masses, to spoil your training data.
+Y: Reports are only a way to *find* examples. A person or the large model decides. And reports from accounts that were often wrong before count less. What would hurt more: attackers who become members of the judging team. So each judge gets known cases mixed in, and judges with strange answers are looked at.
+N: The candidate thinks about an attack on the training itself, which most people forget.
 @end
 
 ## Deep dive: around our own LLM {must|5}
@@ -287,6 +321,29 @@ Interviewers at large companies ask about this, and many candidates have nothing
 - **They get reasons.** The model shows why it stopped the message and which rule. A decision then takes 40 seconds and not 60.
 - **They are not led.** In a test group, people do not see what the model thinks. Otherwise they agree with it too often, and we train the model with its own opinion.
 
+```text file="What one case looks like on the screen"
+Kind: threat (0.62)        Rule 2.1        waiting: 4 min        [the picture is grey, press to see]
+The message                "You will see what happens on Friday"
+Before it                  5 messages. The receiver wrote twice: "Leave me alone"
+Known to each other?       no         Reports before: 2         Age of the account: 3 days
+Decide:   [1 threat]  [2 insult]  [3 harmless]  [4 I am not sure -> a second person]
+```
+Key 4 is important. Without it, people guess, and their guess becomes training data.
+
+| Protection | Number |
+|---|---|
+| The worst kinds | At most 2 hours a day, never two weeks in a row |
+| Pictures | Grey and small first, sound off |
+| Break | 10 minutes each hour |
+| Help | A psychologist, free, without asking the boss |
+| Change | Everybody can move to another kind without giving a reason |
+
+@live The interviewer pushes on people
+I: Could the large model replace the people completely?
+Y: For clear cases it already does. Three things remain. New kinds of harm that no model knows. Complaints, because a person should not be judged only by a machine. And the measurement: if there are no people, the machine is measured against itself. So fewer people, but better trained and better paid ones.
+N: Not a romantic answer, but three precise functions.
+@end
+
 ## Deep dive: when we are wrong {must|3}
 **The problem.** The machine is wrong 9,000 times a day. Each time, a real person has lost a message or an account.
 
@@ -307,13 +364,21 @@ The good text does not name the word that caused it. But it names the message, t
 
 **Who does not complain?** Only 3% do. In a random sample, we find that people who write in small languages complain much less, although we are wrong there more often. So the number of complaints says nothing about fairness. Only a sample does.
 
+@live The interviewer pushes on fairness
+I: You block an account by mistake, and it belongs to a small shop. They lose three days of business.
+Y: So the action must fit the *damage for the person*. A business account with two years of history is never blocked by the machine alone. It is slowed down, and a person looks within an hour. For a new account without history, blocking at once is fine, because little is lost.
+I: That gives old accounts more rights.
+Y: Yes, and attackers buy old accounts for that reason. A sudden change in an old account, new country, new language, new kind of messages, takes the trust away for some days.
+N: The candidate accepts the consequence of the own rule and closes the hole that it opens.
+@end
+
 ## Failures {must|2}
-| What fails | What happens | What we do |
-|---|---|---|
-| Small model is down | Nothing is checked | Messages go through, and are checked later. For new accounts: they wait |
-| Large model is slow | 2% wait | Show the message for mild kinds, hold it for serious ones |
-| A new version blocks too much | Many angry users | Release to 1%, compare the number of blocks, back with one click |
-| Too few people | Cases wait for days | Order by damage and not by time |
+| What fails | How you notice | What happens | What we do |
+|---|---|---|---|
+| Small model is down | The share of checked messages falls under 100% | Nothing is checked | Messages go through, and are checked later. For new accounts: they wait |
+| Large model is slow | Queue in front of step two | 2% wait | Show the message for mild kinds, hold it for serious ones |
+| A new version blocks too much | Blocks for each group, against last week | Many angry users | Release to 1%, compare the number of blocks, back with one click |
+| Too few people | Age of the oldest serious case | Cases wait for days | Order by damage and not by time |
 
 ## One bad release, hour by hour {must|4}
 @story The word "shoot"

@@ -250,6 +250,30 @@ With fixed shares, GPUs do nothing when a team is on holiday. Without shares, on
 
 **High priority must cost something.** If it is free, every job will be high priority. For example, let high priority use up the quota twice as fast. Or allow it only for a small part of the quota.
 
+### One morning in the queue
+```text file="100 GPUs become free at 09:00. Who gets them?"
+Waiting jobs                                  Priority     Team uses      Waiting since
+A   research, 64 GPUs                         normal       95% of quota   06:10
+B   video, 32 GPUs                            normal       50%            08:40
+C   search, 8 GPUs                            HIGH         70%            08:55
+D   video, 64 GPUs                            normal       50%            08:30
+
+1. C, because of the priority                    92 left
+2. D: video is lowest, and D is older than B     28 left. Video is now at 82%
+3. Next would be B (video 82%), needs 32         does not fit into 28
+4. A (95%) needs 64                              does not fit
+5. The 28 GPUs: only a small, short job may use them, so that B is not delayed
+```
+Job A waits since six in the morning, and gets nothing. Is that fair? Yes: its team already uses 95% of what it has been promised. But the person who waits sees only "3 hours". So the page must show the reason: "Your team uses 380 of 400. B and D are before you, because video uses 50%."
+
+@live The interviewer pushes on the order
+I: A job waits for three days, because there is always somebody with a lower share.
+Y: Then two things are possible. The team really uses all of its quota, so the others in the *same* team are the reason, and the team lead must decide. Or the job is very large. For large jobs, I use a reservation: "at 14:00, 64 GPUs are kept free for A". Both are visible in the queue. Waiting without a reason is what makes people angry.
+I: Who decides the quotas?
+Y: Not the scheduler. Once per quarter, the managers divide the GPUs like a budget. The scheduler gives them the numbers: who used how much, who waited, who borrowed. If the platform team decides alone, every complaint about money becomes a complaint about the software.
+N: The candidate separates a decision about money from a decision about order.
+@end
+
 ## 8. Deep dive: all or nothing {must|6}
 **The problem.** Job A needs 8 servers, and job B also needs 8. Exactly 8 are free. If A takes 4 and B takes 4, neither can start. Each waits for the other, and neither gives anything back. They wait forever. This is called a **deadlock**.
 
@@ -401,6 +425,16 @@ The table assumes that one save takes 60 seconds. The failure rate comes from Me
 
 If the platform itself stops jobs often, use *that* interval in the formula as well.
 
+@live The interviewer pushes on stopping
+I: The team whose job was stopped says: "We lost four hours of work!"
+Y: Then the job did not save its work. The rule must be known: borrowed GPUs can be taken back with a warning of two minutes. Who borrows must save. I help with a template that saves on the signal, and the start page asks: "Can this job be stopped?" If the answer is no, it gets only GPUs from the team's own quota.
+I: Two minutes are not enough for a save of 20 minutes.
+Y: So the job tells us how long it needs, up to 10 minutes, and the new job waits that long. If I stop it before the save is finished, I lose much more than ten minutes. But nobody can say "two hours".
+I: How do you see if your rules are good?
+Y: I add up the lost work: GPU-hours between the last save and the stop. If it is over 1% of all hours, the choice of jobs is bad, or people do not save. And I look at who is stopped most often. If one team is stopped 20 times a week, its quota is probably too small.
+N: The rule is a contract with the users. The number at the end shows if the contract works.
+@end
+
 ## Deep dive: several people on one GPU {extra|3}
 A notebook uses its GPU for perhaps 5 minutes of an hour. Giving it a whole GPU wastes 90%.
 
@@ -416,6 +450,14 @@ A notebook uses its GPU for perhaps 5 minutes of an hour. Giving it a whole GPU 
 300 notebooks, one GPU each         300 GPUs
 300 notebooks, one seventh each      43 GPUs      257 GPUs free for training
 ```
+
+@live The interviewer pushes on sharing
+I: A notebook in a small part of the GPU needs more memory for ten minutes.
+Y: With fixed parts, it gets an error: "out of memory, you have 10 GB". The page offers the next size, and the notebook moves there in about a minute, with its files but without its variables. Sizes that grow by themselves would be nicer, but the hardware cannot do that while others are using the GPU.
+I: Notebooks are forgotten over the weekend.
+Y: After one hour without a calculation, the notebook is saved and stopped. The user gets a message, and one click brings it back. The rule applies to everybody, also to the boss. In my experience, this one rule frees more GPUs than any clever scheduling.
+N: The simplest measure is often the strongest one. It is good to say that aloud.
+@end
 
 ## Deep dive: different kinds of GPUs {extra|3}
 You have 600 old GPUs and 400 new ones. Two teams have the same quota. Both want the new ones.
@@ -434,6 +476,14 @@ Team Tables      small model, many files     1.3 times faster, because the disk 
 *Both* teams are faster, and nobody bought anything. The numbers show the work in units of one old GPU. The Gavel scheduler uses this idea, see reference 2.
 
 In practice there are two difficulties. First, you must know how fast each job runs on each kind of GPU. Measure this in the first minutes, and remember it for the next run. Second, people compare GPUs, not results. "They got the new ones" sounds unfair, even if your team is also faster now. So show each team how much it won.
+
+@live The interviewer pushes on GPU types
+I: Team Tables says: "Your measurement is wrong, we also need new GPUs."
+Y: They may be right for *some* jobs. So the measurement is per job and not per team. Each new kind of job runs five minutes on both. If a job of Tables is three times faster, it gets the new ones. And the numbers are open: everybody can see the gain of each job.
+I: People could change their job so that the test looks good.
+Y: They could. The speed is measured again during the real run. If a job said 4 times and reaches 1.5, it moves to the old GPUs at the next save. Cheating then brings only five minutes.
+N: Open numbers and a check afterwards. Both are cheaper than a long discussion.
+@end
 
 ## 11. Deep dive: when machines fail {must|5}
 ### Is it dead or only unreachable?
@@ -533,6 +583,16 @@ What if W1 was not dead, only slow, and comes back at 4:00 with a result? Its le
 Saving the progress is cheap here. A video model works in many steps on a compressed form of the video, called a latent. It is much smaller than the finished video or the model. So continuing from a saved step is much better than starting again.
 
 **Fair does not mean equal.** The rule is called **weighted fair queueing**. For each user we count the used GPU seconds and divide them by the user's weight. The next GPU goes to the lowest number. A user with weight 4 gets four times as much, but free users still get their turn.
+
+@live The interviewer pushes on the video service
+I: Can you put two videos on one GPU to use it better?
+Y: A video model already uses the GPU fully, so two videos at once each take twice as long. The number of videos per hour stays the same, and *both* users wait longer. For text models, a batch helps, because one user alone does not fill the GPU. That is the difference. I would measure it, but my first answer is one video for each GPU.
+I: Users ask: how long will it take?
+Y: I can say it well, because videos have a known length: 240 seconds for this size. So: position in their own line, plus the running ones. I show a range, "6 to 9 minutes", and after each video the estimate gets better. A wrong exact number is worse than an honest range.
+I: 80% of the videos are bad, and users start again.
+Y: Then the best scheduler does not help. A small preview would: 10 steps at low quality in 20 seconds. The user presses "make it" only for the good ones. If this removes half of the full videos, I save 600 of the 1,200 GPUs. That is more than any other idea here.
+N: The last answer leaves the scheduler and looks at the product. The largest saving is often there.
+@end
 
 ## Failures, one by one {extra|2}
 | What fails | How you notice | What happens |

@@ -87,6 +87,12 @@ N: "Still there after 30 minutes" is much better than "accepted", because people
 | A mistake costs | Two seconds | A bad proposal | Trust |
 | Measure | Still there after 30 minutes | Merged, not taken back | Comments that led to a change |
 
+**Why these numbers?**
+- **300 ms:** a developer types about four keys per second. After half a second, they have typed on, and the proposal is old.
+- **1 to 10 minutes for the agent:** the developer does something else in the meantime. Under a minute would be nice, but nobody pays for it with worse results.
+- **5 minutes for the review:** the author is still thinking about the change. After an hour, they work on another one, and each comment is an interruption.
+- **"Still there after 30 minutes":** accepted text is often deleted again at once. Only what stays has helped.
+
 ## How big is it? {must|3}
 ```text file="Completion"
 100,000 developers, 30,000 at the same time, one request every 10 seconds     = 3,000 per second
@@ -245,6 +251,32 @@ Look at steps 5 and 6. Step 5 explains *why* somebody did this, so the agent doe
 @end
 The second sentence of step 5 is a real hole in many companies: a proposal from an agent changes the build script, and the build runs with all keys. See [Case 12](#case-sandbox) for the machines.
 
+### What if the package is bad?
+```text file="An attack through a package, step by step"
+1  The agent needs a function for dates and runs:   pip install python-dateutils
+2  The real name is python-dateutil. The one with "s" was made by an attacker
+3  During the installation, its code runs: it looks for keys in the environment and in ~/.ssh
+4  Without protection     finds a key for the company's code, sends it away
+   With our design        finds nothing. There is no key in the machine, and no way to send
+5  But: the wrong name now stands in requirements.txt, and goes into the proposal!
+```
+Step 5 is the real danger. The machine was safe, but the *result* carries the attack to the developers and into production. So each new package in a proposal is checked by code: is it on the list of the company? How old is it, how many people use it? A package that is two weeks old with 40 downloads gets a red mark.
+
+| What comes out of the machine | Check before a person sees it |
+|---|---|
+| Changed code | Security scan, as for people |
+| New packages | On the list, or a red mark |
+| Changes in build or release files | Always a red mark, two people |
+| Text of the proposal | Links only to our own systems |
+
+@live The interviewer pushes on access
+I: The tests need a database and a key for the test payment system.
+Y: The database runs inside the machine, empty, with test data. For the payment system, the machine gets a false one that answers like the real one. If a team insists on the real test system, the key stays outside, in a gateway that adds it to the call. The agent can use the system, but it can never see the key.
+I: The agent should read our tickets and the wiki too.
+Y: Reading, yes, with the rights of the developer who started it. But now texts from many people enter, and any of them can contain instructions. So a task that has read foreign text cannot open pull requests in other repositories, only in the one it was started for.
+N: Same rule as in the agent platform: more input from strangers means fewer rights for the output.
+@end
+
 ## Deep dive: a task that takes 40 steps {must|4}
 **The problem.** After 40 steps, the context has 150,000 tokens. The model becomes slower, more expensive, and begins to forget what it wanted.
 
@@ -304,6 +336,28 @@ Y: For a small list, maybe: a changed text or an updated package with green test
 N: The candidate knows that a filter has two kinds of mistakes, and has a way to see both.
 @end
 
+### Three real kinds of comments
+```text file="What the second step does with three findings"
+Finding A   "user may be null in line 20"
+            Disprove: line 12 returns if user is null. Not possible          -> thrown away
+Finding B   "This loop asks the database for each order"
+            Disprove: 1 to 3 orders per page. True, but harmless             -> thrown away
+Finding C   "The discount is applied after the tax"
+            Disprove: test with 100 + 18%, discount 10 -> 108, expected 106.20  -> stays, with the numbers
+```
+Only C is shown. A and B are what makes developers angry with automatic reviews: A is wrong, and B is right but does not matter.
+
+**Learning from reactions.** Each comment gets one of three ends: the code was changed, it was discussed, or it was ignored. After a month, the table shows where the review is good:
+
+| Category | Comments | Led to a change |
+|---|---|---|
+| Logic | 420 | 61% |
+| Security | 88 | 54% |
+| Missing tests | 310 | 38% |
+| Style | 1,240 | 7% |
+
+The decision is clear: no more comments about style. A formatter does that for free. After this one change, developers read the other comments again.
+
 ## One bad week {must|3}
 @story The very successful agent
 A team of 200 developers uses the agent for a month. The number of merged changes rises by 60%. Everybody is happy. Then the number of problems in production doubles. Invented, but the pattern is reported by many teams.
@@ -329,13 +383,13 @@ A team of 200 developers uses the agent for a month. The number of merged change
 After that, 40% more changes were merged and not 60%, with as many problems as before. That is the real gain, and an honest number to give in an interview.
 
 ## Failures {must|2}
-| What fails | What developers see | What we do |
-|---|---|---|
-| Completion is slower than 600 ms | Nothing | Show nothing. A late suggestion disturbs |
-| The agent runs in circles | "I stopped, this is missing" | Limits for steps and for the same error |
-| The tests need 40 minutes | Slow tasks | Only affected tests, all of them later in the build |
-| Unstable tests | The agent repairs things that are not broken | Run a failed test again on the *old* code. If it fails there too, it is not our problem |
-| The model writes code with a known hole | A warning in the proposal | The same security scan as for people |
+| What fails | How you notice | What developers see | What we do |
+|---|---|---|---|
+| Completion is slower than 600 ms | p95 of the completion time, for each region | Nothing | Show nothing. A late suggestion disturbs |
+| The agent runs in circles | The same tool with the same arguments three times | "I stopped, this is missing" | Limits for steps and for the same error |
+| The tests need 40 minutes | Time of the test step for each repository | Slow tasks | Only affected tests, all of them later in the build |
+| Unstable tests | The same test is red and green without a change | The agent repairs things that are not broken | Run a failed test again on the *old* code. If it fails there too, it is not our problem |
+| The model writes code with a known hole | Findings of the scan in the agent's proposals | A warning in the proposal | The same security scan as for people |
 
 ## How do you know that it is good? {must|3}
 | Product | Number | Trap |

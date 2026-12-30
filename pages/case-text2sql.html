@@ -28,6 +28,7 @@
 <tr>
 <th>Requirement</th>
 <th>Target</th>
+<th>Why this number</th>
 <th>What it decides</th>
 </tr>
 </thead>
@@ -35,31 +36,37 @@
 <tr>
 <td>Right for defined numbers</td>
 <td>98%</td>
+<td>The formula is fixed. Only the choice can be wrong</td>
 <td>Semantic layer</td>
 </tr>
 <tr>
 <td>Right for free questions</td>
 <td>75% at the start, and clearly marked</td>
+<td>Real company data, no miracles. It grows with the examples</td>
 <td>Cards, examples, checks</td>
 </tr>
 <tr>
 <td>Wrong without a sign</td>
 <td>Under 5%</td>
+<td>A wrong number in a meeting costs more than ten "I am not sure"</td>
 <td>Checks, one sentence about the meaning</td>
 </tr>
 <tr>
 <td>Time</td>
 <td>Answer in 10 s, simple ones in 4</td>
+<td>Today, people wait two days for an analyst</td>
 <td>At most two repairs</td>
 </tr>
 <tr>
 <td>Rights</td>
 <td>Never more than the user has</td>
+<td>Sales must not see salaries</td>
 <td>User's own account in the database</td>
 </tr>
 <tr>
 <td>Cost</td>
 <td>No single query over $5 without a yes</td>
+<td>A query over 1 TB costs about $5</td>
 <td>Estimate before</td>
 </tr>
 </tbody>
@@ -394,6 +401,7 @@ Try 3    ... GROUP BY o.city
 </tbody>
 </table>
 <p><strong>At most two repairs.</strong> After that, the chance is under 15%, and the user has waited 15 seconds. Then the honest way: "I could not do it. Shall I send the question to an analyst?" The analyst gets the question, the three tries and the errors. That saves half of the work.</p>
+<div class="live"><h4>The interviewer pushes on repairs</h4><div class="tn i"><b>Interviewer</b><p>The database gives the error text to the model. Is that dangerous?</p></div><div class="tn y"><b>You</b><p>It can be. "Permission denied for table salaries_2026" tells the model, and then the user, that this table exists. So rights errors are changed into one neutral sentence before the model sees them. Other errors go through as they are, because the details help.</p></div><div class="tn i"><b>Interviewer</b><p>The model repairs the error by removing the difficult part. Now it runs, and the filter for returned orders is gone.</p></div><div class="tn y"><b>You</b><p>That is the typical bad repair: it runs because it does less. So after a repair, I compare with the <em>question</em> and not with the error: a small model gets the question and the new SQL and lists what each filter does. "Returned orders are not removed" does not fit to the first plan, so it goes back. Code can check a part of this too: the second try must not have fewer filters than the first.</p></div><div class="tn i"><b>Interviewer</b><p>Why not three or five repairs?</p></div><div class="tn y"><b>You</b><p>I measured it on failed questions: the first repair helps in 70%, the second in 30% of the rest, the third in under 15%. And with each try, the chance of "runs, but is wrong" grows. After two, a person is the better choice.</p></div><div class="tn n"><b>What just happened</b><p>"It runs because it does less" is the most important sentence about automatic repair, for SQL and for code.</p></div></div>
 <h2>12. Deep dive: safe and not too expensive</h2>
 <div class="lvl must">Must know<span>about 3 min to say</span></div>
 <table class="stack">
@@ -431,12 +439,28 @@ Try 3    ... GROUP BY o.city
 </tbody>
 </table>
 <p><code>by query and rights</code> matters: if Arun's result for "revenue by city" is given to somebody with other rights, the cache has opened a hole that the database had closed.</p>
+<h3>The estimate before the run</h3>
+<pre data-lang="text" data-file="&#x27;Show all orders of our customers with their items since 2020&#x27;"><code>Estimate of the database:   reads 6.2 TB, about $31, 3 minutes
+Rule: over 1 TB -&gt; not without help. What can make it smaller?
+   only the columns that are needed (6 of 41)                6.2 TB -&gt; 0.9 TB
+   only this year                                            0.9 TB -&gt; 0.15 TB
+   daily sums and not single orders (sales.daily)            0.15 TB -&gt; 0.002 TB
+Answer: "This would read 6 TB. Do you need every single order? For totals by month, I can answer in 2 seconds."</code></pre>
+<p>The first saving is free and always right: never <code>SELECT *</code>. In a warehouse that stores data by columns, reading 6 of 41 columns costs a seventh. A rule in the parser refuses <code>*</code> before anything runs.</p>
+<h3>Rights, with an example</h3>
+<pre data-lang="text" data-file="The same question from three people: &#x27;Revenue by region&#x27;"><code>Meera, head of sales        north 12.1    south 14.8    west 21.0    east 6.3
+Arun, manager west                                      west 21.0                     &lt;- the database shows only his rows
+                            the answer says: "For the regions that you can see: west"
+An intern                   "You have no access to sales numbers. Ask Meera K."</code></pre>
+<p>Arun's answer needs the sentence in the third line. If it only said "Revenue: 21.0", he would think that this is the revenue of the company. <strong>A filter by rights changes the meaning of a number,</strong> so it must be visible.</p>
+<div class="live"><h4>The interviewer pushes on cost</h4><div class="tn i"><b>Interviewer</b><p>50,000 questions a day, 100 GB each. That is $25,000 a day!</p></div><div class="tn y"><b>You</b><p>If it were so, yes. In reality, most questions are about daily sums: 2 GB or less, one cent. I look at the list of the most expensive questions each week. Usually ten questions make half of the cost, and for them, a small table with prepared sums is made. That is the oldest trick of data warehouses, and now the log tells me exactly which tables to build.</p></div><div class="tn i"><b>Interviewer</b><p>Somebody uploads our tool into a program and asks every second.</p></div><div class="tn y"><b>You</b><p>Limits for each user, in money and not in questions: $5 a day without asking, more with a yes from the manager. Money is the right unit, because one question can cost a thousand times more than another. The same thought as with tokens in the LLM API.</p></div><div class="tn n"><b>What just happened</b><p>The log becomes the plan for the data team. And the last sentence connects two cases.</p></div></div>
 <h2>13. Failures</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
 <tr>
 <th>What fails</th>
+<th>How you notice</th>
 <th>What happens</th>
 <th>What we do</th>
 </tr>
@@ -444,21 +468,25 @@ Try 3    ... GROUP BY o.city
 <tbody>
 <tr>
 <td>A column was renamed</td>
+<td>The nightly comparison of cards and database</td>
 <td>Old examples and cards are wrong</td>
 <td>Compare cards with the database each night, test all examples each week</td>
 </tr>
 <tr>
 <td>Database is slow</td>
+<td>Time of simple queries</td>
 <td>Questions wait</td>
 <td>Show "still calculating", stop after 60 seconds</td>
 </tr>
 <tr>
 <td>Two repairs without success</td>
+<td>The counter of repairs</td>
 <td>Endless tries</td>
 <td>Stop. "I could not do it", with the best try for an analyst</td>
 </tr>
 <tr>
 <td>Data is late</td>
+<td>Time of the last load, for each table</td>
 <td>Yesterday is missing</td>
 <td>"Data until 29 December, 06:00" in each answer</td>
 </tr>
