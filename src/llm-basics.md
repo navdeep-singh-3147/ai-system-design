@@ -243,6 +243,18 @@ Y: Not always. Research shows that models find facts at the start and the end mo
 N: The candidate did not say "search" or "long context". They named the case for each one, with a cost.
 @end
 
+### Why not simply a million tokens?
+A common question, because some models offer it. Use the same two sums as before:
+
+```text file="One user with 1,000,000 tokens, on our replica"
+Memory     1,000,000 x 0.33 MB                     = 328 GB, and we have 208 GB
+Reading    simple rule                             = 44 s
+           with the work for comparing all tokens  = about 7.6 minutes
+```
+So with this model and these GPUs, one such user does not fit, and the first word would take minutes. Services that offer it need three things: many more GPUs for one user, a model with a much smaller KV cache, and a strong [prompt cache](#prompt-caching), so that the long text is read only once.
+
+There is also a limit inside the model. A model must know the **order** of the words, because "dog bites man" and "man bites dog" use the same words. So each token also carries its position. If the model never saw position 1,000,000 in training, it does not know how to use it, and the answers become bad. More memory alone does not help. The model must be trained for long texts.
+
 ## Models that think before they answer {must}
 Reasoning models write hidden tokens first, often many more than the visible answer. Nothing about the machine changes, but your numbers do.
 

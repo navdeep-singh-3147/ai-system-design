@@ -227,7 +227,56 @@ Read with a cache                    12,500     0.6 s</code></pre>
 <li><strong>Keep the list of tools the same during a task.</strong> Tools stand at the very beginning. One new tool, and everything is read again.</li>
 <li><strong>Shorten rarely, and then a lot.</strong> Replacing old steps with a summary breaks the cache once. Do it one time at 50,000 tokens, not a little in every step.</li>
 </ul>
-</section><h2>Privacy</h2>
+</section><h2>How do you offer caching to customers?</h2>
+<div class="lvl must">Must know</div>
+<p>If you build an API, customers will ask: "What is cached, for how long, and what do I pay?" There are two ways.</p>
+<table class="stack">
+<thead>
+<tr>
+<th></th>
+<th>Automatic</th>
+<th>The customer marks the part to keep</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>How it works</td>
+<td>Every start of a prompt is kept if there is room</td>
+<td>The request says: "Keep everything up to here for 10 minutes"</td>
+</tr>
+<tr>
+<td>Good</td>
+<td>No work for the customer</td>
+<td>They can plan with it, because the time is promised</td>
+</tr>
+<tr>
+<td>Bad</td>
+<td>Nobody can promise anything. Our notes live about 47 seconds</td>
+<td>You must keep memory free for a promise, even if nobody comes back</td>
+</tr>
+<tr>
+<td>Best for</td>
+<td>Everybody, as the default</td>
+<td>Customers with long documents or agents</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="json" data-file="A request where the customer marks the part to keep"><code>{
+  "system": [
+    {"text": "You are the contract assistant of ...", "keep_minutes": 10}
+  ],
+  "messages": [{"role": "user", "content": "What is the notice period?"}]
+}</code></pre>
+<pre data-lang="json" data-file="The answer shows what was found, so the customer can check it"><code>{"usage": {"input_tokens": 100040, "cached_tokens": 99984, "output_tokens": 45}}</code></pre>
+<p><strong>What does a promise cost us?</strong> A contract with 100,000 tokens holds 33 GB. Keeping it for ten minutes in GPU memory would take almost a quarter of the free room of one replica. In CPU memory it is 3% of 1 TB, and it is back in 0.7 seconds, compared with almost 9 seconds for reading it again. So promised texts live in CPU memory, and only automatic ones stay in the GPU by luck.</p>
+<p><strong>What should it cost the customer?</strong> Three rules:</p>
+<ul>
+<li><strong>Found tokens are much cheaper</strong>, because we do almost no work for them. This also gives customers a reason to put the stable part first.</li>
+<li><strong>Keeping costs something</strong>, for each hour and each token. If it is free, everybody keeps everything.</li>
+<li><strong>Found tokens count less in the limits.</strong> They use almost no GPU time, so a customer with a good cache should be allowed more requests.</li>
+</ul>
+<div class="live"><h4>The interviewer pushes on the promise</h4><div class="tn i"><b>Interviewer</b><p>You promise ten minutes. After five minutes the machine dies. What do you tell the customer?</p></div><div class="tn y"><b>You</b><p>Nothing breaks. The next request reads the text again, takes some seconds longer, and gives the same quality. So I promise a <em>price</em>, not a speed: within the ten minutes they pay the cheap price, even if we must read it again.</p></div><div class="tn i"><b>Interviewer</b><p>So you lose money when machines die.</p></div><div class="tn y"><b>You</b><p>A little, and rarely. A customer who must check why the bill is different each time costs me more.</p></div><div class="tn i"><b>Interviewer</b><p>And if one customer marks 500 documents at once?</p></div><div class="tn y"><b>You</b><p>That is 16 TB, so it needs a limit. Each customer gets an amount of kept tokens, like any other limit. Above that, they can still send the text, but it is not kept.</p></div><div class="tn n"><b>What just happened</b><p>The candidate chose what to promise: the price, which they control, and not the speed, which they do not. And they saw the customer who would use too much.</p></div></div>
+<h2>Privacy</h2>
 <div class="lvl must">Must know</div>
 <p>There is a small danger. If an answer starts very fast, someone else has probably sent the same text before. An attacker can use this: guess a text, send it, and measure the time.</p>
 <pre data-lang="text" data-file="How an attack works, step by step. All customers share one cache"><code>10:00:00   A law firm sends a contract that begins with "Merger between Acme and Globex ..."

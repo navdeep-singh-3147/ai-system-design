@@ -50,7 +50,7 @@ This does **not** make the answer faster, because each word still goes through a
 One 8-GPU server has 640 GB. It does not fit.
 
 Option A   two servers: tensor split over 8 GPUs, pipeline split over the 2 servers
-Option B   8-bit weights: 405 GB on one server, about 170 GB left for users
+Option B   8-bit weights: 405 GB on one server, about 150 GB left for users
 
 Option B is simpler and faster. Try it first, and check quality on your evaluation set.
 ```

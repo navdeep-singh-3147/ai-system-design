@@ -192,6 +192,46 @@ That is 92% less. So for agents, the cache is not a small improvement. Without i
 - **Keep the list of tools the same during a task.** Tools stand at the very beginning. One new tool, and everything is read again.
 - **Shorten rarely, and then a lot.** Replacing old steps with a summary breaks the cache once. Do it one time at 50,000 tokens, not a little in every step.
 
+## How do you offer caching to customers? {must}
+If you build an API, customers will ask: "What is cached, for how long, and what do I pay?" There are two ways.
+
+| | Automatic | The customer marks the part to keep |
+|---|---|---|
+| How it works | Every start of a prompt is kept if there is room | The request says: "Keep everything up to here for 10 minutes" |
+| Good | No work for the customer | They can plan with it, because the time is promised |
+| Bad | Nobody can promise anything. Our notes live about 47 seconds | You must keep memory free for a promise, even if nobody comes back |
+| Best for | Everybody, as the default | Customers with long documents or agents |
+
+```json file="A request where the customer marks the part to keep"
+{
+  "system": [
+    {"text": "You are the contract assistant of ...", "keep_minutes": 10}
+  ],
+  "messages": [{"role": "user", "content": "What is the notice period?"}]
+}
+```
+```json file="The answer shows what was found, so the customer can check it"
+{"usage": {"input_tokens": 100040, "cached_tokens": 99984, "output_tokens": 45}}
+```
+
+**What does a promise cost us?** A contract with 100,000 tokens holds 33 GB. Keeping it for ten minutes in GPU memory would take almost a quarter of the free room of one replica. In CPU memory it is 3% of 1 TB, and it is back in 0.7 seconds, compared with almost 9 seconds for reading it again. So promised texts live in CPU memory, and only automatic ones stay in the GPU by luck.
+
+**What should it cost the customer?** Three rules:
+
+- **Found tokens are much cheaper**, because we do almost no work for them. This also gives customers a reason to put the stable part first.
+- **Keeping costs something**, for each hour and each token. If it is free, everybody keeps everything.
+- **Found tokens count less in the limits.** They use almost no GPU time, so a customer with a good cache should be allowed more requests.
+
+@live The interviewer pushes on the promise
+I: You promise ten minutes. After five minutes the machine dies. What do you tell the customer?
+Y: Nothing breaks. The next request reads the text again, takes some seconds longer, and gives the same quality. So I promise a *price*, not a speed: within the ten minutes they pay the cheap price, even if we must read it again.
+I: So you lose money when machines die.
+Y: A little, and rarely. A customer who must check why the bill is different each time costs me more.
+I: And if one customer marks 500 documents at once?
+Y: That is 16 TB, so it needs a limit. Each customer gets an amount of kept tokens, like any other limit. Above that, they can still send the text, but it is not kept.
+N: The candidate chose what to promise: the price, which they control, and not the speed, which they do not. And they saw the customer who would use too much.
+@end
+
 ## Privacy {must}
 There is a small danger. If an answer starts very fast, someone else has probably sent the same text before. An attacker can use this: guess a text, send it, and measure the time.
 

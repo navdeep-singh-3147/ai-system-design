@@ -209,7 +209,7 @@ I simulated a replica with 96 places, where each answer takes 11 seconds on aver
 | 60% | 0 s | 1.4 s |
 | 70% | 0 s | 4.6 s |
 | 80% | 0 s | 8.4 s |
-| 90% | 2.2 s | 12.9 s |
+| 90% | 2.1 s | 12.9 s |
 
 @steps
 1. **With even arrivals, 80% is no problem.** With so many places, one becomes free all the time.
@@ -279,7 +279,7 @@ That is fine. But losing 30% of the replicas, for example a whole building, mean
 | Decision | Choose | Because | Look again when |
 |---|---|---|---|
 | Unit of the estimate | Tokens in and tokens out, apart | They cost different things | Never |
-| Target use | 70% at the peak | Queues grow quickly above it | You have batch work that can stop at once |
+| Target use | 70% at the peak | Room for bursts, failures and releases | You have batch work that can stop at once |
 | Number format | 8 bits | Both halves shrink | The quality test fails |
 | GPU type | Cost per token for our mix | A faster memory helps only with writing | Prices or prompt lengths change |
 | Free hours | Batch work | The machines are paid for anyway | Renting is cheap *and* reliable |
@@ -300,7 +300,7 @@ You need this number for connections, KV memory and rate limits.
 ```
 
 @say
-"I size it in tokens, not requests. Input tokens after caching, divided by prefill speed, gives one number of replicas. Output tokens divided by decode speed gives another. I add them, divide by 70% so queues stay short, and then check that the KV caches fit in memory. The efficiency figures are assumptions I would replace with a load test."
+"I size it in tokens, not requests. Input tokens after caching, divided by prefill speed, gives one number of replicas. Output tokens divided by decode speed gives another. I add them, divide by 70% to leave room for bursts and failures, and then check that the KV caches fit in memory. The efficiency figures are assumptions I would replace with a load test."
 @end
 
 @warn Traps

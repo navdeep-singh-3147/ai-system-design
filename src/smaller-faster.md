@@ -286,7 +286,8 @@ N: Facts go into the prompt, behaviour into training, and high volume into a sma
 | 2 | A model with few KV heads | A new choice of model | More users in the same memory | Everything must be tested again |
 | 3 | Forced format | Small | No broken JSON, fewer repeats | Add "unknown", let it think first |
 | 4 | Guess ahead | Medium | Faster text at low load | Slower at full load |
-| 5 | 4-bit weights | Small | Good for single users and small machines | More quality loss, slower reading |
+| 5 | A small model for one narrow task | Large, needs training | 55 GPUs become about 6 for that task | Train again when the task changes |
+| 6 | 4-bit weights | Small | Good for single users and small machines | More quality loss, slower reading |
 
 @say
 "I first look at what limits us. For a busy service with long prompts, 8-bit weights help both reading and writing, so I start there and test the quality per group of users. I choose a model with few KV heads, because that decides how many users fit. Speculative decoding I only switch on when the batch is small. And for programs I force the format, but I still check the content."

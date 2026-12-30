@@ -253,7 +253,7 @@ Average    52%, so 7,700 GPU-hours a day are free</code></pre>
 </tr>
 <tr>
 <td>90%</td>
-<td>2.2 s</td>
+<td>2.1 s</td>
 <td>12.9 s</td>
 </tr>
 </tbody>
@@ -375,7 +375,7 @@ Left                                       156 replicas, busy at 74% and not at 
 <tr>
 <td>Target use</td>
 <td>70% at the peak</td>
-<td>Queues grow quickly above it</td>
+<td>Room for bursts, failures and releases</td>
 <td>You have batch work that can stop at once</td>
 </tr>
 <tr>
@@ -409,7 +409,7 @@ Left                                       156 replicas, busy at 74% and not at 
 <pre data-lang="text" data-file="Example: streams open at the same time"><code>1,000 requests per second x 11 seconds each = 11,000 open streams
 
 You need this number for connections, KV memory and rate limits.</code></pre>
-<div class="say"><h4>Say it in the interview</h4><p>"I size it in tokens, not requests. Input tokens after caching, divided by prefill speed, gives one number of replicas. Output tokens divided by decode speed gives another. I add them, divide by 70% so queues stay short, and then check that the KV caches fit in memory. The efficiency figures are assumptions I would replace with a load test."</p></div>
+<div class="say"><h4>Say it in the interview</h4><p>"I size it in tokens, not requests. Input tokens after caching, divided by prefill speed, gives one number of replicas. Output tokens divided by decode speed gives another. I add them, divide by 70% to leave room for bursts and failures, and then check that the KV caches fit in memory. The efficiency figures are assumptions I would replace with a load test."</p></div>
 <div class="warn"><h4>Traps</h4><ul>
 <li><strong>Using averages.</strong> Sizing for the average means failing every evening.</li>
 <li><strong>Forgetting the KV cache.</strong> "70 GB fits on an 80 GB GPU" leaves room for almost no users.</li>
