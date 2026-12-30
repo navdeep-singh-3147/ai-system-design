@@ -253,7 +253,7 @@ I: A writer server dies in round 140.
 Y: Not a problem. Its 1,000 tries are missing, and other writers take them. Writers have no state. If a learner dies, that is different: all learners need each other. They go back to the last save, 10 rounds ago at most, and the queue is emptied, because its tries belong to newer weights than the learners now have.
 I: And the 1,000 checkers?
 Y: Closed VMs, as in [case 12](#case-sandbox). If one hangs, the try counts as "no result" and not as wrong. This is a small detail with a large effect. If a broken checker says "wrong", the model learns that a right solution is bad.
-N: "No result is not wrong" is a mistake that has really destroyed training runs. Excellent.
+N: "No result is not wrong" is a rule that is easy to forget, and it changes what the model learns. Excellent.
 @end
 
 ## Deep dive: which tasks teach something? {must|4}

@@ -302,7 +302,7 @@ N: The exact moment inside a step when a copy is safe. That shows real understan
 | Signal | Normal | Alarm | First action |
 |---|---|---|---|
 | Error on the training text | Falls slowly, with small noise | Jump of more than 10% that stays for 50 steps | Back 30 minutes, skip this text |
-| Size of the changes | Stable | 10 times larger | Cut them, look for bad text |
+| Size of the changes | Stable | More than 3 times the average of the last week | Cut them, look for bad text |
 | Tests every 3 hours | Rise slowly | Fall two times in a row | People look |
 | Tokens per second | 10.5 million | Under 10 | Watcher looks for a slow server |
 
@@ -365,7 +365,7 @@ N: Each answer starts with where the data goes. This is the red thread of the de
 
 ## One bad night: the error jumps {must|4}
 @story Day 9, 03:12
-The error has fallen slowly to 1.92. At step 154,300 it jumps to 2.60 and stays there. No machine is broken. Invented for practice, but such a page exists in the public log books of several training projects.
+The error has fallen slowly to 1.92. At step 154,300 it jumps to 2.60 and stays there. No machine is broken. Invented for practice.
 @end
 
 | Time | What the program does | Result |

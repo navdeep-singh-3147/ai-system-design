@@ -371,7 +371,7 @@ Y: First, how bad is it? The dates decide when we pay. So 2,140 invoices were pa
 I: And the data in the other systems?
 Y: They get a correction with the old and the new value, as in accounting: never overwrite, always add a correction. Then everybody can see later what was known on which day.
 I: How could you have found it earlier?
-Y: A date check: an invoice date in the future, or older than 60 days, is suspicious. With Mehta, "03/12" was read as 12 March, and it arrived in December. This check would have found it on the first day. After each mistake, I ask which simple rule would have seen it.
+Y: A date check: an invoice date in the future, or older than 60 days, is suspicious. With Mehta, "10/03" means 10 March, but it was read as 3 October, a date in the future. This check would have found it on the first day. After each mistake, I ask which simple rule would have seen it.
 N: From 2,140 to 41 by asking what the damage is. And each mistake becomes a rule.
 @end
 
