@@ -200,18 +200,36 @@ Rate      First token p95    Per token p95
 Notice the shape. From 8 to 9 the first-token time does not rise a little. It jumps. That is the edge of capacity, and it is why you plan at 70% of it.
 
 ## Why 70% and not 95% {must}
-People do not arrive evenly. Sometimes many come in the same second. If your servers are almost full, that one second creates a queue, and it takes a long time until the queue is gone.
+Many people answer "because of queues" and stop. The interviewer will ask: which queue? A replica is not one desk with one line. It has 96 places, and somebody leaves almost every tenth of a second.
 
-```text file="Example: average waiting for a single server, simple queue model"
-Utilization    Average wait, in units of one request's service time
-50%             1
-70%             2.3
-90%             9
-95%            19
+I simulated a replica with 96 places, where each answer takes 11 seconds on average. First the users arrive evenly. Then the same number of users arrive in bursts: for 20 seconds of each minute twice as many as usual, and for 40 seconds half as many.
 
-wait = utilization / (1 - utilization)
-```
-A replica with many slots behaves better than this single-server model, but the shape is the same: the last 20% of utilization costs most of the latency.
+| Average load | Even arrivals, p95 wait | With bursts, p95 wait |
+|---|---|---|
+| 60% | 0 s | 1.4 s |
+| 70% | 0 s | 4.6 s |
+| 80% | 0 s | 8.4 s |
+| 90% | 2.2 s | 12.9 s |
+
+@steps
+1. **With even arrivals, 80% is no problem.** With so many places, one becomes free all the time.
+2. **With bursts, 70% on average means 140% for 20 seconds.** The queue grows, and it needs the quiet time to become empty again.
+3. **So the average is not the problem. The short peaks are.** The more your traffic jumps, the more room you need.
+@end
+
+Why do we still plan with 70%, if this table shows a wait of 4.6 seconds? Because one replica does not get such bursts when the router spreads users over 166 replicas. Bursts of one customer are mixed with the quiet moments of others. What remains are bursts of *everybody*, such as the end of a cricket match, and for those we have batch replicas and the steps in [Case 1](#case-inference).
+
+The 30% is also used for other things: a server that fails, a release, a router that is not perfect, and prompts that are longer than planned.
+
+@live The interviewer pushes on the 70%
+I: Everybody says 70%. Why not 60 or 85?
+Y: 70 is my starting point, not a law. I look at how much the traffic changes within one minute. If the busiest ten seconds have 1.3 times the average, then 70% on average means about 90% in these seconds. That still works.
+I: And if the busiest ten seconds have twice the average?
+Y: Then 70% is too much for this product, and I have three choices: more replicas, batch work that stops at once, or a short queue with a clear limit.
+I: What would let you go to 85%?
+Y: Work that can wait. If 15% of the load is batch work, the live users only see 70%, and the GPUs are busy at 85%.
+N: The candidate explained the rule with something that can be measured, the busiest ten seconds. "Best practice" would have been a weak answer.
+@end
 
 ## Try it {extra}
 @html
@@ -304,7 +322,7 @@ That is the average. The peak may be two or three times higher, and the night is
 Ask which tokens, which prompt length and how many users. Input tokens are far cheaper than output tokens, a cached prompt is almost free, and a huge batch gives great throughput with slow answers for everyone.
 @end
 @q "At 70% utilization we waste 30% of our money."
-The 30% buys short queues. At 95% the average wait is 8 times longer than at 70% in the simple model above. You can still use the free part for batch work that may be interrupted.
+The 30% is for bursts, failures and releases. In the simulation above, the same average load is harmless with even arrivals and painful with bursts. You can still use the free part for batch work that may be interrupted.
 @end
 
 @q "The H200 has 43% faster memory, so we need 43% fewer GPUs."

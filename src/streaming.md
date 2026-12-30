@@ -202,6 +202,28 @@ You cannot take back a word that the user has read. So hold a small part of the 
 
 Combine it: check the *question* before writing starts, since most problems are visible there. Then use a small window only for topics with higher risk. If the check fails in the middle, send an event that tells the client to replace the text, not just to stop.
 
+```text file="An answer that goes wrong in the middle, with 30 tokens held back"
+Token 1 to 80       checked, shown on the screen
+Token 81 to 110     held back. The check says: this gives advice about a dangerous dose
+Now                 tokens 81 to 110 never reach the user
+                    the engine is stopped, and the KV cache is freed
+```
+```json file="The message to the app"
+{"n": 81, "type": "replace", "from": 1, "text": "I can't help with doses. Please ask a doctor or a pharmacist."}
+```
+
+**How large should the window be?** It must be as long as the shortest text that can be judged. One word is too little: "kill" is harmless in "kill the process". A sentence is usually enough. Longer windows find more, but every user waits longer for the first word, also the 99.9% who asked nothing bad.
+
+@live The interviewer pushes on safety
+I: Why not check the whole answer first? Then nothing bad is ever shown.
+Y: Then everybody looks at an empty screen for 11 seconds, for a problem in one of a thousand answers. For most topics I check the question first and hold back 30 tokens.
+I: And for medical questions?
+Y: There I would check the whole answer. A wrong dose is worse than 11 seconds of waiting. So the window depends on the topic, and the check of the question decides which window we use.
+I: The check itself is a model. What if it is down?
+Y: For normal topics, we continue with the simple word list and raise an alarm. For risky topics, we do not answer. I decide this before it happens, not at 3 in the morning.
+N: Three different answers for three different risks. And the candidate had a plan for the failure of the protection itself.
+@end
+
 ## Restarting a gateway without breaking anyone {extra}
 You want to update 10 gateways, and each holds 1,100 open streams.
 

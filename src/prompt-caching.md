@@ -195,6 +195,22 @@ That is 92% less. So for agents, the cache is not a small improvement. Without i
 ## Privacy {must}
 There is a small danger. If an answer starts very fast, someone else has probably sent the same text before. An attacker can use this: guess a text, send it, and measure the time.
 
+```text file="How an attack works, step by step. All customers share one cache"
+10:00:00   A law firm sends a contract that begins with "Merger between Acme and Globex ..."
+10:00:20   The attacker sends "Merger between Acme and Initech ..."    first word after 0.31 s   not found
+10:00:25   The attacker sends "Merger between Acme and Globex ..."     first word after 0.12 s   found!
+           Now the attacker knows about a secret merger, without seeing one line of the contract.
+```
+The attacker must guess the text from the beginning, so long and random texts are safe in practice. Short and predictable ones are not: names, standard letters, forms with one unknown field.
+
+| Protection | Does it help? | What it costs |
+|---|---|---|
+| One cache per customer | Yes, completely between customers | Shared text is stored once for each customer |
+| Add a random delay | Only a little. With enough tries, the average shows the truth | Everybody waits longer |
+| Do not report "cached tokens" | No. The time still shows it | Customers cannot check their bill |
+
+So we use the first one:
+
 - Keep caches separate per customer: add the customer id to the first block's hash.
 - Share across customers only text that you wrote yourself, such as your own system prompt.
 

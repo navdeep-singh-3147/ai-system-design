@@ -140,6 +140,20 @@ The arithmetic for that one token takes well under 0.1 ms. The GPU is waiting fo
 
 If 50 users need their next word at the same time, the weights are still read only once. That is why [batching](#kv-batching) is the most important idea in LLM serving.
 
+### Is it always the memory?
+The interviewer may ask: "With enough users, does the calculation become the limit?" Compare what one more user adds to each step on our replica:
+
+| | Reading memory | Calculating |
+|---|---|---|
+| For everybody together | 8.7 ms for the weights | - |
+| One more user with 2,150 tokens | + 0.088 ms | + 0.044 ms |
+| One more user with 200 tokens | + 0.008 ms | + 0.044 ms |
+
+- **With long chats, memory is always the limit.** Each user adds more reading than calculating, no matter how many there are.
+- **With very short chats, it changes at about 240 users.** After that the calculation takes longer, and a larger batch brings nothing more.
+
+So the full answer is: "Memory, for normal chats. For short texts in very large batches, such as sorting emails, calculation."
+
 ## A situation: the same feature in two languages {extra}
 You launch a support assistant for a food delivery app. In English it feels quick. In Hindi, users say it is slow, and the monthly bill for Hindi is higher per chat. The model and the servers are the same.
 
@@ -237,7 +251,40 @@ Reasoning models write hidden tokens first, often many more than the visible ans
 Ordinary model       2,000      300                      11 s         0.15 s
 Reasoning model      2,000      2,000 hidden + 300       85 s        74 s
 ```
-Three results to mention: decode decides the GPU plan, first-token time stops describing what the user feels, and the KV cache of each user more than doubles during the answer. So show progress to the user, limit the thinking tokens, and use such a model only where it earns its time.
+Three things change for the design:
+
+@steps
+1. **Writing decides the number of GPUs.** Reading the prompt is only a small part now.
+2. **The first token says nothing about the feeling.** The user waits 74 seconds for the first *visible* word.
+3. **Each user holds more memory for longer.** The chat grows from 2,000 to 4,300 tokens during one answer.
+@end
+
+### What it costs, with numbers
+```text file="1,000 requests per second, 2,000 tokens in"
+                                        Reading    Writing    GPUs at 70% use
+Ordinary model for everybody               53          63          662
+Reasoning model for everybody              53         576        3,590
+Reasoning only for the hardest 10%         53         114          955
+```
+For everybody, you need more than five times the GPUs. For only the hardest 10%, you need 44% more. So the most important part of such a system is not the model. It is the decision **which question gets it**.
+
+| Who decides | Good | Bad |
+|---|---|---|
+| The user, with a button "think longer" | Clear and cheap | Many people press it always |
+| A small model that sorts the questions | Works without the user | It is sometimes wrong, so measure how often |
+| First the ordinary model, then the other if a check fails | Expensive only when needed | The user waits twice for hard questions |
+
+Also set a limit for the hidden tokens, for example 4,000. Without it, one strange question can think for many minutes and hold its place in the batch.
+
+@live The interviewer adds a reasoning model
+I: Marketing wants the reasoning model for all users, from Monday.
+Y: Then we need about 3,600 GPUs and we have 662. So it is not possible on Monday. I can offer it for 10% of the questions with about 300 more GPUs.
+I: Which 10%?
+Y: Questions with several steps: refunds with conditions, calculations, comparing contracts. "Where is my order?" does not get better by thinking. I would test both models on real questions and look for the groups where the answer really improves.
+I: And what do users see for 74 seconds?
+Y: Short messages about the progress, such as "Checking the refund rules". And a button "answer now", which stops the thinking.
+N: The candidate turned a wish into a number, offered a smaller version, and thought about the person who waits.
+@end
 
 ## What this means for a system {must}
 | Fact | Design result |

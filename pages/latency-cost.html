@@ -283,6 +283,51 @@ Average                                          $0.105 per chat, and before it 
 <li><strong><button type="button" class="tm" data-n="speculative decoding" data-x="A small model guesses a few tokens ahead, and the large model checks all of them in one pass.">Speculative decoding</button>.</strong> It lowers ITL when the GPU has spare calculating time.</li>
 <li><strong>Move patient work to quiet hours.</strong> Batch jobs fill the capacity that you keep for peaks.</li>
 </ol>
+<h3>How much does each step bring?</h3>
+<p>All rows start from the same service with 662 GPUs.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Change</th>
+<th>GPUs</th>
+<th>Saved</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nothing</td>
+<td>662</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Answers of 200 tokens, before 300</td>
+<td>543</td>
+<td>18%</td>
+</tr>
+<tr>
+<td>500 fewer <em>new</em> tokens in each prompt</td>
+<td>536</td>
+<td>19%</td>
+</tr>
+<tr>
+<td>Cached share from 40% to 80%</td>
+<td>461</td>
+<td>30%</td>
+</tr>
+<tr>
+<td>80% cached and answers of 200 tokens</td>
+<td>341</td>
+<td>49%</td>
+</tr>
+</tbody>
+</table>
+<p>Three things to notice. The best single step needs no new hardware and no new model. Two easy steps together save half. And removing 500 tokens only helps if they are <em>new</em> tokens: shortening a part that is already in the cache saves almost nothing.</p>
+<pre data-lang="text" data-file="Before: long, and the changing part comes first"><code>Today is 31 December 2026, 19:42. User: Priya, Bangalore, member since 2021.
+You are a helpful assistant for ... (1,500 tokens of rules)
+Here are the 20 most similar help articles: ... (2,400 tokens)</code></pre>
+<pre data-lang="text" data-file="After: the stable part comes first, and there is less of the rest"><code>You are a helpful assistant for ... (1,500 tokens of rules, always the same)
+Here are the 5 best help articles: ... (600 tokens)
+User: Priya, Bangalore. Today is 31 December 2026.</code></pre>
 <p>How speculative decoding and 8-bit weights work, and when they do <em>not</em> help, has its own page: <a href="#smaller-faster">Smaller and faster models</a>.</p>
 <h2>What goes wrong in production</h2>
 <div class="lvl must">Must know</div>

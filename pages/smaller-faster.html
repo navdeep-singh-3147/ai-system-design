@@ -13,6 +13,38 @@ Read back                  0.81      -0.27       0.00      -1.27
 Error                      0.0034     0.0011     0.0042     0.0000</code></pre>
 <p>Each number is a little wrong, but never by more than half a step. The errors are small, some go up and some go down, and the model hardly notices.</p>
 <p><strong>One large number is the problem.</strong> If one weight in the group is 12.7, one step becomes 0.1. Then 0.8134 is stored as 0.8, and 0.0042 and 0.04 both become 0. That is why each small group of weights gets its own step size, and why good tools look for these large numbers first.</p>
+<h3>Three ways to make the small numbers</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Way</th>
+<th>How it works</th>
+<th>Time</th>
+<th>Use it for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Simple rounding</td>
+<td>Each number becomes the closest small one</td>
+<td>Minutes</td>
+<td>8 bits. It is usually enough</td>
+</tr>
+<tr>
+<td>Rounding with examples</td>
+<td>Some hundred real texts go through the model. The tool sees which weights matter most, and rounds these more carefully. GPTQ and AWQ work like this</td>
+<td>Hours</td>
+<td>4 bits</td>
+</tr>
+<tr>
+<td>Training with small numbers</td>
+<td>The model is trained a little more, while it already uses the small numbers</td>
+<td>Days, many GPUs</td>
+<td>When the other two lose too much</td>
+</tr>
+</tbody>
+</table>
+<p>For the second way, the examples decide a lot. If they are all English chats, the tool protects what English chats need. Code and Hindi then lose more. So use texts from your own service, from every group.</p>
 <h3>What it changes for our service</h3>
 <table class="stack">
 <thead>
@@ -291,7 +323,53 @@ Round 3     in  ten  minutes  .          1 right,   + "25"         2
 }</code></pre>
 <p><strong>What does it cost?</strong> The check needs a little time for each token and user. Good engines prepare most of it before, while the GPU is working, so you do not feel it. But a new, very large format can take noticeable time to prepare for its first request. So keep prepared formats, and limit how large a customer's format may be.</p>
 <div class="live"><h4>The interviewer pushes on formats</h4><div class="tn i"><b>Interviewer</b><p>With forced JSON, we can remove all our checks behind the model.</p></div><div class="tn y"><b>You</b><p>The check "can I read it?", yes, except when the answer was cut off. The check "is it true?", no. If the model writes order number 4711 and that order does not exist, the format is perfect and the content is wrong.</p></div><div class="tn i"><b>Interviewer</b><p>So what do you still check?</p></div><div class="tn y"><b>You</b><p>Three things: that the answer is complete, that ids really exist, and that values make sense. A delay of 9,000 minutes is valid JSON.</p></div><div class="tn i"><b>Interviewer</b><p>And if a check fails?</p></div><div class="tn y"><b>You</b><p>I ask the model once more and tell it what was wrong. If it fails again, a person or a safe default takes over. Never more than one repeat, because each one costs time and money.</p></div><div class="tn n"><b>What just happened</b><p>Form and content are different promises. Candidates who mix them build systems that fail with perfect JSON.</p></div></div>
-<h2>Which trick first?</h2>
+<h2>Another way: train a small model for your task</h2>
+<div class="lvl must">Must know</div>
+<p>All four tricks keep the same model. You can also teach a small model to do <em>one</em> job as well as the large one. This is called <strong>distillation</strong>.</p>
+<ol class="walk">
+<li>Take 50,000 real questions of one task, for example "which department gets this email?".</li>
+<li>Let the large model answer them. Check a part by hand, and remove wrong answers.</li>
+<li>Train an 8B model on these questions and answers.</li>
+<li>Compare both models on new questions, per group, with the test from above.</li>
+<li>Send the task to the small model. When it is not sure, the large model gets the question.</li>
+</ol>
+<pre data-lang="text" data-file="Before and after, one task with 200 requests per second, 1,000 new tokens in, 20 out"><code>70B model    reading 8.8 replicas + writing 0.8    /0.7  = 14 replicas x 4 GPUs = 55 GPUs
+ 8B model    about 9 times less work                     =  6 GPUs or a few more for failures</code></pre>
+<p>That is a much larger saving than 8 bits. But it works only for a <strong>narrow</strong> task that stays the same. If the task changes, you must train again, and somebody must own this. Also check the licence of the large model: some do not allow it.</p>
+<section class="xtra"><h2>One model, many special versions</h2>
+<div class="lvl extra">Extra depth</div>
+<p>200 customers each want their own style or knowledge. 200 full copies would need 14,000 GB. With <strong><button type="button" class="tm" data-n="LoRA" data-x="A small set of extra weights that changes a model&#x27;s behaviour. Many of them can share one base model.">LoRA</button></strong>, each customer gets only a small addition to the same model.</p>
+<pre data-lang="text" data-file="Size of one addition for the 70B model"><code>A small table beside each of the four attention tables, in all 80 layers    65 million numbers = 131 MB
+200 customers                                                               26 GB, and not 14,000 GB</code></pre>
+<table class="stack">
+<thead>
+<tr>
+<th>Step</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Request arrives</td>
+<td>It names the customer, so the router knows which addition is needed</td>
+</tr>
+<tr>
+<td>Router</td>
+<td>Prefers a replica that already has this addition in GPU memory</td>
+</tr>
+<tr>
+<td>Not there</td>
+<td>It is loaded from CPU memory in a few milliseconds, or from disk in less than a second</td>
+</tr>
+<tr>
+<td>In the batch</td>
+<td>Users of different customers are in one batch. The large model is read once for all, and each user adds their own small part</td>
+</tr>
+</tbody>
+</table>
+<p><strong>What you give up.</strong> Each step becomes a little slower. The prompt cache cannot be shared between customers, because the notes are different with each addition. And you must test 200 versions when the base model changes. So first ask whether a good system prompt is enough. Often it is.</p>
+<div class="live"><h4>The interviewer pushes on special models</h4><div class="tn i"><b>Interviewer</b><p>A customer wants a model that knows their products. Do you train an addition?</p></div><div class="tn y"><b>You</b><p>Not for facts. Prices and products change every week, and I would have to train every week. I would search in their catalogue and put the result into the prompt.</p></div><div class="tn i"><b>Interviewer</b><p>Then when do you train?</p></div><div class="tn y"><b>You</b><p>For behaviour that does not change: their tone, their report format, their special words. If a system prompt with a few examples does it, I do not train at all.</p></div><div class="tn i"><b>Interviewer</b><p>And if they want full speed, in a narrow task with millions of requests a day?</p></div><div class="tn y"><b>You</b><p>Then I train a small model only for this task. That is the case where it saves the most money.</p></div><div class="tn n"><b>What just happened</b><p>Facts go into the prompt, behaviour into training, and high volume into a small model. Three cases, three tools.</p></div></div>
+</section><h2>Which trick first?</h2>
 <div class="lvl must">Must know</div>
 <table class="stack">
 <thead>

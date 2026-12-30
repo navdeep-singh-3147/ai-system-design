@@ -55,6 +55,28 @@ Option B   8-bit weights: 405 GB on one server, about 170 GB left for users
 Option B is simpler and faster. Try it first, and check quality on your evaluation set.
 ```
 
+#### The empty half, and how to fill it
+There is a problem that many people forget. While B works, A has nothing to do.
+
+```text file="Two servers, each needs 25 ms for its half of the layers"
+One group of users
+Time       0-25     25-50    50-75    75-100
+Server A   step 1   empty    step 2   empty
+Server B   empty    step 1   empty    step 2         both are used only half of the time
+
+Two groups of users
+Server A   group 1  group 2  group 1  group 2
+Server B   (start)  group 1  group 2  group 1        both are always busy
+```
+With two groups, the two servers write twice as many tokens. But each user still gets a new token only every 50 ms. So splitting by layers gives you **room and total output, never speed for one user**. And you need enough users to fill both groups. At night, half of the money is wasted again.
+
+#### Which connection for which split?
+| Connection | Speed in each direction | Good for |
+|---|---|---|
+| Between GPUs in one server | 450 GB/s | Splitting each layer |
+| Fast network between servers, 400 Gb/s | 50 GB/s | Splitting by layers, sending the KV cache |
+| Normal network, 25 Gb/s | 3 GB/s | Requests and answers. Nothing between GPUs |
+
 ### 4. Split by phase (separate prefill and decode)
 Prefill needs calculation. Decode needs memory speed. When they share a GPU, they slow each other down. So you can separate them. One group of GPUs only reads prompts. It sends the KV cache over the network. A second group writes the answers. The technical word for this is **disaggregation**.
 
@@ -162,26 +184,91 @@ Each layer's notes are complete as soon as this layer is done, and they never ch
 
 Two rules follow. First, the writing machine must have **free memory before the reading starts**. If not, the notes arrive and nobody can take them. So the router reserves a place on both sides first. Second, the reading machine keeps the notes until the other side says "received". If the writing machine dies in between, another one can take over.
 
-## Mixture of experts {extra}
-Many large models are a **mixture of experts**: each token uses only a few parts of the model, called experts. A model with 600B parameters may use only 40B per token.
+## Mixture of experts {must}
+Many large models are a **mixture of experts**. In each layer there are many small networks, called experts, and each token uses only a few of them. We take a model with 600 billion weights, of which one token uses 40 billion.
 
-- **Calculation** follows the used part, so prefill is fast for its size.
-- **Memory** follows the whole model, because any token may need any expert.
-- **Batching matters even more.** With a small batch, each expert's weights are read for very few tokens.
+@flow What happens to one token in one layer. Click a box.
+col: a|Attention|as always|b|The token looks at the earlier tokens. This part is the same as in a normal model.
+col: b|Choose|a small network|a|It gives every expert a score for this token, and takes the best ones. This was learned in training. Nobody writes rules for it.
+col: c1|Expert 3|on GPU 1|t|Works on this token. ;; c2|Expert 6|on GPU 2|t|Works on this token at the same time. ;; c3|Other experts|not used now|bx|They do nothing for this token. But they must be in memory, because the next token may need them.
+col: d|Add up|one result|r|The results are added, and the token goes to the next layer.
+edge: a>b, b>c1, b>c2, c1>d, c2>d
+@end
 
-### What an expert choice looks like
-```text file="Example: one layer with 8 experts, 2 used per token"
-Token      "invoice"  -> experts 3 and 6
-Token      "नमस्ते"     -> experts 1 and 6
-Token      "def"      -> experts 2 and 7      (computer code)
-Expert 6 is used by two tokens in this step. Experts 4, 5 and 8 by none.
+### Why it needs many users
+Look at what must be read from memory in each step. We use one server with 8 H200 GPUs, because 600 GB in 8 bits do not fit into 8 H100.
+
+| Users in the batch | Weights read per step | Time for that | For each user |
+|---|---|---|---|
+| 1 | 40 GB | 1.7 ms | 40 GB |
+| 8 | 255 GB | 11 ms | 32 GB |
+| 64 | 593 GB | 26 ms | 9 GB |
+| 256 | 600 GB | 26 ms | 2 GB |
+
+With one user, the model is as fast as a small one. With 64 users, almost every expert is needed by somebody, so nearly everything is read. After that, more users cost almost nothing. So this kind of model is **cheap in a very busy service and expensive in a quiet one**. (The numbers assume that every expert is chosen equally often. The KV cache comes on top.)
+
+| | Normal model, 600B | Mixture of experts, 600B with 40B used |
+|---|---|---|
+| Memory for weights | 600 GB | 600 GB |
+| Reading prompts | Slow, all weights calculate | 15 times less calculation |
+| Writing, few users | Very slow | Fast |
+| Writing, many users | Slow | Same reading as the normal model, much less calculation |
+
+### The popular expert
+Experts are placed on different GPUs. All GPUs must finish before the next layer starts.
+
+```text file="One layer, 96 tokens, 8 GPUs"
+                 GPU 1   2   3   4   5   6   7   8
+Even             12     12  12  12  12  12  12  12     the slowest has 12, so the layer takes 12 units
+Real life         9     11  24   8  10  13  12   9     the slowest has 24, so the layer takes twice as long
 ```
-Nobody chooses these topics by hand. The routing is learned, and real experts rarely match a clear subject. For your system the point is the uneven load: with experts on different GPUs, a popular expert makes its GPU the slowest, and all others wait for it. Large batches even this out.
+Seven GPUs wait for number 3. If all users suddenly write about the same topic, or in the same language, this gets worse. There are three answers:
 
-## When one GPU of the group fails {extra}
-A replica that is split over 8 GPUs is only as reliable as all 8 together. Say each GPU has a problem once in 5 years. Then a group of 8 has one every 7.5 months. And 49 such groups together have one every 5 days.
+- **Copy the popular experts** to a second GPU, and share their tokens.
+- **Move experts** from time to time, so that popular and unpopular ones are together. Use the counts of the last hours.
+- **Larger batches.** With more tokens, the differences become smaller.
 
-What follows: a replica fails as a whole, so plan spare *replicas* and not spare GPUs. Start a replacement from another server. And keep groups as small as the targets allow, because a group of 16 loses twice as much with each failure.
+@live The interviewer pushes on experts
+I: Only 40 of 600 billion weights are used. So I need only 40 GB of GPU memory?
+Y: No, all 600. The next token can choose any expert. If it is on disk, everybody waits.
+I: Then what do I gain?
+Y: Calculation. Reading a prompt needs 15 times less work than a normal model of this size. And with many users, the reading from memory is shared by all of them.
+I: We have a small internal tool with five users. Is it a good choice?
+Y: Probably not. I would need a server with 8 GPUs for five people. A normal model with 70 billion weights fits on much less. I would only take the large one if a test shows that its answers are clearly better, or I would use it through an API, where others fill the batch.
+N: The candidate separated three things that people mix up: memory, calculation and reading. Then they looked at the number of users before saying yes.
+@end
+
+## When one GPU of the group fails {must}
+A replica that is split over 8 GPUs works only if all 8 work. Suppose one GPU has a problem once in 5 years, which sounds rare.
+
+```text file="How often does something fail?"
+One GPU                      once in 5 years
+One replica with 8 GPUs      once in 7.5 months
+49 replicas, 392 GPUs        once in 5 days
+```
+So in a large service, a failure is a normal event. You do not ask *if*, but *what happens then*.
+
+| Time | What happens |
+|---|---|
+| 0 s | GPU 5 of replica 17 has a memory error |
+| 0 to 20 s | The other 7 GPUs wait. 60 users see no new text |
+| 20 s | The test prompt has failed twice. The router stops sending users to this replica |
+| 21 s | The 60 answers move to other replicas, which read the chats again. The text continues |
+| 25 s | A spare server starts loading. The weights are already on its disk |
+| 2 min | The spare server passes the test prompt and gets users |
+| Next day | The broken server is tested, repaired or replaced |
+
+**How many spare servers?** If a repair takes one day, on average 0.2 servers are broken at any time.
+
+| Spare servers | Chance that this is not enough |
+|---|---|
+| 0 | 19% |
+| 1 | 2% |
+| 2 | 0.1% |
+
+One spare is good, two are very safe. They are not wasted: until they are needed, they do batch work. Plan spare *servers*, not spare GPUs, because one free GPU in another server cannot join the group.
+
+This is also a reason against very large groups. With 16 GPUs in one replica, each failure stops twice as many users.
 
 ## What goes wrong in production {must}
 | What you see | Likely cause | What you do |
@@ -226,6 +313,10 @@ It needs little *calculation*. All 600B must be in memory, because the next toke
 
 @q "The GPUs of this replica are 100% busy, so it must be healthy."
 Waiting for another GPU also counts as busy. Ask the replica for a real token, and check that it comes in time.
+@end
+
+@q "We split the model by layers over two servers, and now each server is only half busy. The split was a mistake."
+The split may be right, but the batch is wrong. Make two groups of users. While server B works on group 1, server A works on group 2.
 @end
 
 ## Check yourself {extra}

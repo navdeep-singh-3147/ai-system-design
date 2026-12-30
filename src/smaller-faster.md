@@ -29,6 +29,15 @@ Each number is a little wrong, but never by more than half a step. The errors ar
 
 **One large number is the problem.** If one weight in the group is 12.7, one step becomes 0.1. Then 0.8134 is stored as 0.8, and 0.0042 and 0.04 both become 0. That is why each small group of weights gets its own step size, and why good tools look for these large numbers first.
 
+### Three ways to make the small numbers
+| Way | How it works | Time | Use it for |
+|---|---|---|---|
+| Simple rounding | Each number becomes the closest small one | Minutes | 8 bits. It is usually enough |
+| Rounding with examples | Some hundred real texts go through the model. The tool sees which weights matter most, and rounds these more carefully. GPTQ and AWQ work like this | Hours | 4 bits |
+| Training with small numbers | The model is trained a little more, while it already uses the small numbers | Days, many GPUs | When the other two lose too much |
+
+For the second way, the examples decide a lot. If they are all English chats, the tool protects what English chats need. Code and Hindi then lose more. So use texts from your own service, from every group.
+
 ### What it changes for our service
 | Format | Weights | Reading, replicas | Writing, replicas | GPUs in total |
 |---|---|---|---|---|
@@ -224,6 +233,50 @@ Y: Three things: that the answer is complete, that ids really exist, and that va
 I: And if a check fails?
 Y: I ask the model once more and tell it what was wrong. If it fails again, a person or a safe default takes over. Never more than one repeat, because each one costs time and money.
 N: Form and content are different promises. Candidates who mix them build systems that fail with perfect JSON.
+@end
+
+## Another way: train a small model for your task {must}
+All four tricks keep the same model. You can also teach a small model to do *one* job as well as the large one. This is called **distillation**.
+
+@steps
+1. Take 50,000 real questions of one task, for example "which department gets this email?".
+2. Let the large model answer them. Check a part by hand, and remove wrong answers.
+3. Train an 8B model on these questions and answers.
+4. Compare both models on new questions, per group, with the test from above.
+5. Send the task to the small model. When it is not sure, the large model gets the question.
+@end
+
+```text file="Before and after, one task with 200 requests per second, 1,000 new tokens in, 20 out"
+70B model    reading 8.8 replicas + writing 0.8    /0.7  = 14 replicas x 4 GPUs = 55 GPUs
+ 8B model    about 9 times less work                     =  6 GPUs or a few more for failures
+```
+That is a much larger saving than 8 bits. But it works only for a **narrow** task that stays the same. If the task changes, you must train again, and somebody must own this. Also check the licence of the large model: some do not allow it.
+
+## One model, many special versions {extra}
+200 customers each want their own style or knowledge. 200 full copies would need 14,000 GB. With **LoRA**, each customer gets only a small addition to the same model.
+
+```text file="Size of one addition for the 70B model"
+A small table beside each of the four attention tables, in all 80 layers    65 million numbers = 131 MB
+200 customers                                                               26 GB, and not 14,000 GB
+```
+
+| Step | What happens |
+|---|---|
+| Request arrives | It names the customer, so the router knows which addition is needed |
+| Router | Prefers a replica that already has this addition in GPU memory |
+| Not there | It is loaded from CPU memory in a few milliseconds, or from disk in less than a second |
+| In the batch | Users of different customers are in one batch. The large model is read once for all, and each user adds their own small part |
+
+**What you give up.** Each step becomes a little slower. The prompt cache cannot be shared between customers, because the notes are different with each addition. And you must test 200 versions when the base model changes. So first ask whether a good system prompt is enough. Often it is.
+
+@live The interviewer pushes on special models
+I: A customer wants a model that knows their products. Do you train an addition?
+Y: Not for facts. Prices and products change every week, and I would have to train every week. I would search in their catalogue and put the result into the prompt.
+I: Then when do you train?
+Y: For behaviour that does not change: their tone, their report format, their special words. If a system prompt with a few examples does it, I do not train at all.
+I: And if they want full speed, in a narrow task with millions of requests a day?
+Y: Then I train a small model only for this task. That is the case where it saves the most money.
+N: Facts go into the prompt, behaviour into training, and high volume into a small model. Three cases, three tools.
 @end
 
 ## Which trick first? {must}

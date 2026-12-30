@@ -213,6 +213,30 @@ The user typed 480 tokens in total. Without a cache you read 22,560, which is 47
 7. **Move patient work to quiet hours.** Batch jobs fill the capacity that you keep for peaks.
 @end
 
+### How much does each step bring?
+All rows start from the same service with 662 GPUs.
+
+| Change | GPUs | Saved |
+|---|---|---|
+| Nothing | 662 | - |
+| Answers of 200 tokens, before 300 | 543 | 18% |
+| 500 fewer *new* tokens in each prompt | 536 | 19% |
+| Cached share from 40% to 80% | 461 | 30% |
+| 80% cached and answers of 200 tokens | 341 | 49% |
+
+Three things to notice. The best single step needs no new hardware and no new model. Two easy steps together save half. And removing 500 tokens only helps if they are *new* tokens: shortening a part that is already in the cache saves almost nothing.
+
+```text file="Before: long, and the changing part comes first"
+Today is 31 December 2026, 19:42. User: Priya, Bangalore, member since 2021.
+You are a helpful assistant for ... (1,500 tokens of rules)
+Here are the 20 most similar help articles: ... (2,400 tokens)
+```
+```text file="After: the stable part comes first, and there is less of the rest"
+You are a helpful assistant for ... (1,500 tokens of rules, always the same)
+Here are the 5 best help articles: ... (600 tokens)
+User: Priya, Bangalore. Today is 31 December 2026.
+```
+
 How speculative decoding and 8-bit weights work, and when they do *not* help, has its own page: [Smaller and faster models](#smaller-faster).
 
 ## What goes wrong in production {must}

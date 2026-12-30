@@ -230,6 +230,38 @@ Read with a cache                    12,500     0.6 s</code></pre>
 </section><h2>Privacy</h2>
 <div class="lvl must">Must know</div>
 <p>There is a small danger. If an answer starts very fast, someone else has probably sent the same text before. An attacker can use this: guess a text, send it, and measure the time.</p>
+<pre data-lang="text" data-file="How an attack works, step by step. All customers share one cache"><code>10:00:00   A law firm sends a contract that begins with "Merger between Acme and Globex ..."
+10:00:20   The attacker sends "Merger between Acme and Initech ..."    first word after 0.31 s   not found
+10:00:25   The attacker sends "Merger between Acme and Globex ..."     first word after 0.12 s   found!
+           Now the attacker knows about a secret merger, without seeing one line of the contract.</code></pre>
+<p>The attacker must guess the text from the beginning, so long and random texts are safe in practice. Short and predictable ones are not: names, standard letters, forms with one unknown field.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Protection</th>
+<th>Does it help?</th>
+<th>What it costs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One cache per customer</td>
+<td>Yes, completely between customers</td>
+<td>Shared text is stored once for each customer</td>
+</tr>
+<tr>
+<td>Add a random delay</td>
+<td>Only a little. With enough tries, the average shows the truth</td>
+<td>Everybody waits longer</td>
+</tr>
+<tr>
+<td>Do not report "cached tokens"</td>
+<td>No. The time still shows it</td>
+<td>Customers cannot check their bill</td>
+</tr>
+</tbody>
+</table>
+<p>So we use the first one:</p>
 <ul>
 <li>Keep caches separate per customer: add the customer id to the first block's hash.</li>
 <li>Share across customers only text that you wrote yourself, such as your own system prompt.</li>
