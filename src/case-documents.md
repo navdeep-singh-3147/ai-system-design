@@ -70,6 +70,16 @@ N: Looking only at the differences is an efficient trick: a hundred pages tell y
 @end
 
 ## Requirements {must|2}
+### What to ask
+1. What happens with the data afterwards? Does somebody read it, or is it paid automatically?
+2. Which kinds of documents, and how many of each?
+3. What does a mistake cost?
+4. How quickly must a page be ready?
+5. Is there a team today that types this by hand? How good is it?
+
+The last question gives you the number to beat. People who type all day make about one mistake in 100 fields. "Perfect" is not the comparison.
+
+### Targets, and what each one decides
 | Requirement | Target | What it decides |
 |---|---|---|
 | Load | 2 million pages a day, 56 per second in ten hours | Queue, workers that grow |
@@ -103,6 +113,18 @@ col: o|Database|supplier + number|t|Each invoice once.|-|-|- ;; h|Person|sees va
 edge: i>s, s>x, x>c, c>d, d>o, d>h, h>x_:new examples
 @end
 
+### Which technology, and why
+| Part | Reasonable choice | Why | Change it when |
+|---|---|---|---|
+| Originals | File storage, cannot be changed or deleted for 7 years | Law, and new processing | - |
+| Tasks and states | PostgreSQL with a table of tasks, or Temporal | 2 million small rows a day, transactions | Ten times more: a queue plus states |
+| Text and pictures of pages | pdfium, OCR for scans, in closed VMs | Same reasons as in [case 13](#case-multimodal) | - |
+| Extraction | A large model that sees pictures, with a fixed output form | 5,000 suppliers, 5,000 layouts, no templates | A kind with millions of pages: own small model |
+| Checks | Plain code, one file for each kind of document | Can be tested and explained | - |
+| "How sure?" | A small classic model (gradient boosting) | Learns from signs, gives a true probability | Under 5,000 checked pages: simple rules |
+
+**Why not templates?** Ten years ago, people drew boxes for each supplier: "the total is here". That works perfectly until the supplier moves the total by two centimetres. With 5,000 suppliers, somebody repairs templates every day.
+
 ## One invoice, start to finish {must|4}
 ```json file="What the model gives"
 {
@@ -127,6 +149,49 @@ edge: i>s, s>x, x>c, c>d, d>o, d>h, h>x_:new examples
 | Supplier is known, number is new | Fine |
 
 A 3 was read as an 8. The sum found it, and the text of the page shows the right value. Code repairs it, marks "repaired", and the invoice goes on. No person was needed.
+
+### Edge cases on this path
+| Case | What happens |
+|---|---|
+| An invoice without a number | The key is supplier + date + total. And a person looks |
+| A credit note looks like an invoice | The kind is part of the form. A minus and a plus mixed up is the most expensive mistake |
+| Two currencies on one page | The form asks for the currency of *each* amount |
+| "1.250" is 1,250 in Germany and 1.25 in India | The country of the supplier decides, and the sum proves it |
+| A handwritten correction on a printed invoice | The model must report "handwriting near the total". Always a person |
+| The last page has only advertising | The kind "nothing here" is a valid result, and not an error |
+
+The fourth row is beautiful in an interview: the text is read perfectly, and the number is wrong by a factor of 1,000. Only the sum of the lines shows which reading is right.
+
+## Deep dive: where does one document end? {must|4}
+**The problem.** The post department scans a pile of 60 pages into one file. Inside are 23 invoices, 2 contracts and a birthday card.
+
+If this step is wrong, everything after it is wrong: page 3 of supplier A is added to supplier B.
+
+```text file="Signs for a new document"
+Sign                                         Page 14      Page 15       Page 16
+"Page 1 of 3" / "2 of 3"                     1 of 2       2 of 2        -
+Another supplier in the head                 Kiran        (none)        Mehta
+Another invoice number                       KP-2207      KP-2207       M-88
+Large title "INVOICE"                        yes          no            yes
+Decision                                     new          belongs to 14   new
+```
+A small model looks at *pairs* of pages: "Does page 15 belong to page 14?" That is easier than looking at all 60 at once, and it can run 59 times at the same time.
+
+**And then a check that costs nothing:** in each document that was found, does the sum of the lines equal the total? If page 15 was cut off, the lines are missing and the sum does not fit. So the later check also proves the earlier step.
+
+```text file="How good must it be?"
+23 borders, each right in 99%        0.99^23 = 79%      -> every fifth pile has a mistake
+each right in 99.8%                  0.998^23 = 95%
+```
+99% sounds good, and is not good enough here, because one pile needs all borders.
+
+@live The interviewer pushes on the split
+I: Why not ask the senders to put a page with a barcode between documents?
+Y: For our own post department, I would do exactly that. It costs nothing and is 100% right. For documents by email, we cannot. A good engineer first asks if the problem can be removed.
+I: What if the model is unsure about one border?
+Y: Then I try both. Two versions: pages 14+15 together, and separate. Both go through extraction and the sums. In most cases, only one fits. That costs one more model call, a tenth of a cent, and saves a person's minute.
+N: "Try both and let the sum decide" is a strong idea. It uses a cheap check in place of an expensive decision.
+@end
 
 ## Deep dive: how sure are we? {must|5}
 **The problem.** 2 million results, and about 3% have a mistake. Which ones?
@@ -165,6 +230,54 @@ Y: Right, 0.4 per day. That is too few to see a change quickly. So I look at the
 N: The interviewer caught a weak point, and the candidate calculated it and found a second way. That is exactly how a strong round looks.
 @end
 
+### A look into one decision
+```text file="Two pages with the same amount, and different ends"
+                                    Invoice 1            Invoice 2
+Supplier                            known, 400 before    new
+Scan                                clear PDF            photo, turned
+Sums                                fit                  no lines, only a total
+Total is in the text                yes                  text not readable
+Two readings                        the same             43,660 and 48,660
+-> probability of a mistake         0.01%                22%
+-> amount 43,660, expected damage   4 rupees             9,600 rupees
+-> decision                         goes on              person, sees only the total
+```
+The person sees the small cut with the unclear digit, both proposals as buttons, and needs five seconds.
+
+## Deep dive: does it fit to the order? {must|4}
+**The problem.** The data was read perfectly. But is the *invoice* right? Reading is only half of the work.
+
+```text file="Three papers that must fit together"
+Order              200 boxes at 180        = 36,000      ordered on 2 December
+Delivery           180 boxes               received on 9 December
+Invoice            200 boxes at 180        = 36,000      <- 20 boxes too many
+```
+This is an old idea of accounting, the "three-way match". The model does not decide here. But it helps with the difficult part: *which line of the invoice is which line of the order?*
+
+| Invoice says | Order says | Same? |
+|---|---|---|
+| "Paper A4, white, 80g, box" | "Copy paper A4" | The model says yes, and the price fits |
+| "Service December" | "IT support, monthly" | Probably. A person confirms once, then it is remembered |
+| "Admin fee 500" | - | Not ordered. Question to the buyer |
+
+The result "yes" for a pair is stored for this supplier. Next month, no model is needed. After half a year, 90% of the lines are known pairs.
+
+```text file="What is found (invented, one month, 400,000 invoices)"
+Everything fits                             352,000      paid without a person
+Small difference, under 2% and 500 rupees    21,000      paid, sum is watched
+More on the invoice than delivered           18,000      question to the buyer, with a ready text
+No order found                                9,000      person
+```
+The third line is where the project earns its money. Before, nobody had time to compare 400,000 invoices.
+
+@live The interviewer pushes on fraud
+I: Somebody sends a false invoice. It looks perfect.
+Y: It has no order, so it is not paid automatically. The dangerous one is another: a real supplier, a real order, but *a new bank account* on the invoice. So the account is never taken from the invoice. It comes from our own data. If they differ, a person calls the supplier, with the number from *our* system and not from the invoice.
+I: A new supplier with the same bank account as an employee?
+Y: Code can compare that every night. It is not an AI question at all. But it only works because the data is now clean and complete.
+N: The bank account is the most frequent real fraud with invoices. The candidate knows the business, not only the model.
+@end
+
 ## Deep dive: a pipeline that loses nothing {must|4}
 ```text file="The state of a document"
 document  d-5512     3 pages     state: extracting
@@ -201,6 +314,31 @@ A good screen saves more than a good model: from 60 to 20 seconds on average is 
 
 **But people make mistakes too,** about 1 in 100. So 2% of their work is checked by a second person, and known pages are mixed in.
 
+## Deep dive: change without fear {must|3}
+**The problem.** In May, the model gets better and the form gets a new field. What happens with the 40 million pages that are already done?
+
+```text file="Each result knows how it was made"
+page p-99120    extracted by: model medium-2026-11, form invoice-v7, checks v31
+```
+| Change | Which old pages are done again? |
+|---|---|
+| A better model | None. They were checked and paid |
+| A new field "tax number", needed by law from June | Only invoices from this year, in the night, at the batch price |
+| A mistake: dates of supplier Mehta were wrong since March | Supplier = Mehta, version = v7, since March: 2,140 pages |
+| A new check finds something in old data | Only the check runs again, without the model. 40 million in an hour |
+
+**A result that a person has confirmed is never overwritten by a machine.** If the new model says something else, it becomes a question and not a change.
+
+**Two versions beside each other.** Before a release, 5% of the pages go through both. You only look at pages where they differ:
+
+```text file="Old and new on 100,000 pages"
+Same                                      98,410
+Different, checked by people (1,590)      new is right in 1,120, old in 390, both wrong in 80
+By field:  date    new is better  +610
+           amount  new is worse   -45         <- stop. Amounts count more than dates
+```
+The new version is better in total and still not released. First, the 45 amounts are studied. They were all invoices with a discount, and one example in the prompt repaired it.
+
 ## Failures {must|2}
 | What fails | What happens | What we do |
 |---|---|---|
@@ -208,6 +346,47 @@ A good screen saves more than a good model: from 60 to 20 seconds on average is 
 | One page crashes the program | It would be tried forever | After three tries: separate list, a person looks |
 | New layout of a large supplier | Many unclear cases | Alarm per supplier, add an example |
 | A bad release | Many wrong results | 5% first, both versions compared, run again by version |
+
+## The last day of the month {must|4}
+@story 8 million pages
+On normal days, 2 million pages come. On 31 December, 8 million. The invoices must be paid by 5 January. Numbers made for practice.
+@end
+
+```text file="Can we do it?"
+Normal: 56 pages per second need   84,000 tokens/s in, 22,400 out  = 8.4 replicas, with 70% use 12 = 48 GPUs
+8 million in 24 hours = 93 per second                              = 20 replicas = 80 GPUs. Rent 32 more for two days: $3,840
+People: 8% of 8 million = 640,000 minutes = 10,700 hours. On a normal day: 2,670
+```
+The machines are easy. **The people are the problem.** Nobody can hire four times as many for one day.
+
+| Time | What happens |
+|---|---|
+| 31 Dec, 18:00 | 5 million pages are waiting. The machine works in this order: urgent invoices, other invoices, contracts |
+| 1 Jan, 06:00 | All invoices are read. 410,000 pages wait for a person |
+| 1 Jan, 08:00 | They are sorted by *expected damage*, the largest first, and by the day of payment |
+| 1 Jan, 20:00 | 160,000 are done. They hold 94% of the money at risk |
+| 2 Jan | For invoices under 1,000 rupees, the limit is raised for this week: they go on alone. Expected extra damage: 210,000 rupees. Expected saving: 3,000 hours |
+| 4 Jan | All urgent ones are paid |
+| 9 Jan | The rest of the contracts |
+
+The decision of 2 January is the heart. It was not made by the engineer. The finance team decided it in November, with this table in front of them: "If we have more than 300,000 waiting, we accept this damage." So on the day itself, nobody had to discuss.
+
+## How do you know that it works? {must|2}
+| Number | Target | Trap |
+|---|---|---|
+| Documents that are completely right | 97% | "98% of the fields" sounds better and means 75% of the invoices |
+| Wrong amounts that nobody saw | Under 1 in 10,000 | Needs the daily sample of 500 finished pages |
+| Share without a person | 92% | Easy to improve by looking away. Always read it together with the line above |
+| Time of a person for a case | 20 seconds | - |
+| Pages older than one day | 0 | One forgotten page is a supplier who is not paid |
+
+### Rolling it out
+@steps
+1. **Beside the people, one month.** The machine reads, the people type as always. Compare. This also shows how many mistakes *people* make, and it is usually a surprise.
+2. **The machine proposes, people press yes.** Already twice as fast.
+3. **The ten largest suppliers alone,** because their layouts are known: 40% of all pages.
+4. **More, by "how sure".** The limit starts strict and moves a little every month.
+@end
 
 ## Your turn: review this design {must|4}
 A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.
@@ -277,6 +456,19 @@ Write the form with its fields, five examples, and the rules for checks. In the 
 @end
 @q The documents are private. What do you do?
 Own area per customer, encryption, no text in logs, and people see only the cut with the unclear field, not the complete page. For some data, the model must run in our own data center.
+@end
+
+@q The same document arrives as a scan by post and as a PDF by email.
+Both are read. The key "supplier + number" finds the second one. The PDF is kept as the better source, because its text is exact. If the two have different amounts, that is a strong warning sign and goes to a person.
+@end
+@q How do you handle 40 languages?
+The model reads them, the *checks* need work: other number formats, tax rates, date orders. Start with the five languages that make 90% of the pages. For the others, more pages go to people. Never report only the average.
+@end
+@q A customer wants to know: "Why was this paid?"
+Show the original with the marked places, the checks that were green, the version, and who pressed yes. This is one click if you stored places and versions from the first day, and impossible if not.
+@end
+@q Could the LLM call the bank directly?
+No. It fills a form. Another system pays, with its own limits and its own two pairs of eyes for large amounts. Reading and paying are separated, as in every good accounting department.
 @end
 
 ## How answers differ by level {extra|2}

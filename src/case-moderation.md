@@ -74,6 +74,14 @@ N: The last sentence is the reason why output checks work. Very good end.
 @end
 
 ## Requirements {must|3}
+### What to ask
+1. Who writes the policy, and is it written down with examples?
+2. Private messages, public posts, or our own LLM?
+3. Which countries and languages?
+4. Must a message be checked before others see it?
+5. Is there a team of people for the unclear cases?
+
+### Kinds of harm, and what each one decides
 | Kind | A miss costs | A false alarm costs | What we do |
 |---|---|---|---|
 | Threat, danger for children | Extremely much | A person looks for one minute | Stop at once, person within minutes, legal steps |
@@ -116,6 +124,18 @@ col: f|Complaints|and new examples|t|A user can ask for a second look. Another p
 edge: m>n, n>s, s>l:2%, l>a, l>h, a>f, h>f, f>s_:train
 @end
 
+### Which technology, and why
+| Part | Reasonable choice | Why | Change it when |
+|---|---|---|---|
+| Known bad pictures | A list of fingerprints, shared between companies | Exact, 1 ms, no model needed | - |
+| Make normal | Own code with tables for look-alike letters | Fast, easy to change on the same day | - |
+| Small model | A classifier with 100 to 500 million weights, many languages | 10 ms, about $100 a day | Under 1 million messages: skip it |
+| Large model | An 8B to 70B model with the policy in the prompt | A new rule works on the same day, without training | Very many cases: train a smaller one from its answers |
+| Rules for accounts | A stream system such as Flink | "50 strangers in one hour" | - |
+| Work for people | An own tool | Order by damage, protection, two opinions | - |
+
+**Policy in the prompt or in the training?** Both. The large model reads the policy, so a change works in an hour. The small model must be trained, so it follows some days later. That is why the large one exists, not only because it is better.
+
 ## One day in numbers {must|4}
 ```text file="From 200 million to the people"
 Step                      In               Goes on        Harmful inside     Found so far
@@ -137,6 +157,16 @@ Of 180,000 actions by the machine, 9,000 are wrong. That is still 9,000 people p
 ```
 Although it is only 62% sure, it goes to a person at once. For threats, the limit is low.
 
+### Edge cases on this path
+| Case | What happens |
+|---|---|
+| A victim writes: "He told me: I will kill you" | The words are a threat, the message is a report. Step two reads who says it about whom |
+| A news site quotes hate | Allowed with context. Public posts of known newspapers have other limits |
+| A person writes about own self-harm | Never blocked and never punished. A text with help is shown, and a trained person looks at it |
+| The message is only an emoji or a picture | The conversation around it decides |
+| The user edits a harmless post after the check | Each change is checked again. Attackers know this trick |
+| A game: "I'll shoot you at the bridge" | The app or channel is part of the context: "chat of a shooting game" |
+
 ## Deep dive: choosing the limits {must|5}
 **The problem.** The model gives a value between 0 and 1. Where is "yes"?
 
@@ -157,6 +187,35 @@ Y: From the messages that were let through. I cannot judge 199 million, and amon
 I: Users report many messages. Do you use them?
 Y: Yes, but with care. Groups of people report somebody because they do not like them. A report sends the message to the large model. It never removes anything by itself. And I look at how often a reporter was right before.
 N: "How do you know what you do not see?" is a standard trap. The candidate has a method, and knows its limits.
+@end
+
+## Deep dive: where the examples come from {must|4}
+**The problem.** The small model needs thousands of examples for each kind. But harm is rare: of 100,000 messages chosen by chance, only 100 are harmful, in all kinds together.
+
+| Way to find examples | Good | Danger |
+|---|---|---|
+| By chance | Shows real life | Almost only harmless ones |
+| Reports by users | Many bad ones | Only what is visible to people who report |
+| What the current model finds | Easy | You only find what you know already |
+| Similar to known bad ones | New forms of the same | - |
+| Made by a model | Rare kinds, small languages | Sounds like a model and not like people |
+
+**Choice:** a mix. For each week: 20,000 messages, of them 40% where the current model is unsure (value 0.2 to 0.8), 20% reports, 20% similar to new tricks, 20% by chance.
+
+```text file="What people do with them"
+20,000 messages x 45 seconds          = 250 hours a week, about 7 people
+10% are judged by two people          -> agreement for each kind
+Threat 94%     Spam 97%     Hate 71%  <- the policy is not clear here
+```
+**71% for hate is not a problem of the people.** Look at the pairs, and you find a real question: is an insult against a *company* hate? The policy did not say. One sentence was added, and the agreement rose to 86%. No model can be better than the agreement of the people who teach it.
+
+@flow From a new trick to protection in three days. Click a box.
+col: a|Hour 0|first report|bx|A person sees that "gr@pe" means something else now.|-|-|-
+col: b|Hour 1|rule by hand|r|A pattern, only for new accounts, sends to the large model and blocks nothing by itself.|Quick, with little damage.|Block the word at once.|Everybody who buys fruit is blocked.
+col: c|Day 1|300 examples|a|Search for similar messages, people judge them. Plus 300 harmless ones with the same words.|-|-|-
+col: d|Day 2|train, test|t|The small model learns. Test: finds the new one, forgets nothing old, harmless half still passes.|-|-|-
+col: e|Day 3|1%, then all|b|The rule by hand is removed.|-|Keep all rules.|After a year, 900 rules that nobody understands.
+edge: a>b, b>c, c>d, d>e
 @end
 
 ## Deep dive: around our own LLM {must|5}
@@ -184,6 +243,42 @@ Y: One try is curiosity. An account with 200 tries in a day gets slowed down and
 N: Four reactions, from one hour to three days. The care for the harmless half comes back.
 @end
 
+## Deep dive: accounts, not only messages {must|4}
+**The problem.** "Hi, how are you?" is harmless. The same message to 500 strangers in one hour is the beginning of a fraud. No model for single messages can see this.
+
+| Sign | Harmless | Suspicious |
+|---|---|---|
+| New people contacted per hour | 0 to 3 | 200 |
+| Share of answers | 60% | 2% |
+| Age of the account | Months | 20 minutes |
+| Same text | Rare | 95% the same |
+| Reports in 24 hours | 0 | 6 from different people |
+
+```text file="How three weak signs become a strong one"
+Of all accounts, 0.5% are fraud.
+Account younger than one day          fraud is 8 times more frequent      ->   4%
+and 100 new contacts in an hour       another 20 times                    ->  45%
+and over 90% the same text            another 10 times                    ->  89%
+```
+Each sign alone would hit many honest people: a new user, a person who invites to a wedding, a teacher who writes the same to 40 parents. Together, they are strong. (The last lines are calculated with odds, so they do not simply multiply.)
+
+**Reactions in steps,** because we can be wrong:
+
+@steps
+1. **Slow down.** Ten new contacts per hour. An honest person hardly notices it, a fraud loses its business.
+2. **Ask.** A code by phone, or a small check. Honest people do it, programs stop.
+3. **Hide.** Messages to strangers wait for a check.
+4. **Block,** with a reason and a way to complain.
+@end
+
+@live The interviewer pushes on accounts
+I: They make 10,000 accounts, and each writes to only three strangers.
+Y: Then I look at groups. The accounts share something: same address range, same type of device, created in the same minute, the same link in the text. A graph over these finds clusters. One account is nothing, 10,000 with the same link are clear. And the link is the best target: if it is blocked, all 10,000 are useless.
+I: You store a lot about people for that.
+Y: Yes, so with limits: only signs, no texts, for 30 days, and only the safety team can see them. And they are never used for advertising. If that rule is broken once, nobody will accept the system any more.
+N: First the attacker's cost, then the privacy. Both without being asked twice.
+@end
+
 ## Deep dive: the people {must|3}
 Interviewers at large companies ask about this, and many candidates have nothing to say.
 
@@ -192,6 +287,26 @@ Interviewers at large companies ask about this, and many candidates have nothing
 - **They get reasons.** The model shows why it stopped the message and which rule. A decision then takes 40 seconds and not 60.
 - **They are not led.** In a test group, people do not see what the model thinks. Otherwise they agree with it too often, and we train the model with its own opinion.
 
+## Deep dive: when we are wrong {must|3}
+**The problem.** The machine is wrong 9,000 times a day. Each time, a real person has lost a message or an account.
+
+```text file="Complaints"
+180,000 actions a day, about 3% complain        = 5,400 complaints
+Another person looks, 3 minutes each            = 270 hours a day, about 45 people
+Result: in 40% of the complaints, we were wrong = 2,160 repaired a day
+```
+**What the person reads** matters a lot:
+
+| Bad | Good |
+|---|---|
+| "Your content was removed. Violation of rules" | "We removed your message from 14:02, because it looks like a threat (rule 2.1). If this is wrong, press here. A person answers until tomorrow" |
+
+The good text does not name the word that caused it. But it names the message, the rule, the way and the time.
+
+**Why complaints are the best data.** They are exactly the cases where the machine was sure *and* wrong. The training needs these most. 2,160 per day are more useful than 100,000 easy examples.
+
+**Who does not complain?** Only 3% do. In a random sample, we find that people who write in small languages complain much less, although we are wrong there more often. So the number of complaints says nothing about fairness. Only a sample does.
+
 ## Failures {must|2}
 | What fails | What happens | What we do |
 |---|---|---|
@@ -199,6 +314,46 @@ Interviewers at large companies ask about this, and many candidates have nothing
 | Large model is slow | 2% wait | Show the message for mild kinds, hold it for serious ones |
 | A new version blocks too much | Many angry users | Release to 1%, compare the number of blocks, back with one click |
 | Too few people | Cases wait for days | Order by damage and not by time |
+
+## One bad release, hour by hour {must|4}
+@story The word "shoot"
+A new small model finds 2 points more threats. It passes all tests. On Friday at 10:00 it gets all traffic. Invented for practice.
+@end
+
+| Time | What happens | What we see |
+|---|---|---|
+| 10:00 | New model for all | Messages that go to step two: from 2.0 to 2.3% |
+| 11:00 | Queue of the large model grows, checks take 4 seconds | Users say: "Messages are slow" |
+| 13:00 | Photographers write: "The shoot is at 5", "I will shoot you on Sunday" | Blocks in the group "photography": 40 times the normal |
+| 15:00 | Complaints: 3 times the normal | The dashboard shows only the total: +20% |
+| 17:30 | A journalist writes about it | Everybody sees it |
+| 17:50 | Back to the old model | One click |
+
+**Why did the tests pass?** The test set had 10,000 harmless messages, but almost none from photographers. The average was fine.
+
+```text file="What was changed"
+1. Compare on real traffic     The new model runs beside the old one for a day, without any effect.
+                               Look only at messages where they differ: 14,000 of 200 million
+2. Group them by topic         "photography: 3,100 new blocks" stands out in one minute
+3. 1% for a day, then 10%      The queue problem of 11:00 would have been small
+4. Alarm for each group        Not only the total
+```
+Point 1 is the important one. The difference between two versions on *real* messages shows in an hour what no test set contains.
+
+## How do you know that it works? {must|3}
+| Number | Why |
+|---|---|
+| How many people *saw* harmful content (per 10,000 views) | The real goal. A message that is removed after 100,000 views is a failure, although it was "found" |
+| Found by us before anybody reported it | Shows if we lead or follow |
+| Wrong blocks, by language and group | Fairness |
+| Time until the reaction, for the worst kinds | Minutes count for threats |
+| Complaints that were right | Quality of the machine |
+| How the people in the team are | Sick days, how many leave. Without them, nothing works |
+
+"Number of removed messages" is missing on purpose. It rises when there is more harm, *and* when we are too strict.
+
+### Rolling it out
+Each new rule begins by only counting. After a week, people look at 500 cases that it would have hit. Then it sends cases to people. Only when over 95% are right may the machine act alone.
 
 ## Your turn: review this design {must|4}
 A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.
@@ -268,6 +423,19 @@ Only the small model, in 10 ms, and stricter than usual, because a comment under
 @end
 @q How do you know if the system is unfair to a group?
 Compare the false alarms by dialect, language and topic. It is known that some systems block words which a group uses for itself. Take 500 harmless messages of each group and look at how many are blocked.
+@end
+
+@q How do you handle voice messages?
+Make text from them first, and check the text as usual. It costs more, so first the cheap signs: new account, many receivers, reports. Tone matters too: the same words can be a joke or a threat. If the case is unclear, a person listens.
+@end
+@q The police ask for data about a user.
+That is a process with lawyers and not a function for engineers. The system must be able to store one case completely, so that nothing is lost, and show who has looked at it. Everything else is decided by the legal team.
+@end
+@q Can users set their own limits?
+For mild kinds, yes: "hide rude words" for me. For serious kinds, no. This is a good way to make fewer wrong decisions for everybody: many conflicts are only about taste.
+@end
+@q How do you protect children in the app?
+Other limits for accounts of young people: no messages from strangers, stricter checks, quick way to a trained person. Signs of contact by adults have the highest priority of the whole system. Details belong to specialists, and I would say that openly.
 @end
 
 ## How answers differ by level {extra|2}

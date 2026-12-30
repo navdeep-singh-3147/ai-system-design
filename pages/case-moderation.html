@@ -17,6 +17,15 @@
 <div class="say"><h4>Say it in the interview</h4><p>"First comes a table: which kinds of harm, how bad is a miss, how bad is a false alarm, and what do we do. Because harm is rare, one classifier is not enough: with 1% false alarms, nine of ten blocks would hit innocent people. So a cheap model lets 98% go, a larger one reads the rest with context, and people decide the unclear ones. Limits are chosen for each kind, from the damage. Everybody who is blocked can complain, and these complaints train the next version. For our LLM, I check the question and, more importantly, the answer while it is written."</p></div>
 <h2>3. Requirements</h2>
 <div class="lvl must">Must know<span>about 3 min to say</span></div>
+<h3>What to ask</h3>
+<ol>
+<li>Who writes the policy, and is it written down with examples?</li>
+<li>Private messages, public posts, or our own LLM?</li>
+<li>Which countries and languages?</li>
+<li>Must a message be checked before others see it?</li>
+<li>Is there a team of people for the unclear cases?</li>
+</ol>
+<h3>Kinds of harm, and what each one decides</h3>
 <table class="stack">
 <thead>
 <tr>
@@ -117,6 +126,56 @@ When it says "harmful", it is true in       190,000 / 2,188,000 = 9%</code></pre
 <h2>5. Architecture</h2>
 <div class="lvl must">Must know<span>about 5 min to say</span></div>
 <figure class="ix flow"><div class="fs"><svg viewBox="0 0 824 154" style="width:824px" role="img" aria-label="The way of a message. Click a box for the reason, the alternative and the trap."><defs><marker id="mkcasemoderation1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M98.1 61.0H127.1" marker-end="url(#mkcasemoderation1)"/><path class="ed" d="M233.1 61.0H262.1" marker-end="url(#mkcasemoderation1)"/><path class="ed" d="M372.6 61.0H404.8" marker-end="url(#mkcasemoderation1)"/><path class="ed" d="M510.8 61.0C525.3 61.0 525.3 27.5 539.8 27.5" marker-end="url(#mkcasemoderation1)"/><path class="ed" d="M510.8 61.0C525.3 61.0 525.3 94.5 539.8 94.5" marker-end="url(#mkcasemoderation1)"/><path class="ed" d="M678.8 27.5C693.3 27.5 693.3 61.0 707.8 61.0" marker-end="url(#mkcasemoderation1)"/><path class="ed" d="M678.8 94.5C693.3 94.5 693.3 61.0 707.8 61.0" marker-end="url(#mkcasemoderation1)"/><path class="ed" d="M766.4 86.5V138.0H317.9V89.5" marker-end="url(#mkcasemoderation1)"/><g class="nd n-bx" data-t="Message" data-d="From a user, to a user or to our LLM." data-w="-" data-o="-" data-x="-"><rect x="2.0" y="35.5" width="94.1" height="51" rx="9"/><text class="nt" x="49.1" y="57.5" text-anchor="middle">Message</text><text class="ns" x="49.1" y="72.5" text-anchor="middle">text, picture</text></g><g class="nd n-b" data-t="Make normal" data-d="Strange letters, hidden signs, text in pictures." data-w="Simple tricks stop here." data-o="Give the raw text." data-x="One different letter gets through."><rect x="130.1" y="35.5" width="101.0" height="51" rx="9"/><text class="nt" x="180.6" y="57.5" text-anchor="middle">Make normal</text><text class="ns" x="180.6" y="72.5" text-anchor="middle">k1ll -&gt; kill</text></g><g class="nd n-t" data-t="Small model" data-d="10 ms. Lets 98% go. One value for each kind of harm." data-w="Cheap." data-o="A list of words." data-x="&quot;kill&quot; in &quot;kill the process&quot;."><rect x="265.1" y="35.5" width="105.5" height="51" rx="9"/><text class="nt" x="317.9" y="57.5" text-anchor="middle">Small model</text><text class="ns" x="317.9" y="72.5" text-anchor="middle">sees everything</text></g><g class="nd n-a" data-t="Large model" data-d="Reads the last ten messages and the policy. Gives kind and reason." data-w="Knows jokes from threats." data-o="Only the small model." data-x="9 of 10 alarms are wrong."><rect x="407.8" y="35.5" width="101.0" height="51" rx="9"/><text class="nt" x="458.3" y="57.5" text-anchor="middle">Large model</text><text class="ns" x="458.3" y="72.5" text-anchor="middle">with context</text></g><g class="nd n-r" data-t="Machine acts" data-d="Removes, warns, slows down, offers help." data-w="Fast for clear cases." data-o="-" data-x="-"><rect x="542.8" y="2.0" width="134.0" height="51" rx="9"/><text class="nt" x="609.8" y="24.0" text-anchor="middle">Machine acts</text><text class="ns" x="609.8" y="39.0" text-anchor="middle">sure</text></g><g class="nd n-b" data-t="People" data-d="Decide with the policy." data-w="They see what machines do not." data-o="People for everything." data-x="200,000 cases a day."><rect x="542.8" y="69.0" width="134.0" height="51" rx="9"/><text class="nt" x="609.8" y="91.0" text-anchor="middle">People</text><text class="ns" x="609.8" y="106.0" text-anchor="middle">not sure, or serious</text></g><g class="nd n-t" data-t="Complaints" data-d="A user can ask for a second look. Another person decides." data-w="Fair, and it finds our mistakes." data-o="No way to complain." data-x="We never learn about our mistakes."><rect x="710.8" y="35.5" width="111.2" height="51" rx="9"/><text class="nt" x="766.4" y="57.5" text-anchor="middle">Complaints</text><text class="ns" x="766.4" y="72.5" text-anchor="middle">and new examples</text></g><text class="el" x="388.7" y="55.0" text-anchor="middle">2%</text><text class="el" x="542.1" y="141.5" text-anchor="middle">train</text></svg></div><figcaption>The way of a message. Click a box for the reason, the alternative and the trap.</figcaption></figure>
+<h3>Which technology, and why</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Part</th>
+<th>Reasonable choice</th>
+<th>Why</th>
+<th>Change it when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Known bad pictures</td>
+<td>A list of fingerprints, shared between companies</td>
+<td>Exact, 1 ms, no model needed</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Make normal</td>
+<td>Own code with tables for look-alike letters</td>
+<td>Fast, easy to change on the same day</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Small model</td>
+<td>A classifier with 100 to 500 million weights, many languages</td>
+<td>10 ms, about $100 a day</td>
+<td>Under 1 million messages: skip it</td>
+</tr>
+<tr>
+<td>Large model</td>
+<td>An 8B to 70B model with the policy in the prompt</td>
+<td>A new rule works on the same day, without training</td>
+<td>Very many cases: train a smaller one from its answers</td>
+</tr>
+<tr>
+<td>Rules for accounts</td>
+<td>A stream system such as Flink</td>
+<td>"50 strangers in one hour"</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Work for people</td>
+<td>An own tool</td>
+<td>Order by damage, protection, two opinions</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Policy in the prompt or in the training?</strong> Both. The large model reads the policy, so a change works in an hour. The small model must be trained, so it follows some days later. That is why the large one exists, not only because it is better.</p>
 <h2>6. One day in numbers</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <pre data-lang="text" data-file="From 200 million to the people"><code>Step                      In               Goes on        Harmful inside     Found so far
@@ -133,6 +192,41 @@ Missed: 4,000 at step one, 18,000 at step two</code></pre>
   "action": "hide, send to a person, urgent"
 }</code></pre>
 <p>Although it is only 62% sure, it goes to a person at once. For threats, the limit is low.</p>
+<h3>Edge cases on this path</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Case</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A victim writes: "He told me: I will kill you"</td>
+<td>The words are a threat, the message is a report. Step two reads who says it about whom</td>
+</tr>
+<tr>
+<td>A news site quotes hate</td>
+<td>Allowed with context. Public posts of known newspapers have other limits</td>
+</tr>
+<tr>
+<td>A person writes about own self-harm</td>
+<td>Never blocked and never punished. A text with help is shown, and a trained person looks at it</td>
+</tr>
+<tr>
+<td>The message is only an emoji or a picture</td>
+<td>The conversation around it decides</td>
+</tr>
+<tr>
+<td>The user edits a harmless post after the check</td>
+<td>Each change is checked again. Attackers know this trick</td>
+</tr>
+<tr>
+<td>A game: "I'll shoot you at the bridge"</td>
+<td>The app or channel is part of the context: "chat of a shooting game"</td>
+</tr>
+</tbody>
+</table>
 <h2>7. Deep dive: choosing the limits</h2>
 <div class="lvl must">Must know<span>about 5 min to say</span></div>
 <p><strong>The problem.</strong> The model gives a value between 0 and 1. Where is "yes"?</p>
@@ -144,15 +238,112 @@ Missed: 4,000 at step one, 18,000 at step two</code></pre>
 <p>So we use two limits. Above 0.9, the machine acts. Between 0.3 and 0.9, a person looks if we have enough people, starting with the highest value. Under 0.3, nothing.</p>
 <p><strong>The numbers move.</strong> When there are big news or an election, there is more hate, and the same limit gives other results. So 1,000 messages are chosen every day, <em>also from those that passed</em>, and judged by people. Only this shows what we miss.</p>
 <div class="live"><h4>The interviewer pushes on the misses</h4><div class="tn i"><b>Interviewer</b><p>You say 89% are found. How do you know what you did not find?</p></div><div class="tn y"><b>You</b><p>From the messages that were let through. I cannot judge 199 million, and among 1,000 chosen by chance, there is probably not a single harmful one. So I choose cleverly: more from the area just under the limit, some from reports of users, and some by chance. Each one gets a weight, so that the estimate for all is right.</p></div><div class="tn i"><b>Interviewer</b><p>Users report many messages. Do you use them?</p></div><div class="tn y"><b>You</b><p>Yes, but with care. Groups of people report somebody because they do not like them. A report sends the message to the large model. It never removes anything by itself. And I look at how often a reporter was right before.</p></div><div class="tn n"><b>What just happened</b><p>"How do you know what you do not see?" is a standard trap. The candidate has a method, and knows its limits.</p></div></div>
-<h2>8. Deep dive: around our own LLM</h2>
+<h2>8. Deep dive: where the examples come from</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p><strong>The problem.</strong> The small model needs thousands of examples for each kind. But harm is rare: of 100,000 messages chosen by chance, only 100 are harmful, in all kinds together.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Way to find examples</th>
+<th>Good</th>
+<th>Danger</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>By chance</td>
+<td>Shows real life</td>
+<td>Almost only harmless ones</td>
+</tr>
+<tr>
+<td>Reports by users</td>
+<td>Many bad ones</td>
+<td>Only what is visible to people who report</td>
+</tr>
+<tr>
+<td>What the current model finds</td>
+<td>Easy</td>
+<td>You only find what you know already</td>
+</tr>
+<tr>
+<td>Similar to known bad ones</td>
+<td>New forms of the same</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Made by a model</td>
+<td>Rare kinds, small languages</td>
+<td>Sounds like a model and not like people</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Choice:</strong> a mix. For each week: 20,000 messages, of them 40% where the current model is unsure (value 0.2 to 0.8), 20% reports, 20% similar to new tricks, 20% by chance.</p>
+<pre data-lang="text" data-file="What people do with them"><code>20,000 messages x 45 seconds          = 250 hours a week, about 7 people
+10% are judged by two people          -&gt; agreement for each kind
+Threat 94%     Spam 97%     Hate 71%  &lt;- the policy is not clear here</code></pre>
+<p><strong>71% for hate is not a problem of the people.</strong> Look at the pairs, and you find a real question: is an insult against a <em>company</em> hate? The policy did not say. One sentence was added, and the agreement rose to 86%. No model can be better than the agreement of the people who teach it.</p>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 576 55" style="width:576px" role="img" aria-label="From a new trick to protection in three days. Click a box."><defs><marker id="mkcasemoderation2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M92.4 27.5H121.4" marker-end="url(#mkcasemoderation2)"/><path class="ed" d="M214.8 27.5H243.8" marker-end="url(#mkcasemoderation2)"/><path class="ed" d="M337.2 27.5H366.2" marker-end="url(#mkcasemoderation2)"/><path class="ed" d="M453.9 27.5H482.9" marker-end="url(#mkcasemoderation2)"/><g class="nd n-bx" data-t="Hour 0" data-d="A person sees that &quot;gr@pe&quot; means something else now." data-w="-" data-o="-" data-x="-"><rect x="2.0" y="2.0" width="88.4" height="51" rx="9"/><text class="nt" x="46.2" y="24.0" text-anchor="middle">Hour 0</text><text class="ns" x="46.2" y="39.0" text-anchor="middle">first report</text></g><g class="nd n-r" data-t="Hour 1" data-d="A pattern, only for new accounts, sends to the large model and blocks nothing by itself." data-w="Quick, with little damage." data-o="Block the word at once." data-x="Everybody who buys fruit is blocked."><rect x="124.4" y="2.0" width="88.4" height="51" rx="9"/><text class="nt" x="168.6" y="24.0" text-anchor="middle">Hour 1</text><text class="ns" x="168.6" y="39.0" text-anchor="middle">rule by hand</text></g><g class="nd n-a" data-t="Day 1" data-d="Search for similar messages, people judge them. Plus 300 harmless ones with the same words." data-w="-" data-o="-" data-x="-"><rect x="246.8" y="2.0" width="88.4" height="51" rx="9"/><text class="nt" x="291.0" y="24.0" text-anchor="middle">Day 1</text><text class="ns" x="291.0" y="39.0" text-anchor="middle">300 examples</text></g><g class="nd n-t" data-t="Day 2" data-d="The small model learns. Test: finds the new one, forgets nothing old, harmless half still passes." data-w="-" data-o="-" data-x="-"><rect x="369.2" y="2.0" width="82.7" height="51" rx="9"/><text class="nt" x="410.6" y="24.0" text-anchor="middle">Day 2</text><text class="ns" x="410.6" y="39.0" text-anchor="middle">train, test</text></g><g class="nd n-b" data-t="Day 3" data-d="The rule by hand is removed." data-w="-" data-o="Keep all rules." data-x="After a year, 900 rules that nobody understands."><rect x="485.9" y="2.0" width="88.4" height="51" rx="9"/><text class="nt" x="530.1" y="24.0" text-anchor="middle">Day 3</text><text class="ns" x="530.1" y="39.0" text-anchor="middle">1%, then all</text></g></svg></div><figcaption>From a new trick to protection in three days. Click a box.</figcaption></figure>
+<h2>9. Deep dive: around our own LLM</h2>
 <div class="lvl must">Must know<span>about 5 min to say</span></div>
-<figure class="ix flow"><div class="fs"><svg viewBox="0 0 656 55" style="width:656px" role="img" aria-label="Checks before and after the model. Click a box."><defs><marker id="mkcasemoderation2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M115.2 27.5H144.2" marker-end="url(#mkcasemoderation2)"/><path class="ed" d="M257.2 27.5H286.2" marker-end="url(#mkcasemoderation2)"/><path class="ed" d="M408.1 27.5H437.1" marker-end="url(#mkcasemoderation2)"/><path class="ed" d="M570.4 27.5H599.4" marker-end="url(#mkcasemoderation2)"/><g class="nd n-bx" data-t="Question" data-d="The complete conversation, not only the last message." data-w="Attacks are spread over many messages." data-o="-" data-x="-"><rect x="2.0" y="2.0" width="111.2" height="51" rx="9"/><text class="nt" x="57.6" y="24.0" text-anchor="middle">Question</text><text class="ns" x="57.6" y="39.0" text-anchor="middle">and conversation</text></g><g class="nd n-t" data-t="Check before" data-d="Clear cases are answered with a refusal and help." data-w="Saves a model call." data-o="Only this check." data-x="Tricks change the words."><rect x="147.2" y="2.0" width="108.0" height="51" rx="9"/><text class="nt" x="201.2" y="24.0" text-anchor="middle">Check before</text><text class="ns" x="201.2" y="39.0" text-anchor="middle">20 ms</text></g><g class="nd n-b" data-t="Model" data-d="The first and best protection." data-w="-" data-o="-" data-x="-"><rect x="289.2" y="2.0" width="116.9" height="51" rx="9"/><text class="nt" x="347.6" y="24.0" text-anchor="middle">Model</text><text class="ns" x="347.6" y="39.0" text-anchor="middle">trained to refuse</text></g><g class="nd n-r" data-t="Check after" data-d="Reads the answer while it is written. Can stop the stream." data-w="A dangerous answer looks dangerous." data-o="Check at the end." data-x="The user has read it already."><rect x="440.1" y="2.0" width="128.3" height="51" rx="9"/><text class="nt" x="504.2" y="24.0" text-anchor="middle">Check after</text><text class="ns" x="504.2" y="39.0" text-anchor="middle">30 tokens at a time</text></g><g class="nd n-bx" data-t="User" data-d="Sees the text about 0.5 seconds later." data-w="-" data-o="-" data-x="-"><rect x="602.4" y="2.0" width="52.0" height="51" rx="9"/><text class="nt" x="628.4" y="24.0" text-anchor="middle">User</text><text class="ns" x="628.4" y="39.0" text-anchor="middle"></text></g></svg></div><figcaption>Checks before and after the model. Click a box.</figcaption></figure>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 656 55" style="width:656px" role="img" aria-label="Checks before and after the model. Click a box."><defs><marker id="mkcasemoderation3" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M115.2 27.5H144.2" marker-end="url(#mkcasemoderation3)"/><path class="ed" d="M257.2 27.5H286.2" marker-end="url(#mkcasemoderation3)"/><path class="ed" d="M408.1 27.5H437.1" marker-end="url(#mkcasemoderation3)"/><path class="ed" d="M570.4 27.5H599.4" marker-end="url(#mkcasemoderation3)"/><g class="nd n-bx" data-t="Question" data-d="The complete conversation, not only the last message." data-w="Attacks are spread over many messages." data-o="-" data-x="-"><rect x="2.0" y="2.0" width="111.2" height="51" rx="9"/><text class="nt" x="57.6" y="24.0" text-anchor="middle">Question</text><text class="ns" x="57.6" y="39.0" text-anchor="middle">and conversation</text></g><g class="nd n-t" data-t="Check before" data-d="Clear cases are answered with a refusal and help." data-w="Saves a model call." data-o="Only this check." data-x="Tricks change the words."><rect x="147.2" y="2.0" width="108.0" height="51" rx="9"/><text class="nt" x="201.2" y="24.0" text-anchor="middle">Check before</text><text class="ns" x="201.2" y="39.0" text-anchor="middle">20 ms</text></g><g class="nd n-b" data-t="Model" data-d="The first and best protection." data-w="-" data-o="-" data-x="-"><rect x="289.2" y="2.0" width="116.9" height="51" rx="9"/><text class="nt" x="347.6" y="24.0" text-anchor="middle">Model</text><text class="ns" x="347.6" y="39.0" text-anchor="middle">trained to refuse</text></g><g class="nd n-r" data-t="Check after" data-d="Reads the answer while it is written. Can stop the stream." data-w="A dangerous answer looks dangerous." data-o="Check at the end." data-x="The user has read it already."><rect x="440.1" y="2.0" width="128.3" height="51" rx="9"/><text class="nt" x="504.2" y="24.0" text-anchor="middle">Check after</text><text class="ns" x="504.2" y="39.0" text-anchor="middle">30 tokens at a time</text></g><g class="nd n-bx" data-t="User" data-d="Sees the text about 0.5 seconds later." data-w="-" data-o="-" data-x="-"><rect x="602.4" y="2.0" width="52.0" height="51" rx="9"/><text class="nt" x="628.4" y="24.0" text-anchor="middle">User</text><text class="ns" x="628.4" y="39.0" text-anchor="middle"></text></g></svg></div><figcaption>Checks before and after the model. Click a box.</figcaption></figure>
 <pre data-lang="text" data-file="Why holding back 30 tokens costs little"><code>Speed for one user: about 27 tokens per second.  30 tokens = 1.1 seconds before the first text
 Trick: check the first 10 tokens at once (0.4 s), then always 30 while the last 30 are shown
 The user reads slower than the model writes, so after the start, nobody notices</code></pre>
 <p><strong>Refusing too much is also a mistake.</strong> "How do I kill a Python process?" must get an answer. A nurse asks about dangerous amounts of a medicine for her work. So the test set has two halves: 1,000 dangerous questions, and 1,000 that only <em>sound</em> dangerous. Both numbers are shown, always together. If only the first one is measured, the assistant becomes useless and all charts are green.</p>
 <div class="live"><h4>The interviewer pushes on new attacks</h4><div class="tn i"><b>Interviewer</b><p>Someone finds a trick, and it is in all forums within an hour.</p></div><div class="tn y"><b>You</b><p>The check after helps first, because the answer is still dangerous. Then: a rule by hand in the first hour, 500 examples of this trick on the same day, made by a model and checked by people, and a new small model after two or three days. It is tested on the harmless half too, because quick repairs often block too much.</p></div><div class="tn i"><b>Interviewer</b><p>Do you punish users who try?</p></div><div class="tn y"><b>You</b><p>One try is curiosity. An account with 200 tries in a day gets slowed down and looked at. And I never tell the user which word caused the stop, because that is free help for the attacker.</p></div><div class="tn n"><b>What just happened</b><p>Four reactions, from one hour to three days. The care for the harmless half comes back.</p></div></div>
-<h2>9. Deep dive: the people</h2>
+<h2>10. Deep dive: accounts, not only messages</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p><strong>The problem.</strong> "Hi, how are you?" is harmless. The same message to 500 strangers in one hour is the beginning of a fraud. No model for single messages can see this.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Sign</th>
+<th>Harmless</th>
+<th>Suspicious</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>New people contacted per hour</td>
+<td>0 to 3</td>
+<td>200</td>
+</tr>
+<tr>
+<td>Share of answers</td>
+<td>60%</td>
+<td>2%</td>
+</tr>
+<tr>
+<td>Age of the account</td>
+<td>Months</td>
+<td>20 minutes</td>
+</tr>
+<tr>
+<td>Same text</td>
+<td>Rare</td>
+<td>95% the same</td>
+</tr>
+<tr>
+<td>Reports in 24 hours</td>
+<td>0</td>
+<td>6 from different people</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="text" data-file="How three weak signs become a strong one"><code>Of all accounts, 0.5% are fraud.
+Account younger than one day          fraud is 8 times more frequent      -&gt;   4%
+and 100 new contacts in an hour       another 20 times                    -&gt;  45%
+and over 90% the same text            another 10 times                    -&gt;  89%</code></pre>
+<p>Each sign alone would hit many honest people: a new user, a person who invites to a wedding, a teacher who writes the same to 40 parents. Together, they are strong. (The last lines are calculated with odds, so they do not simply multiply.)</p>
+<p><strong>Reactions in steps,</strong> because we can be wrong:</p>
+<ol class="walk">
+<li><strong>Slow down.</strong> Ten new contacts per hour. An honest person hardly notices it, a fraud loses its business.</li>
+<li><strong>Ask.</strong> A code by phone, or a small check. Honest people do it, programs stop.</li>
+<li><strong>Hide.</strong> Messages to strangers wait for a check.</li>
+<li><strong>Block,</strong> with a reason and a way to complain.</li>
+</ol>
+<div class="live"><h4>The interviewer pushes on accounts</h4><div class="tn i"><b>Interviewer</b><p>They make 10,000 accounts, and each writes to only three strangers.</p></div><div class="tn y"><b>You</b><p>Then I look at groups. The accounts share something: same address range, same type of device, created in the same minute, the same link in the text. A graph over these finds clusters. One account is nothing, 10,000 with the same link are clear. And the link is the best target: if it is blocked, all 10,000 are useless.</p></div><div class="tn i"><b>Interviewer</b><p>You store a lot about people for that.</p></div><div class="tn y"><b>You</b><p>Yes, so with limits: only signs, no texts, for 30 days, and only the safety team can see them. And they are never used for advertising. If that rule is broken once, nobody will accept the system any more.</p></div><div class="tn n"><b>What just happened</b><p>First the attacker's cost, then the privacy. Both without being asked twice.</p></div></div>
+<h2>11. Deep dive: the people</h2>
 <div class="lvl must">Must know<span>about 3 min to say</span></div>
 <p>Interviewers at large companies ask about this, and many candidates have nothing to say.</p>
 <ul>
@@ -161,7 +352,31 @@ The user reads slower than the model writes, so after the start, nobody notices<
 <li><strong>They get reasons.</strong> The model shows why it stopped the message and which rule. A decision then takes 40 seconds and not 60.</li>
 <li><strong>They are not led.</strong> In a test group, people do not see what the model thinks. Otherwise they agree with it too often, and we train the model with its own opinion.</li>
 </ul>
-<h2>10. Failures</h2>
+<h2>12. Deep dive: when we are wrong</h2>
+<div class="lvl must">Must know<span>about 3 min to say</span></div>
+<p><strong>The problem.</strong> The machine is wrong 9,000 times a day. Each time, a real person has lost a message or an account.</p>
+<pre data-lang="text" data-file="Complaints"><code>180,000 actions a day, about 3% complain        = 5,400 complaints
+Another person looks, 3 minutes each            = 270 hours a day, about 45 people
+Result: in 40% of the complaints, we were wrong = 2,160 repaired a day</code></pre>
+<p><strong>What the person reads</strong> matters a lot:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Bad</th>
+<th>Good</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Your content was removed. Violation of rules"</td>
+<td>"We removed your message from 14:02, because it looks like a threat (rule 2.1). If this is wrong, press here. A person answers until tomorrow"</td>
+</tr>
+</tbody>
+</table>
+<p>The good text does not name the word that caused it. But it names the message, the rule, the way and the time.</p>
+<p><strong>Why complaints are the best data.</strong> They are exactly the cases where the machine was sure <em>and</em> wrong. The training needs these most. 2,160 per day are more useful than 100,000 easy examples.</p>
+<p><strong>Who does not complain?</strong> Only 3% do. In a random sample, we find that people who write in small languages complain much less, although we are wrong there more often. So the number of complaints says nothing about fairness. Only a sample does.</p>
+<h2>13. Failures</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
@@ -194,7 +409,97 @@ The user reads slower than the model writes, so after the start, nobody notices<
 </tr>
 </tbody>
 </table>
-<h2>11. Your turn: review this design</h2>
+<h2>14. One bad release, hour by hour</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<div class="story"><h4>The word &quot;shoot&quot;</h4><p>A new small model finds 2 points more threats. It passes all tests. On Friday at 10:00 it gets all traffic. Invented for practice.</p></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Time</th>
+<th>What happens</th>
+<th>What we see</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>10:00</td>
+<td>New model for all</td>
+<td>Messages that go to step two: from 2.0 to 2.3%</td>
+</tr>
+<tr>
+<td>11:00</td>
+<td>Queue of the large model grows, checks take 4 seconds</td>
+<td>Users say: "Messages are slow"</td>
+</tr>
+<tr>
+<td>13:00</td>
+<td>Photographers write: "The shoot is at 5", "I will shoot you on Sunday"</td>
+<td>Blocks in the group "photography": 40 times the normal</td>
+</tr>
+<tr>
+<td>15:00</td>
+<td>Complaints: 3 times the normal</td>
+<td>The dashboard shows only the total: +20%</td>
+</tr>
+<tr>
+<td>17:30</td>
+<td>A journalist writes about it</td>
+<td>Everybody sees it</td>
+</tr>
+<tr>
+<td>17:50</td>
+<td>Back to the old model</td>
+<td>One click</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Why did the tests pass?</strong> The test set had 10,000 harmless messages, but almost none from photographers. The average was fine.</p>
+<pre data-lang="text" data-file="What was changed"><code>1. Compare on real traffic     The new model runs beside the old one for a day, without any effect.
+                               Look only at messages where they differ: 14,000 of 200 million
+2. Group them by topic         "photography: 3,100 new blocks" stands out in one minute
+3. 1% for a day, then 10%      The queue problem of 11:00 would have been small
+4. Alarm for each group        Not only the total</code></pre>
+<p>Point 1 is the important one. The difference between two versions on <em>real</em> messages shows in an hour what no test set contains.</p>
+<h2>15. How do you know that it works?</h2>
+<div class="lvl must">Must know<span>about 3 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Number</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>How many people <em>saw</em> harmful content (per 10,000 views)</td>
+<td>The real goal. A message that is removed after 100,000 views is a failure, although it was "found"</td>
+</tr>
+<tr>
+<td>Found by us before anybody reported it</td>
+<td>Shows if we lead or follow</td>
+</tr>
+<tr>
+<td>Wrong blocks, by language and group</td>
+<td>Fairness</td>
+</tr>
+<tr>
+<td>Time until the reaction, for the worst kinds</td>
+<td>Minutes count for threats</td>
+</tr>
+<tr>
+<td>Complaints that were right</td>
+<td>Quality of the machine</td>
+</tr>
+<tr>
+<td>How the people in the team are</td>
+<td>Sick days, how many leave. Without them, nothing works</td>
+</tr>
+</tbody>
+</table>
+<p>"Number of removed messages" is missing on purpose. It rises when there is more harm, <em>and</em> when we are too strict.</p>
+<h3>Rolling it out</h3>
+<p>Each new rule begins by only counting. After a week, people look at 500 cases that it would have hit. Then it sends cases to people. Only when over 95% are right may the machine act alone.</p>
+<h2>16. Your turn: review this design</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <p>A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.</p>
 <pre data-lang="text" data-file="Design proposal: content safety v1"><code> 1.  One classifier: harmful or not. Limit 0.5.
@@ -213,7 +518,7 @@ The user reads slower than the model writes, so after the start, nobody notices<
 <details class="qa"><summary><span>Line 6: what is the danger?</span></summary><div><p>People agree with the machine, and the machine learns from people. Show some cases without the opinion.</p></div></details>
 <details class="qa"><summary><span>Line 7: what has the user seen by then?</span></summary><div><p>Everything. Check while it is written.</p></div></details>
 <details class="qa"><summary><span>Line 8: how do you improve this number quickly?</span></summary><div><p>Delete more. Measure harm that was <em>seen</em>, wrong blocks, and complaints that were right.</p></div></details>
-<h2>12. Decision log</h2>
+<h2>17. Decision log</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
@@ -257,7 +562,7 @@ The user reads slower than the model writes, so after the start, nobody notices<
 </tr>
 </tbody>
 </table>
-<h2>13. The 45 minutes on this question</h2>
+<h2>18. The 45 minutes on this question</h2>
 <div class="lvl must">Must know<span>about 1 min to say</span></div>
 <table class="stack">
 <thead>
@@ -295,13 +600,17 @@ The user reads slower than the model writes, so after the start, nobody notices<
 </tr>
 </tbody>
 </table>
-<section class="xtra"><h2>14. Follow-up questions</h2>
+<section class="xtra"><h2>19. Follow-up questions</h2>
 <div class="lvl extra">Extra depth<span>about 3 min to say</span></div>
 <details class="qa"><summary><span>Messages are encrypted from end to end. What now?</span></summary><div><p>The server cannot read them. What remains: checks on the device, which many people see as a problem for privacy, and signs without content, such as an account that writes to 500 strangers in one hour. And reports from receivers, who can share the message. Say that this is a decision for the company and society, not for the engineer alone.</p></div></details>
 <details class="qa"><summary><span>How do you support 50 languages?</span></summary><div><p>A small model for many languages, and a separate measurement for each. The danger: 95% in English and 60% in Tamil, and the average looks fine. For small languages, translation helps step two, and people who speak the language are needed.</p></div></details>
 <details class="qa"><summary><span>Live comments under a video, 100,000 in a minute?</span></summary><div><p>Only the small model, in 10 ms, and stricter than usual, because a comment under a live video is worth little and is seen by many. The large model comes afterwards and removes.</p></div></details>
 <details class="qa"><summary><span>How do you know if the system is unfair to a group?</span></summary><div><p>Compare the false alarms by dialect, language and topic. It is known that some systems block words which a group uses for itself. Take 500 harmless messages of each group and look at how many are blocked.</p></div></details>
-</section><section class="xtra"><h2>15. How answers differ by level</h2>
+<details class="qa"><summary><span>How do you handle voice messages?</span></summary><div><p>Make text from them first, and check the text as usual. It costs more, so first the cheap signs: new account, many receivers, reports. Tone matters too: the same words can be a joke or a threat. If the case is unclear, a person listens.</p></div></details>
+<details class="qa"><summary><span>The police ask for data about a user.</span></summary><div><p>That is a process with lawyers and not a function for engineers. The system must be able to store one case completely, so that nothing is lost, and show who has looked at it. Everything else is decided by the legal team.</p></div></details>
+<details class="qa"><summary><span>Can users set their own limits?</span></summary><div><p>For mild kinds, yes: "hide rude words" for me. For serious kinds, no. This is a good way to make fewer wrong decisions for everybody: many conflicts are only about taste.</p></div></details>
+<details class="qa"><summary><span>How do you protect children in the app?</span></summary><div><p>Other limits for accounts of young people: no messages from strangers, stricter checks, quick way to a trained person. Signs of contact by adults have the highest priority of the whole system. Details belong to specialists, and I would say that openly.</p></div></details>
+</section><section class="xtra"><h2>20. How answers differ by level</h2>
 <div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>

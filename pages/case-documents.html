@@ -14,6 +14,16 @@
 <div class="say"><h4>Say it in the interview</h4><p>"Each document is a set of small tasks with a state in the database, so nothing is lost. A small model says what it is, and a larger one fills a fixed form from text and picture and says where each value stands. Then code checks: sums, tax, known supplier, double numbers. From these signs, we calculate how probable a mistake is. If that probability times the amount is worth more than a minute of a person, somebody looks and sees the value next to the place on the page. Each correction is a new test case. The model costs $1,200 a day, the people much more, so quality is the best way to save."</p></div>
 <h2>3. Requirements</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
+<h3>What to ask</h3>
+<ol>
+<li>What happens with the data afterwards? Does somebody read it, or is it paid automatically?</li>
+<li>Which kinds of documents, and how many of each?</li>
+<li>What does a mistake cost?</li>
+<li>How quickly must a page be ready?</li>
+<li>Is there a team today that types this by hand? How good is it?</li>
+</ol>
+<p>The last question gives you the number to beat. People who type all day make about one mistake in 100 fields. "Perfect" is not the comparison.</p>
+<h3>Targets, and what each one decides</h3>
 <table class="stack">
 <thead>
 <tr>
@@ -67,6 +77,56 @@ People see 6% and not 8%                       - $2,670 a day</code></pre>
 <h2>5. Architecture</h2>
 <div class="lvl must">Must know<span>about 5 min to say</span></div>
 <figure class="ix flow"><div class="fs"><svg viewBox="0 0 756 154" style="width:756px" role="img" aria-label="The pipeline. Click a box for the reason, the alternative and the trap."><defs><marker id="mkcasedocuments1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M132.3 61.0H161.3" marker-end="url(#mkcasedocuments1)"/><path class="ed" d="M249.0 61.0H278.0" marker-end="url(#mkcasedocuments1)"/><path class="ed" d="M360.0 61.0H389.0" marker-end="url(#mkcasedocuments1)"/><path class="ed" d="M460.0 61.0H489.0" marker-end="url(#mkcasedocuments1)"/><path class="ed" d="M588.1 61.0C602.6 61.0 602.6 27.5 617.1 27.5" marker-end="url(#mkcasedocuments1)"/><path class="ed" d="M588.1 61.0C602.6 61.0 602.6 94.5 617.1 94.5" marker-end="url(#mkcasedocuments1)"/><path class="ed" d="M687.1 120.0V138.0H319.5V89.5" marker-end="url(#mkcasedocuments1)"/><g class="nd n-bx" data-t="Input" data-d="Stores the original. It never changes." data-w="You can always start again." data-o="Only keep the result." data-x="A mistake cannot be found later."><rect x="2.0" y="35.5" width="128.3" height="51" rx="9"/><text class="nt" x="66.2" y="57.5" text-anchor="middle">Input</text><text class="ns" x="66.2" y="72.5" text-anchor="middle">email, scan, upload</text></g><g class="nd n-b" data-t="Split" data-d="One scan can have five invoices. A small model finds where each begins." data-w="Each kind has its own form." data-o="One file is one document." data-x="Two invoices become one."><rect x="164.3" y="35.5" width="82.7" height="51" rx="9"/><text class="nt" x="205.7" y="57.5" text-anchor="middle">Split</text><text class="ns" x="205.7" y="72.5" text-anchor="middle">pages, kind</text></g><g class="nd n-t" data-t="Extract" data-d="Text and picture to the model. Each value with its place." data-w="Can be checked." data-o="Free text." data-x="Nobody can use it."><rect x="281.0" y="35.5" width="77.0" height="51" rx="9"/><text class="nt" x="319.5" y="57.5" text-anchor="middle">Extract</text><text class="ns" x="319.5" y="72.5" text-anchor="middle">fixed form</text></g><g class="nd n-r" data-t="Checks" data-d="Sums, tax, known supplier, double." data-w="Finds most mistakes for free." data-o="A second model only." data-x="Two models make the same mistake."><rect x="392.0" y="35.5" width="66.0" height="51" rx="9"/><text class="nt" x="425.0" y="57.5" text-anchor="middle">Checks</text><text class="ns" x="425.0" y="72.5" text-anchor="middle">code</text></g><g class="nd n-a" data-t="Decide" data-d="Goes on alone or to a person." data-w="People see only what is worth it." data-o="One limit for all." data-x="Small ones cost time, large ones slip through."><rect x="492.0" y="35.5" width="94.1" height="51" rx="9"/><text class="nt" x="539.0" y="57.5" text-anchor="middle">Decide</text><text class="ns" x="539.0" y="72.5" text-anchor="middle">risk x amount</text></g><g class="nd n-t" data-t="Database" data-d="Each invoice once." data-w="-" data-o="-" data-x="-"><rect x="620.1" y="2.0" width="134.0" height="51" rx="9"/><text class="nt" x="687.1" y="24.0" text-anchor="middle">Database</text><text class="ns" x="687.1" y="39.0" text-anchor="middle">supplier + number</text></g><g class="nd n-b" data-t="Person" data-d="One click for right, or types the right value." data-w="5 to 60 seconds." data-o="Shows the complete page." data-x="They must search."><rect x="620.1" y="69.0" width="134.0" height="51" rx="9"/><text class="nt" x="687.1" y="91.0" text-anchor="middle">Person</text><text class="ns" x="687.1" y="106.0" text-anchor="middle">sees value and place</text></g><text class="el" x="503.3" y="141.5" text-anchor="middle">new examples</text></svg></div><figcaption>The pipeline. Click a box for the reason, the alternative and the trap.</figcaption></figure>
+<h3>Which technology, and why</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Part</th>
+<th>Reasonable choice</th>
+<th>Why</th>
+<th>Change it when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Originals</td>
+<td>File storage, cannot be changed or deleted for 7 years</td>
+<td>Law, and new processing</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Tasks and states</td>
+<td>PostgreSQL with a table of tasks, or Temporal</td>
+<td>2 million small rows a day, transactions</td>
+<td>Ten times more: a queue plus states</td>
+</tr>
+<tr>
+<td>Text and pictures of pages</td>
+<td>pdfium, <button type="button" class="tm" data-n="OCR" data-x="A program that finds the letters in a picture of a page.">OCR</button> for scans, in closed VMs</td>
+<td>Same reasons as in <a href="#case-multimodal">case 13</a></td>
+<td>-</td>
+</tr>
+<tr>
+<td>Extraction</td>
+<td>A large model that sees pictures, with a fixed output form</td>
+<td>5,000 suppliers, 5,000 layouts, no templates</td>
+<td>A kind with millions of pages: own small model</td>
+</tr>
+<tr>
+<td>Checks</td>
+<td>Plain code, one file for each kind of document</td>
+<td>Can be tested and explained</td>
+<td>-</td>
+</tr>
+<tr>
+<td>"How sure?"</td>
+<td>A small classic model (gradient boosting)</td>
+<td>Learns from signs, gives a true probability</td>
+<td>Under 5,000 checked pages: simple rules</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Why not templates?</strong> Ten years ago, people drew boxes for each supplier: "the total is here". That works perfectly until the supplier moves the total by two centimetres. With 5,000 suppliers, somebody repairs templates every day.</p>
 <h2>6. One invoice, start to finish</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <pre data-lang="json" data-file="What the model gives"><code>{
@@ -112,7 +172,59 @@ People see 6% and not 8%                       - $2,670 a day</code></pre>
 </tbody>
 </table>
 <p>A 3 was read as an 8. The sum found it, and the text of the page shows the right value. Code repairs it, marks "repaired", and the invoice goes on. No person was needed.</p>
-<h2>7. Deep dive: how sure are we?</h2>
+<h3>Edge cases on this path</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Case</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>An invoice without a number</td>
+<td>The key is supplier + date + total. And a person looks</td>
+</tr>
+<tr>
+<td>A credit note looks like an invoice</td>
+<td>The kind is part of the form. A minus and a plus mixed up is the most expensive mistake</td>
+</tr>
+<tr>
+<td>Two currencies on one page</td>
+<td>The form asks for the currency of <em>each</em> amount</td>
+</tr>
+<tr>
+<td>"1.250" is 1,250 in Germany and 1.25 in India</td>
+<td>The country of the supplier decides, and the sum proves it</td>
+</tr>
+<tr>
+<td>A handwritten correction on a printed invoice</td>
+<td>The model must report "handwriting near the total". Always a person</td>
+</tr>
+<tr>
+<td>The last page has only advertising</td>
+<td>The kind "nothing here" is a valid result, and not an error</td>
+</tr>
+</tbody>
+</table>
+<p>The fourth row is beautiful in an interview: the text is read perfectly, and the number is wrong by a factor of 1,000. Only the sum of the lines shows which reading is right.</p>
+<h2>7. Deep dive: where does one document end?</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p><strong>The problem.</strong> The post department scans a pile of 60 pages into one file. Inside are 23 invoices, 2 contracts and a birthday card.</p>
+<p>If this step is wrong, everything after it is wrong: page 3 of supplier A is added to supplier B.</p>
+<pre data-lang="text" data-file="Signs for a new document"><code>Sign                                         Page 14      Page 15       Page 16
+"Page 1 of 3" / "2 of 3"                     1 of 2       2 of 2        -
+Another supplier in the head                 Kiran        (none)        Mehta
+Another invoice number                       KP-2207      KP-2207       M-88
+Large title "INVOICE"                        yes          no            yes
+Decision                                     new          belongs to 14   new</code></pre>
+<p>A small model looks at <em>pairs</em> of pages: "Does page 15 belong to page 14?" That is easier than looking at all 60 at once, and it can run 59 times at the same time.</p>
+<p><strong>And then a check that costs nothing:</strong> in each document that was found, does the sum of the lines equal the total? If page 15 was cut off, the lines are missing and the sum does not fit. So the later check also proves the earlier step.</p>
+<pre data-lang="text" data-file="How good must it be?"><code>23 borders, each right in 99%        0.99^23 = 79%      -&gt; every fifth pile has a mistake
+each right in 99.8%                  0.998^23 = 95%</code></pre>
+<p>99% sounds good, and is not good enough here, because one pile needs all borders.</p>
+<div class="live"><h4>The interviewer pushes on the split</h4><div class="tn i"><b>Interviewer</b><p>Why not ask the senders to put a page with a barcode between documents?</p></div><div class="tn y"><b>You</b><p>For our own post department, I would do exactly that. It costs nothing and is 100% right. For documents by email, we cannot. A good engineer first asks if the problem can be removed.</p></div><div class="tn i"><b>Interviewer</b><p>What if the model is unsure about one border?</p></div><div class="tn y"><b>You</b><p>Then I try both. Two versions: pages 14+15 together, and separate. Both go through extraction and the sums. In most cases, only one fits. That costs one more model call, a tenth of a cent, and saves a person's minute.</p></div><div class="tn n"><b>What just happened</b><p>"Try both and let the sum decide" is a strong idea. It uses a cheap check in place of an expensive decision.</p></div></div>
+<h2>8. Deep dive: how sure are we?</h2>
 <div class="lvl must">Must know<span>about 5 min to say</span></div>
 <p><strong>The problem.</strong> 2 million results, and about 3% have a mistake. Which ones?</p>
 <table class="stack">
@@ -160,7 +272,58 @@ over 10%           40,000       31%            fine. If it were 5%, people would
 Amount 43,660,      mistake 0.01%    expected damage 4 rupees        goes on (after the repair, all signs agree)
 Amount 5,000,000,   mistake 0.01%    expected damage 500 rupees      person</code></pre>
 <div class="live"><h4>The interviewer pushes on the misses</h4><div class="tn i"><b>Interviewer</b><p>What about the wrong ones that go through?</p></div><div class="tn y"><b>You</b><p>Every day, 500 finished pages are chosen by chance and checked by a person, although all signs were green. This gives the real number of hidden mistakes in any field. Wrong amounts are only about a tenth of them, because the sums protect them. If it goes from 0.08% to 0.2%, something has changed. Often it is a supplier with a new layout.</p></div><div class="tn i"><b>Interviewer</b><p>500 pages with 0.08%? You will find nothing on most days.</p></div><div class="tn y"><b>You</b><p>Right, 0.4 per day. That is too few to see a change quickly. So I look at the month: 15,000 pages, 12 mistakes expected. And for quick alarms, I use other signs: how many sums do not fit, how many repairs per supplier. They react within an hour.</p></div><div class="tn n"><b>What just happened</b><p>The interviewer caught a weak point, and the candidate calculated it and found a second way. That is exactly how a strong round looks.</p></div></div>
-<h2>8. Deep dive: a pipeline that loses nothing</h2>
+<h3>A look into one decision</h3>
+<pre data-lang="text" data-file="Two pages with the same amount, and different ends"><code>                                    Invoice 1            Invoice 2
+Supplier                            known, 400 before    new
+Scan                                clear PDF            photo, turned
+Sums                                fit                  no lines, only a total
+Total is in the text                yes                  text not readable
+Two readings                        the same             43,660 and 48,660
+-&gt; probability of a mistake         0.01%                22%
+-&gt; amount 43,660, expected damage   4 rupees             9,600 rupees
+-&gt; decision                         goes on              person, sees only the total</code></pre>
+<p>The person sees the small cut with the unclear digit, both proposals as buttons, and needs five seconds.</p>
+<h2>9. Deep dive: does it fit to the order?</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p><strong>The problem.</strong> The data was read perfectly. But is the <em>invoice</em> right? Reading is only half of the work.</p>
+<pre data-lang="text" data-file="Three papers that must fit together"><code>Order              200 boxes at 180        = 36,000      ordered on 2 December
+Delivery           180 boxes               received on 9 December
+Invoice            200 boxes at 180        = 36,000      &lt;- 20 boxes too many</code></pre>
+<p>This is an old idea of accounting, the "three-way match". The model does not decide here. But it helps with the difficult part: <em>which line of the invoice is which line of the order?</em></p>
+<table class="stack">
+<thead>
+<tr>
+<th>Invoice says</th>
+<th>Order says</th>
+<th>Same?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Paper A4, white, 80g, box"</td>
+<td>"Copy paper A4"</td>
+<td>The model says yes, and the price fits</td>
+</tr>
+<tr>
+<td>"Service December"</td>
+<td>"IT support, monthly"</td>
+<td>Probably. A person confirms once, then it is remembered</td>
+</tr>
+<tr>
+<td>"Admin fee 500"</td>
+<td>-</td>
+<td>Not ordered. Question to the buyer</td>
+</tr>
+</tbody>
+</table>
+<p>The result "yes" for a pair is stored for this supplier. Next month, no model is needed. After half a year, 90% of the lines are known pairs.</p>
+<pre data-lang="text" data-file="What is found (invented, one month, 400,000 invoices)"><code>Everything fits                             352,000      paid without a person
+Small difference, under 2% and 500 rupees    21,000      paid, sum is watched
+More on the invoice than delivered           18,000      question to the buyer, with a ready text
+No order found                                9,000      person</code></pre>
+<p>The third line is where the project earns its money. Before, nobody had time to compare 400,000 invoices.</p>
+<div class="live"><h4>The interviewer pushes on fraud</h4><div class="tn i"><b>Interviewer</b><p>Somebody sends a false invoice. It looks perfect.</p></div><div class="tn y"><b>You</b><p>It has no order, so it is not paid automatically. The dangerous one is another: a real supplier, a real order, but <em>a new bank account</em> on the invoice. So the account is never taken from the invoice. It comes from our own data. If they differ, a person calls the supplier, with the number from <em>our</em> system and not from the invoice.</p></div><div class="tn i"><b>Interviewer</b><p>A new supplier with the same bank account as an employee?</p></div><div class="tn y"><b>You</b><p>Code can compare that every night. It is not an AI question at all. But it only works because the data is now clean and complete.</p></div><div class="tn n"><b>What just happened</b><p>The bank account is the most frequent real fraud with invoices. The candidate knows the business, not only the model.</p></div></div>
+<h2>10. Deep dive: a pipeline that loses nothing</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <pre data-lang="text" data-file="The state of a document"><code>document  d-5512     3 pages     state: extracting
   page 1  read ok     extracted ok
@@ -174,7 +337,7 @@ Amount 5,000,000,   mistake 0.01%    expected damage 500 rupees      person</cod
 </ul>
 <p><strong>When a mistake is found later.</strong> In January, you find that dates of one supplier were read as month and day, not day and month. Because originals and versions are stored, you can ask: "all documents of this supplier, made with version 7", and run only these again. Without versions, you would have to do all 60 million pages of the month.</p>
 <div class="live"><h4>The interviewer pushes on the peak</h4><div class="tn i"><b>Interviewer</b><p>On the last day of the month, 8 million pages come.</p></div><div class="tn y"><b>You</b><p>Four times as many. With 56 per second, that is 40 hours. So: more workers, the model service can give us more at night, and an order: invoices with an end date first, old contracts last. I tell the departments in the morning when their documents will be ready. We know this peak a year before, so we can test it in the month before.</p></div><div class="tn i"><b>Interviewer</b><p>One supplier sends a file with 20,000 pages.</p></div><div class="tn y"><b>You</b><p>It would block the queue for everybody. So each supplier has its own row, and the pages of one file are only a part of the work at each moment. Same idea as fair queues in <a href="#case-api">case 11</a>.</p></div><div class="tn n"><b>What just happened</b><p>A known date for the peak, and a fair order. Calm and practical.</p></div></div>
-<h2>9. Deep dive: people as part of the machine</h2>
+<h2>11. Deep dive: people as part of the machine</h2>
 <div class="lvl must">Must know<span>about 3 min to say</span></div>
 <table class="stack">
 <thead>
@@ -205,7 +368,44 @@ Amount 5,000,000,   mistake 0.01%    expected damage 500 rupees      person</cod
 <p>A good screen saves more than a good model: from 60 to 20 seconds on average is a third of the people.</p>
 <p><strong>Corrections are gold.</strong> Each one is a page where the machine was wrong. Every week, they are sorted by supplier and field. "Supplier Mehta: date wrong in 40%." Then one example of Mehta's layout goes into the prompt for this supplier, and the mistake is gone the next day, without training.</p>
 <p><strong>But people make mistakes too,</strong> about 1 in 100. So 2% of their work is checked by a second person, and known pages are mixed in.</p>
-<h2>10. Failures</h2>
+<h2>12. Deep dive: change without fear</h2>
+<div class="lvl must">Must know<span>about 3 min to say</span></div>
+<p><strong>The problem.</strong> In May, the model gets better and the form gets a new field. What happens with the 40 million pages that are already done?</p>
+<pre data-lang="text" data-file="Each result knows how it was made"><code>page p-99120    extracted by: model medium-2026-11, form invoice-v7, checks v31</code></pre>
+<table class="stack">
+<thead>
+<tr>
+<th>Change</th>
+<th>Which old pages are done again?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A better model</td>
+<td>None. They were checked and paid</td>
+</tr>
+<tr>
+<td>A new field "tax number", needed by law from June</td>
+<td>Only invoices from this year, in the night, at the batch price</td>
+</tr>
+<tr>
+<td>A mistake: dates of supplier Mehta were wrong since March</td>
+<td>Supplier = Mehta, version = v7, since March: 2,140 pages</td>
+</tr>
+<tr>
+<td>A new check finds something in old data</td>
+<td>Only the check runs again, without the model. 40 million in an hour</td>
+</tr>
+</tbody>
+</table>
+<p><strong>A result that a person has confirmed is never overwritten by a machine.</strong> If the new model says something else, it becomes a question and not a change.</p>
+<p><strong>Two versions beside each other.</strong> Before a release, 5% of the pages go through both. You only look at pages where they differ:</p>
+<pre data-lang="text" data-file="Old and new on 100,000 pages"><code>Same                                      98,410
+Different, checked by people (1,590)      new is right in 1,120, old in 390, both wrong in 80
+By field:  date    new is better  +610
+           amount  new is worse   -45         &lt;- stop. Amounts count more than dates</code></pre>
+<p>The new version is better in total and still not released. First, the 45 amounts are studied. They were all invoices with a discount, and one example in the prompt repaired it.</p>
+<h2>13. Failures</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
@@ -238,7 +438,98 @@ Amount 5,000,000,   mistake 0.01%    expected damage 500 rupees      person</cod
 </tr>
 </tbody>
 </table>
-<h2>11. Your turn: review this design</h2>
+<h2>14. The last day of the month</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<div class="story"><h4>8 million pages</h4><p>On normal days, 2 million pages come. On 31 December, 8 million. The invoices must be paid by 5 January. Numbers made for practice.</p></div>
+<pre data-lang="text" data-file="Can we do it?"><code>Normal: 56 pages per second need   84,000 tokens/s in, 22,400 out  = 8.4 replicas, with 70% use 12 = 48 GPUs
+8 million in 24 hours = 93 per second                              = 20 replicas = 80 GPUs. Rent 32 more for two days: $3,840
+People: 8% of 8 million = 640,000 minutes = 10,700 hours. On a normal day: 2,670</code></pre>
+<p>The machines are easy. <strong>The people are the problem.</strong> Nobody can hire four times as many for one day.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Time</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>31 Dec, 18:00</td>
+<td>5 million pages are waiting. The machine works in this order: urgent invoices, other invoices, contracts</td>
+</tr>
+<tr>
+<td>1 Jan, 06:00</td>
+<td>All invoices are read. 410,000 pages wait for a person</td>
+</tr>
+<tr>
+<td>1 Jan, 08:00</td>
+<td>They are sorted by <em>expected damage</em>, the largest first, and by the day of payment</td>
+</tr>
+<tr>
+<td>1 Jan, 20:00</td>
+<td>160,000 are done. They hold 94% of the money at risk</td>
+</tr>
+<tr>
+<td>2 Jan</td>
+<td>For invoices under 1,000 rupees, the limit is raised for this week: they go on alone. Expected extra damage: 210,000 rupees. Expected saving: 3,000 hours</td>
+</tr>
+<tr>
+<td>4 Jan</td>
+<td>All urgent ones are paid</td>
+</tr>
+<tr>
+<td>9 Jan</td>
+<td>The rest of the contracts</td>
+</tr>
+</tbody>
+</table>
+<p>The decision of 2 January is the heart. It was not made by the engineer. The finance team decided it in November, with this table in front of them: "If we have more than 300,000 waiting, we accept this damage." So on the day itself, nobody had to discuss.</p>
+<h2>15. How do you know that it works?</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Number</th>
+<th>Target</th>
+<th>Trap</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Documents that are completely right</td>
+<td>97%</td>
+<td>"98% of the fields" sounds better and means 75% of the invoices</td>
+</tr>
+<tr>
+<td>Wrong amounts that nobody saw</td>
+<td>Under 1 in 10,000</td>
+<td>Needs the daily sample of 500 finished pages</td>
+</tr>
+<tr>
+<td>Share without a person</td>
+<td>92%</td>
+<td>Easy to improve by looking away. Always read it together with the line above</td>
+</tr>
+<tr>
+<td>Time of a person for a case</td>
+<td>20 seconds</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Pages older than one day</td>
+<td>0</td>
+<td>One forgotten page is a supplier who is not paid</td>
+</tr>
+</tbody>
+</table>
+<h3>Rolling it out</h3>
+<ol class="walk">
+<li><strong>Beside the people, one month.</strong> The machine reads, the people type as always. Compare. This also shows how many mistakes <em>people</em> make, and it is usually a surprise.</li>
+<li><strong>The machine proposes, people press yes.</strong> Already twice as fast.</li>
+<li><strong>The ten largest suppliers alone,</strong> because their layouts are known: 40% of all pages.</li>
+<li><strong>More, by "how sure".</strong> The limit starts strict and moves a little every month.</li>
+</ol>
+<h2>16. Your turn: review this design</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <p>A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.</p>
 <pre data-lang="text" data-file="Design proposal: invoice reader v1"><code> 1.  OCR text goes to the LLM: "Extract all important data." The answer is free text.
@@ -257,7 +548,7 @@ Amount 5,000,000,   mistake 0.01%    expected damage 500 rupees      person</cod
 <details class="qa"><summary><span>Line 6: which contract is dangerous?</span></summary><div><p>The one where page 7 with the end date is missing, and it looks complete. <strong>Silent holes are worse than errors.</strong></p></div></details>
 <details class="qa"><summary><span>Line 7: how many people do you need?</span></summary><div><p>Many more. Show only the unclear fields, with the place.</p></div></details>
 <details class="qa"><summary><span>Line 8: an invoice has 14 fields. How many invoices are completely right?</span></summary><div><p>0.98 to the power of 14 is 75%. One in four has a mistake. Measure documents, and amounts separately.</p></div></details>
-<h2>12. Decision log</h2>
+<h2>17. Decision log</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
@@ -301,7 +592,7 @@ Amount 5,000,000,   mistake 0.01%    expected damage 500 rupees      person</cod
 </tr>
 </tbody>
 </table>
-<h2>13. The 45 minutes on this question</h2>
+<h2>18. The 45 minutes on this question</h2>
 <div class="lvl must">Must know<span>about 1 min to say</span></div>
 <table class="stack">
 <thead>
@@ -339,13 +630,17 @@ Amount 5,000,000,   mistake 0.01%    expected damage 500 rupees      person</cod
 </tr>
 </tbody>
 </table>
-<section class="xtra"><h2>14. Follow-up questions</h2>
+<section class="xtra"><h2>19. Follow-up questions</h2>
 <div class="lvl extra">Extra depth<span>about 3 min to say</span></div>
 <details class="qa"><summary><span>Contracts have no sums. How do you check them?</span></summary><div><p>By other rules: the end date is after the start date, both parties are named, each found clause has its exact words on the page. And two readings with different prompts are compared. The share for people is higher, maybe 25%, and that is right, because one contract is worth much more than one invoice.</p></div></details>
 <details class="qa"><summary><span>Would you train your own model?</span></summary><div><p>After a year, you have hundreds of thousands of corrected pages. Then a small own model for the ten most frequent kinds can be cheaper and better. For rare kinds, the large general model stays. Start without training.</p></div></details>
 <details class="qa"><summary><span>A new kind of document arrives tomorrow. What must be done?</span></summary><div><p>Write the form with its fields, five examples, and the rules for checks. In the first weeks, a person sees all of them. When the "how sure" value is right for this kind, more go alone. A new kind is a day of work, not a project.</p></div></details>
 <details class="qa"><summary><span>The documents are private. What do you do?</span></summary><div><p>Own area per customer, encryption, no text in logs, and people see only the cut with the unclear field, not the complete page. For some data, the model must run in our own data center.</p></div></details>
-</section><section class="xtra"><h2>15. How answers differ by level</h2>
+<details class="qa"><summary><span>The same document arrives as a scan by post and as a PDF by email.</span></summary><div><p>Both are read. The key "supplier + number" finds the second one. The PDF is kept as the better source, because its text is exact. If the two have different amounts, that is a strong warning sign and goes to a person.</p></div></details>
+<details class="qa"><summary><span>How do you handle 40 languages?</span></summary><div><p>The model reads them, the <em>checks</em> need work: other number formats, tax rates, date orders. Start with the five languages that make 90% of the pages. For the others, more pages go to people. Never report only the average.</p></div></details>
+<details class="qa"><summary><span>A customer wants to know: &quot;Why was this paid?&quot;</span></summary><div><p>Show the original with the marked places, the checks that were green, the version, and who pressed yes. This is one click if you stored places and versions from the first day, and impossible if not.</p></div></details>
+<details class="qa"><summary><span>Could the LLM call the bank directly?</span></summary><div><p>No. It fills a form. Another system pays, with its own limits and its own two pairs of eyes for large amounts. Reading and paying are separated, as in every good accounting department.</p></div></details>
+</section><section class="xtra"><h2>20. How answers differ by level</h2>
 <div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
@@ -359,7 +654,7 @@ Amount 5,000,000,   mistake 0.01%    expected damage 500 rupees      person</cod
 <tbody>
 <tr>
 <td>Start</td>
-<td><button type="button" class="tm" data-n="OCR" data-x="A program that finds the letters in a picture of a page.">OCR</button> and LLM</td>
+<td>OCR and LLM</td>
 <td>A pipeline with states</td>
 <td>Asks what the data is used for, designs from the end</td>
 </tr>
