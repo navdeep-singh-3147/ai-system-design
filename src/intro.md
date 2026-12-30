@@ -77,10 +77,10 @@ The order follows how often each design appears in public interview reports. Ran
 | 10 | [AI search and answer engine](#case-search) | Ready |
 | 11 | [Multi-tenant LLM API: limits and billing](#case-api) | Ready |
 | 12 | [Sandboxed code execution](#case-sandbox) | Ready |
-| 13 | Multimodal assistant | Planned |
-| 14 | Harmful content detection and guardrails | Planned |
-| 15 | Customer support agent | Planned |
-| 16 | Document processing pipeline | Planned |
+| 13 | [Multimodal assistant](#case-multimodal) | Ready |
+| 14 | [Harmful content detection and guardrails](#case-moderation) | Ready |
+| 15 | [Customer support agent](#case-support) | Ready |
+| 16 | [Document processing pipeline](#case-documents) | Ready |
 | 17 | Post-training pipeline | Planned |
 | 18 | Large-scale LLM training | Planned |
 | 19 | Research agent with citations | Planned |

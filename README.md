@@ -1,6 +1,6 @@
 # GenAI System Design
 
-Interview-depth system designs for GenAI. All concept pages and 12 of the twenty cases are ready. Each case is worked through the way a 45-minute interview runs, and the concepts behind it are explained separately, in simple English.
+Interview-depth system designs for GenAI. All concept pages and 16 of the twenty cases are ready. Each case is worked through the way a 45-minute interview runs, and the concepts behind it are explained separately, in simple English.
 
 **Read it here: https://navdeep-singh-3147.github.io/ai-system-design/**
 
@@ -30,8 +30,12 @@ Interview-depth system designs for GenAI. All concept pages and 12 of the twenty
 | 10 | AI search and answer engine |
 | 11 | Multi-tenant LLM API: limits and billing |
 | 12 | Sandboxed code execution |
+| 13 | Multimodal assistant |
+| 14 | Harmful content detection and guardrails |
+| 15 | Customer support agent |
+| 16 | Document processing pipeline |
 
-There is also a method for the 45 minutes, an eight-week and a ten-day study plan, coding round practice and a list of technical terms. The site lists 20 designs in total. The other 8 are planned.
+There is also a method for the 45 minutes, an eight-week and a ten-day study plan, coding round practice and a list of technical terms. The site lists 20 designs in total. The other 4 are planned.
 
 Every case has a live interview with weak and strong answers, a clickable architecture, a request followed step by step, deep dives, a flawed design to review, a decision log and follow-up questions.
 

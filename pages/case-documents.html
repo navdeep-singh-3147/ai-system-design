@@ -1,0 +1,396 @@
+<header class="ph"><div class="eb">Cases · Rank 16</div><h1>Design a document processing pipeline</h1><p class="lead">2 million pages of invoices, contracts and forms arrive each day. The system must turn them into exact data for other systems. Nobody chats here. A wrong number is paid.</p><div class="meta"><span>45-minute design round</span></div></header>
+<h2>1. The question</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<blockquote>
+<p>"We receive 2 million pages a day: invoices, contracts, forms. Design a system that extracts the data into our databases."</p>
+</blockquote>
+<p><strong>What it really tests.</strong> Can you build a pipeline that runs through the night without losing a page? And above all: how do you know which results are wrong, when nobody looks at 2 million pages?</p>
+<p><strong>Read these first:</strong> <a href="#queues-failures">Queues, retries and failures</a>, <a href="#evaluation">Evaluation</a>. How a model reads a page is explained in <a href="#case-multimodal">case 13</a>.</p>
+<div id="lvUI"></div>
+
+<h2>Live interview</h2><p>Try this before you read the page, and again after it. The interviewer speaks, you answer aloud, and only then open the strong answer. The clock starts with your first answer.</p><div class="w"><header>Live interview<small>8 questions, 45 minutes</small></header><div class="wb" id="ivUI"></div></div><script type="application/json" id="ivData">[{"t": 0, "q": "Design a system that reads 2 million pages per day.", "w": "OCR, then an LLM extracts the fields.", "s": "That is the core. What happens with the data after that? ... Invoices are paid automatically. Then a wrong amount is real money, and the question is not 'how good is the model', but 'how do we find the 2% that are wrong'. So I design from the end: which results may go through without a person?", "n": "The candidate asks what the data is used for. That makes the checks the center, not the extraction."}, {"t": 6, "q": "Numbers.", "w": "2 million pages, so many GPUs.", "s": "23 per second on average. If all come during ten hours, 56 per second. A page has about 1,500 tokens in and 400 out with my prompt. So about $1,200 a day for the model. Now people: if 8% of the pages need a person for one minute, that is 2,670 hours a day, more than 330 people. So one point fewer for people is worth $4,000 or more each day, three times the complete model cost. I would use the better model at once.", "n": "The best use of numbers in this case: the model is cheap, the check is expensive."}, {"t": 13, "q": "Go through one invoice.", "w": "We send it to the model and get JSON.", "s": "First, what is it? A small model says 'invoice, 3 pages, supplier Kiran, English'. Then the page as text and picture goes to the model with a fixed form: number, date, lines, tax, total. For each value, it must also say <em>where<\/em> it found it. Then code checks: do the lines add up to the total? Is the tax 18%? Does this supplier exist? Have we seen this number before? If all is right, it goes on without a person.", "n": "Arithmetic as a check. An invoice contains its own proof."}, {"t": 20, "q": "How do you know how sure the model is?", "w": "We ask it for a confidence between 0 and 1.", "s": "Models say 0.95 for everything. I use signs that I can measure. Do two ways of reading agree? Is the value really in the text of the page? Do the sums fit? Do we know the supplier's layout? From these, a small model learns with old cases how probable a mistake is. And I test it: from all with '99% sure', are 99% really right?", "n": "The candidate does not believe what a model says about itself. The last sentence, checking the \"sure\" value itself, is what experts do."}, {"t": 27, "q": "Where is the limit between machine and person?", "w": "At 90%.", "s": "By damage. An invoice of 500 rupees goes through when we are 99% sure. One of 5 million is seen by a person even at 99.9%. The rule is: probability of a mistake times amount. If that is more than the cost of one minute of a person, somebody looks.", "n": "A formula in one sentence, simple enough to use on the board."}, {"t": 32, "q": "At 3 in the morning, the model service is down for an hour.", "w": "We retry.", "s": "Each page is a small task with a state in the database: received, read, extracted, checked, done. The workers stop taking new ones. After an hour, 80,000 pages are waiting, and we work through them with double speed. Nothing is lost, and nothing is paid twice, because the invoice is stored with a key: supplier plus number. The second one is refused.", "n": "The unique key does the work, not hope. And the candidate calculated how much is waiting."}, {"t": 38, "q": "A page makes the program crash each time.", "w": "We skip it.", "s": "After three tries, it goes into a separate list with the reason, and a person sees it. The other two pages of the document wait for it: a contract with a missing page must not look complete. And if the list grows quickly, that is an alarm. Then it is not a bad page, but a bad release.", "n": "\"Must not look complete\" is the important idea: a silent hole is worse than an error."}, {"t": 42, "q": "A new version of the model is 1% better. Release?", "w": "Yes.", "s": "First I run it over 20,000 old pages with known results, and compare by field and by supplier. 'Better by 1%' can mean: dates much better, amounts slightly worse. For us, amounts count more. Then 5% of new pages go through both, and I look only at the ones where they differ.", "n": "Looking only at the differences is an efficient trick: a hundred pages tell you what 20,000 would."}]</script>
+<h2>2. The answer in one minute</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<div class="say"><h4>Say it in the interview</h4><p>"Each document is a set of small tasks with a state in the database, so nothing is lost. A small model says what it is, and a larger one fills a fixed form from text and picture and says where each value stands. Then code checks: sums, tax, known supplier, double numbers. From these signs, we calculate how probable a mistake is. If that probability times the amount is worth more than a minute of a person, somebody looks and sees the value next to the place on the page. Each correction is a new test case. The model costs $1,200 a day, the people much more, so quality is the best way to save."</p></div>
+<h2>3. Requirements</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Target</th>
+<th>What it decides</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Load</td>
+<td>2 million pages a day, 56 per second in ten hours</td>
+<td>Queue, workers that grow</td>
+</tr>
+<tr>
+<td>Ready</td>
+<td>95% within 30 minutes, urgent ones in 2</td>
+<td>Two queues</td>
+</tr>
+<tr>
+<td>Wrong amounts that nobody sees</td>
+<td>Under 1 in 10,000 invoices</td>
+<td>Checks by code, people</td>
+</tr>
+<tr>
+<td>Without a person</td>
+<td>92% of the pages</td>
+<td>Good reading, good "how sure"</td>
+</tr>
+<tr>
+<td>Nothing lost</td>
+<td>Every page has an end state</td>
+<td>State per page</td>
+</tr>
+<tr>
+<td>Explain</td>
+<td>Each value shows its place for 7 years</td>
+<td>Place on the page is stored</td>
+</tr>
+</tbody>
+</table>
+<h2>4. How big is it?</h2>
+<div class="lvl must">Must know<span>about 3 min to say</span></div>
+<pre data-lang="text" data-file="Pages, model and people"><code>2 million a day = 23 per second. In ten hours: 56 per second
+Model: 2 million x (1,500 in + 400 out)        = $540 + $664 = $1,204 a day
+People: 8% x 2 million x 1 minute              = 2,670 hours a day = about 330 people
+At $4 an hour                                  = $10,700 a day</code></pre>
+<pre data-lang="text" data-file="What is worth more?"><code>A model that costs twice as much               + $1,204 a day
+People see 6% and not 8%                       - $2,670 a day</code></pre>
+<p><strong>So what?</strong> Never save on the model here. Also, half of the model work can use the batch price at night, because most documents can wait some hours.</p>
+<h2>5. Architecture</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 756 154" style="width:756px" role="img" aria-label="The pipeline. Click a box for the reason, the alternative and the trap."><defs><marker id="mkcasedocuments1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M132.3 61.0H161.3" marker-end="url(#mkcasedocuments1)"/><path class="ed" d="M249.0 61.0H278.0" marker-end="url(#mkcasedocuments1)"/><path class="ed" d="M360.0 61.0H389.0" marker-end="url(#mkcasedocuments1)"/><path class="ed" d="M460.0 61.0H489.0" marker-end="url(#mkcasedocuments1)"/><path class="ed" d="M588.1 61.0C602.6 61.0 602.6 27.5 617.1 27.5" marker-end="url(#mkcasedocuments1)"/><path class="ed" d="M588.1 61.0C602.6 61.0 602.6 94.5 617.1 94.5" marker-end="url(#mkcasedocuments1)"/><path class="ed" d="M687.1 120.0V138.0H319.5V89.5" marker-end="url(#mkcasedocuments1)"/><g class="nd n-bx" data-t="Input" data-d="Stores the original. It never changes." data-w="You can always start again." data-o="Only keep the result." data-x="A mistake cannot be found later."><rect x="2.0" y="35.5" width="128.3" height="51" rx="9"/><text class="nt" x="66.2" y="57.5" text-anchor="middle">Input</text><text class="ns" x="66.2" y="72.5" text-anchor="middle">email, scan, upload</text></g><g class="nd n-b" data-t="Split" data-d="One scan can have five invoices. A small model finds where each begins." data-w="Each kind has its own form." data-o="One file is one document." data-x="Two invoices become one."><rect x="164.3" y="35.5" width="82.7" height="51" rx="9"/><text class="nt" x="205.7" y="57.5" text-anchor="middle">Split</text><text class="ns" x="205.7" y="72.5" text-anchor="middle">pages, kind</text></g><g class="nd n-t" data-t="Extract" data-d="Text and picture to the model. Each value with its place." data-w="Can be checked." data-o="Free text." data-x="Nobody can use it."><rect x="281.0" y="35.5" width="77.0" height="51" rx="9"/><text class="nt" x="319.5" y="57.5" text-anchor="middle">Extract</text><text class="ns" x="319.5" y="72.5" text-anchor="middle">fixed form</text></g><g class="nd n-r" data-t="Checks" data-d="Sums, tax, known supplier, double." data-w="Finds most mistakes for free." data-o="A second model only." data-x="Two models make the same mistake."><rect x="392.0" y="35.5" width="66.0" height="51" rx="9"/><text class="nt" x="425.0" y="57.5" text-anchor="middle">Checks</text><text class="ns" x="425.0" y="72.5" text-anchor="middle">code</text></g><g class="nd n-a" data-t="Decide" data-d="Goes on alone or to a person." data-w="People see only what is worth it." data-o="One limit for all." data-x="Small ones cost time, large ones slip through."><rect x="492.0" y="35.5" width="94.1" height="51" rx="9"/><text class="nt" x="539.0" y="57.5" text-anchor="middle">Decide</text><text class="ns" x="539.0" y="72.5" text-anchor="middle">risk x amount</text></g><g class="nd n-t" data-t="Database" data-d="Each invoice once." data-w="-" data-o="-" data-x="-"><rect x="620.1" y="2.0" width="134.0" height="51" rx="9"/><text class="nt" x="687.1" y="24.0" text-anchor="middle">Database</text><text class="ns" x="687.1" y="39.0" text-anchor="middle">supplier + number</text></g><g class="nd n-b" data-t="Person" data-d="One click for right, or types the right value." data-w="5 to 60 seconds." data-o="Shows the complete page." data-x="They must search."><rect x="620.1" y="69.0" width="134.0" height="51" rx="9"/><text class="nt" x="687.1" y="91.0" text-anchor="middle">Person</text><text class="ns" x="687.1" y="106.0" text-anchor="middle">sees value and place</text></g><text class="el" x="503.3" y="141.5" text-anchor="middle">new examples</text></svg></div><figcaption>The pipeline. Click a box for the reason, the alternative and the trap.</figcaption></figure>
+<h2>6. One invoice, start to finish</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<pre data-lang="json" data-file="What the model gives"><code>{
+  "kind": "invoice",
+  "supplier": {"value": "Kiran Papers", "page": 1, "place": [60, 80, 310, 112]},
+  "number":   {"value": "KP-2207",  "page": 1, "place": [420, 80, 520, 100]},
+  "date":     {"value": "2026-12-12", "page": 1, "place": [420, 105, 520, 125]},
+  "lines": [
+    {"text": "Paper A4, 200 boxes", "amount": 36000},
+    {"text": "Delivery", "amount": 1000}
+  ],
+  "tax":   {"value": 6660,  "page": 2, "place": [400, 610, 480, 630]},
+  "total": {"value": 48660, "page": 2, "place": [400, 640, 480, 662]}
+}</code></pre>
+<table class="stack">
+<thead>
+<tr>
+<th>Check by code</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lines: 36,000 + 1,000 = 37,000</td>
+<td>Fine</td>
+</tr>
+<tr>
+<td>Tax 18% of 37,000 = 6,660</td>
+<td>Fine</td>
+</tr>
+<tr>
+<td>37,000 + 6,660 = 43,660, but total says 48,660</td>
+<td><strong>Wrong</strong></td>
+</tr>
+<tr>
+<td>Is "48,660" in the text of the page?</td>
+<td>No. The text has "43,660"</td>
+</tr>
+<tr>
+<td>Supplier is known, number is new</td>
+<td>Fine</td>
+</tr>
+</tbody>
+</table>
+<p>A 3 was read as an 8. The sum found it, and the text of the page shows the right value. Code repairs it, marks "repaired", and the invoice goes on. No person was needed.</p>
+<h2>7. Deep dive: how sure are we?</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<p><strong>The problem.</strong> 2 million results, and about 3% have a mistake. Which ones?</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Sign</th>
+<th>How strong is it?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sums do not fit</td>
+<td>Very strong</td>
+</tr>
+<tr>
+<td>The value is not in the text of the page</td>
+<td>Strong</td>
+</tr>
+<tr>
+<td>Two ways of reading give different values</td>
+<td>Strong</td>
+</tr>
+<tr>
+<td>New supplier, unknown layout</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>Bad scan</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>The model says "0.95"</td>
+<td>Weak</td>
+</tr>
+</tbody>
+</table>
+<p>A small, simple model (not an LLM) learns from 50,000 old pages: with these signs, how often was the result wrong? It gives one number, such as 0.4%.</p>
+<pre data-lang="text" data-file="Is the number itself right? Check each month"><code>It said          Pages      Really wrong      Verdict
+under 0.1%      1,500,000       0.08%          fine
+0.1 to 1%         340,000       0.7%           fine
+1 to 10%          120,000       4.9%           fine
+over 10%           40,000       31%            fine. If it were 5%, people would work for nothing</code></pre>
+<p><strong>Now the rule:</strong> a person looks when <em>probability of a mistake × amount</em> is more than the cost of a look.</p>
+<pre data-lang="text" data-file="Three invoices. One look costs 6 rupees"><code>Amount 500,         mistake 1%       expected damage 5 rupees        goes on
+Amount 43,660,      mistake 0.01%    expected damage 4 rupees        goes on (after the repair, all signs agree)
+Amount 5,000,000,   mistake 0.01%    expected damage 500 rupees      person</code></pre>
+<div class="live"><h4>The interviewer pushes on the misses</h4><div class="tn i"><b>Interviewer</b><p>What about the wrong ones that go through?</p></div><div class="tn y"><b>You</b><p>Every day, 500 finished pages are chosen by chance and checked by a person, although all signs were green. This gives the real number of hidden mistakes in any field. Wrong amounts are only about a tenth of them, because the sums protect them. If it goes from 0.08% to 0.2%, something has changed. Often it is a supplier with a new layout.</p></div><div class="tn i"><b>Interviewer</b><p>500 pages with 0.08%? You will find nothing on most days.</p></div><div class="tn y"><b>You</b><p>Right, 0.4 per day. That is too few to see a change quickly. So I look at the month: 15,000 pages, 12 mistakes expected. And for quick alarms, I use other signs: how many sums do not fit, how many repairs per supplier. They react within an hour.</p></div><div class="tn n"><b>What just happened</b><p>The interviewer caught a weak point, and the candidate calculated it and found a second way. That is exactly how a strong round looks.</p></div></div>
+<h2>8. Deep dive: a pipeline that loses nothing</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<pre data-lang="text" data-file="The state of a document"><code>document  d-5512     3 pages     state: extracting
+  page 1  read ok     extracted ok
+  page 2  read ok     extracted ok
+  page 3  read ok     extracting, try 2, worker 14 until 03:12</code></pre>
+<ul>
+<li><strong>Each step can be repeated.</strong> The result of each step is stored with the version of the program that made it. The same page and the same version give the same row, never a second one.</li>
+<li><strong>A worker has a page for 2 minutes.</strong> If it does not answer, another one takes it.</li>
+<li><strong>The document waits for all pages.</strong> Only then are the sums checked, because the total is often on the last page.</li>
+<li><strong>Paid once.</strong> The key "supplier + number" is unique in the database. If the same invoice comes by email <em>and</em> by post, the second one becomes "double", with a link to the first.</li>
+</ul>
+<p><strong>When a mistake is found later.</strong> In January, you find that dates of one supplier were read as month and day, not day and month. Because originals and versions are stored, you can ask: "all documents of this supplier, made with version 7", and run only these again. Without versions, you would have to do all 60 million pages of the month.</p>
+<div class="live"><h4>The interviewer pushes on the peak</h4><div class="tn i"><b>Interviewer</b><p>On the last day of the month, 8 million pages come.</p></div><div class="tn y"><b>You</b><p>Four times as many. With 56 per second, that is 40 hours. So: more workers, the model service can give us more at night, and an order: invoices with an end date first, old contracts last. I tell the departments in the morning when their documents will be ready. We know this peak a year before, so we can test it in the month before.</p></div><div class="tn i"><b>Interviewer</b><p>One supplier sends a file with 20,000 pages.</p></div><div class="tn y"><b>You</b><p>It would block the queue for everybody. So each supplier has its own row, and the pages of one file are only a part of the work at each moment. Same idea as fair queues in <a href="#case-api">case 11</a>.</p></div><div class="tn n"><b>What just happened</b><p>A known date for the peak, and a fair order. Calm and practical.</p></div></div>
+<h2>9. Deep dive: people as part of the machine</h2>
+<div class="lvl must">Must know<span>about 3 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Bad screen</th>
+<th>Good screen</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Please check this invoice"</td>
+<td>"Is the total 43,660?" with the cut of the page next to it</td>
+</tr>
+<tr>
+<td>All 14 fields</td>
+<td>Only the 2 unclear ones</td>
+</tr>
+<tr>
+<td>Free text</td>
+<td>One key for "right", or type the value</td>
+</tr>
+<tr>
+<td>60 seconds</td>
+<td>8 seconds</td>
+</tr>
+</tbody>
+</table>
+<p>A good screen saves more than a good model: from 60 to 20 seconds on average is a third of the people.</p>
+<p><strong>Corrections are gold.</strong> Each one is a page where the machine was wrong. Every week, they are sorted by supplier and field. "Supplier Mehta: date wrong in 40%." Then one example of Mehta's layout goes into the prompt for this supplier, and the mistake is gone the next day, without training.</p>
+<p><strong>But people make mistakes too,</strong> about 1 in 100. So 2% of their work is checked by a second person, and known pages are mixed in.</p>
+<h2>10. Failures</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>What fails</th>
+<th>What happens</th>
+<th>What we do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Model service down for an hour</td>
+<td>80,000 to 200,000 pages wait</td>
+<td>Nothing is lost, work through it later, urgent first</td>
+</tr>
+<tr>
+<td>One page crashes the program</td>
+<td>It would be tried forever</td>
+<td>After three tries: separate list, a person looks</td>
+</tr>
+<tr>
+<td>New layout of a large supplier</td>
+<td>Many unclear cases</td>
+<td>Alarm per supplier, add an example</td>
+</tr>
+<tr>
+<td>A bad release</td>
+<td>Many wrong results</td>
+<td>5% first, both versions compared, run again by version</td>
+</tr>
+</tbody>
+</table>
+<h2>11. Your turn: review this design</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p>A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.</p>
+<pre data-lang="text" data-file="Design proposal: invoice reader v1"><code> 1.  OCR text goes to the LLM: "Extract all important data." The answer is free text.
+ 2.  The model gives a confidence. Above 0.9, the invoice is paid.
+ 3.  One script processes the files of the day, one after the other, at night.
+ 4.  After processing, the original is deleted to save space.
+ 5.  A second LLM checks the result of the first.
+ 6.  If a page cannot be read, it is left out, and the rest is processed.
+ 7.  People see the complete document and check all fields.
+ 8.  Accuracy: 98% of all fields are right.</code></pre>
+<details class="qa"><summary><span>Line 1: what is lost before the model sees it?</span></summary><div><p>The layout. And free text cannot be checked by code. Use the picture too, and a fixed form with places.</p></div></details>
+<details class="qa"><summary><span>Line 2: what does the model say for a wrong number?</span></summary><div><p>0.95, like always. Use signs that you can measure.</p></div></details>
+<details class="qa"><summary><span>Line 3: what happens at file 40,000?</span></summary><div><p>A crash, and nobody knows what was done. Small tasks with states. And one after the other: 2 million × 3 seconds are 69 days.</p></div></details>
+<details class="qa"><summary><span>Line 4: a supplier complains in March. What do you show?</span></summary><div><p>Nothing. The original must stay.</p></div></details>
+<details class="qa"><summary><span>Line 5: is that useless?</span></summary><div><p>It helps a little, but both make similar mistakes. Sums and known data are better and free.</p></div></details>
+<details class="qa"><summary><span>Line 6: which contract is dangerous?</span></summary><div><p>The one where page 7 with the end date is missing, and it looks complete. <strong>Silent holes are worse than errors.</strong></p></div></details>
+<details class="qa"><summary><span>Line 7: how many people do you need?</span></summary><div><p>Many more. Show only the unclear fields, with the place.</p></div></details>
+<details class="qa"><summary><span>Line 8: an invoice has 14 fields. How many invoices are completely right?</span></summary><div><p>0.98 to the power of 14 is 75%. One in four has a mistake. Measure documents, and amounts separately.</p></div></details>
+<h2>12. Decision log</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choice</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Result</td>
+<td>Fixed form, each value with its place</td>
+<td>Code and people can check it</td>
+<td>-</td>
+</tr>
+<tr>
+<td>How sure</td>
+<td>Measured signs, not the model's word</td>
+<td>It is right when tested</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Who looks</td>
+<td>Risk × amount against the cost of a look</td>
+<td>People are the largest cost</td>
+<td>Costs change</td>
+</tr>
+<tr>
+<td>Work</td>
+<td>Small tasks with state and version</td>
+<td>Nothing lost, can be repeated</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Model</td>
+<td>The better one</td>
+<td>$1,200 against $10,700</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<h2>13. The 45 minutes on this question</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Minutes</th>
+<th>On the board</th>
+<th>Aloud</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 to 6</td>
+<td>What happens with the data</td>
+<td>"Which results may go through alone?"</td>
+</tr>
+<tr>
+<td>6 to 13</td>
+<td>$1,200 model, $10,700 people</td>
+<td>"Quality is the best way to save"</td>
+</tr>
+<tr>
+<td>13 to 20</td>
+<td>One invoice with checks</td>
+<td>"An invoice contains its own proof"</td>
+</tr>
+<tr>
+<td>20 to 32</td>
+<td>How sure, risk × amount</td>
+<td>"I do not believe what the model says about itself"</td>
+</tr>
+<tr>
+<td>32 to 45</td>
+<td>States, releases, decision log</td>
+<td>"Silent holes are worse than errors"</td>
+</tr>
+</tbody>
+</table>
+<section class="xtra"><h2>14. Follow-up questions</h2>
+<div class="lvl extra">Extra depth<span>about 3 min to say</span></div>
+<details class="qa"><summary><span>Contracts have no sums. How do you check them?</span></summary><div><p>By other rules: the end date is after the start date, both parties are named, each found clause has its exact words on the page. And two readings with different prompts are compared. The share for people is higher, maybe 25%, and that is right, because one contract is worth much more than one invoice.</p></div></details>
+<details class="qa"><summary><span>Would you train your own model?</span></summary><div><p>After a year, you have hundreds of thousands of corrected pages. Then a small own model for the ten most frequent kinds can be cheaper and better. For rare kinds, the large general model stays. Start without training.</p></div></details>
+<details class="qa"><summary><span>A new kind of document arrives tomorrow. What must be done?</span></summary><div><p>Write the form with its fields, five examples, and the rules for checks. In the first weeks, a person sees all of them. When the "how sure" value is right for this kind, more go alone. A new kind is a day of work, not a project.</p></div></details>
+<details class="qa"><summary><span>The documents are private. What do you do?</span></summary><div><p>Own area per customer, encryption, no text in logs, and people see only the cut with the unclear field, not the complete page. For some data, the model must run in our own data center.</p></div></details>
+</section><section class="xtra"><h2>15. How answers differ by level</h2>
+<div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Topic</th>
+<th>Mid-level</th>
+<th>Senior</th>
+<th>Staff</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Start</td>
+<td>OCR and LLM</td>
+<td>A pipeline with states</td>
+<td>Asks what the data is used for, designs from the end</td>
+</tr>
+<tr>
+<td>Checks</td>
+<td>A second model</td>
+<td>Sums and rules in code</td>
+<td>Probability that is tested itself</td>
+</tr>
+<tr>
+<td>People</td>
+<td>"They check"</td>
+<td>Only unclear cases</td>
+<td>Risk × amount, a screen for 8 seconds</td>
+</tr>
+<tr>
+<td>Change</td>
+<td>Release</td>
+<td>Test with old pages</td>
+<td>Run again by version, look only at differences</td>
+</tr>
+</tbody>
+</table>
+<div class="keys"><h4>Remember these five</h4><ul>
+<li>Design from the end: which results may go through alone?</li>
+<li>Documents contain their own proof. Let code check sums and known data.</li>
+<li>Never ask the model how sure it is. Measure signs, and test the number.</li>
+<li>A person looks when risk × amount is more than the look costs.</li>
+<li>A silent hole is worse than an error.</li>
+</ul></div>
+<ol class="refs">
+<li>Guo et al., "On Calibration of Modern Neural Networks", ICML 2017. The authors show that modern networks are often too sure: of the answers with "90% sure", clearly fewer than 90% are right. They also show simple ways to repair the number. What it means for you: test the "how sure" value before you let it decide about money. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/1706.04599">Paper</a></li>
+<li>The sources for queues, repeated tasks and unique keys are on the page <a href="#queues-failures">Queues, retries and failures</a>.</li>
+</ol></section>
