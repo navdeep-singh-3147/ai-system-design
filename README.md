@@ -1,6 +1,6 @@
 # GenAI System Design
 
-Interview-depth system designs for GenAI. All concept pages and four of the twenty cases are ready. Each case is worked through the way a 45-minute interview runs, and the concepts behind it are explained separately, in simple English.
+Interview-depth system designs for GenAI. All concept pages and 8 of the twenty cases are ready. Each case is worked through the way a 45-minute interview runs, and the concepts behind it are explained separately, in simple English.
 
 **Read it here: https://navdeep-singh-3147.github.io/ai-system-design/**
 
@@ -20,10 +20,14 @@ Interview-depth system designs for GenAI. All concept pages and four of the twen
 |---|---|
 | 1 | LLM inference API with batching |
 | 2 | Enterprise RAG with permissions |
+| 3 | ChatGPT-style assistant |
 | 4 | GPU scheduling platform |
 | 6 | Sending model weights to many GPUs |
+| 7 | Coding assistant and code review agent |
+| 8 | Agent platform with safe tool use |
+| 9 | Evaluation platform and launch gate |
 
-There is also a method for the 45 minutes, an eight-week and a ten-day study plan, coding round practice and a list of technical terms. The site lists 20 designs in total. The other 16 are planned.
+There is also a method for the 45 minutes, an eight-week and a ten-day study plan, coding round practice and a list of technical terms. The site lists 20 designs in total. The other 12 are planned.
 
 Every case has a live interview with weak and strong answers, a clickable architecture, a request followed step by step, deep dives, a flawed design to review, a decision log and follow-up questions.
 

@@ -67,13 +67,13 @@ The order follows how often each design appears in public interview reports. Ran
 |---|---|---|
 | 1 | [LLM inference API with batching](#case-inference) | Ready |
 | 2 | [Enterprise RAG with permissions](#case-rag) | Ready |
-| 3 | ChatGPT-style assistant | Next |
+| 3 | [ChatGPT-style assistant](#case-chat) | Ready |
 | 4 | [GPU scheduling platform](#case-gpu-scheduler) | Ready |
 | 5 | Prompt playground | Planned |
 | 6 | [Sending model weights to many GPUs](#case-weights) | Ready |
-| 7 | Coding assistant and code review agent | Planned |
-| 8 | Agent platform with safe tool use | Planned |
-| 9 | Evaluation platform and launch gate | Planned |
+| 7 | [Coding assistant and code review agent](#case-coding) | Ready |
+| 8 | [Agent platform with safe tool use](#case-agents) | Ready |
+| 9 | [Evaluation platform and launch gate](#case-evalplatform) | Ready |
 | 10 | AI search and answer engine | Planned |
 | 11 | Multi-tenant LLM API: limits and billing | Planned |
 | 12 | Sandboxed code execution | Planned |

@@ -7,5 +7,5 @@ const NAV=[
 ['Concepts: quality',[['evaluation','Evaluation'],['agent-safety','Safety and prompt injection'],['observability','Observability']]],
 ['Concepts: systems',[['queues-failures','Queues, retries and failures'],['limits-tenancy','Rate limits and many customers']]],
 ['Concepts: training',[['fine-tuning','Fine-tuning and RL'],['training-scale','Training across many GPUs']]],
-['Cases',[['case-inference','1 · LLM inference API'],['case-rag','2 · Enterprise RAG assistant'],['case-gpu-scheduler','4 · GPU scheduling platform'],['case-weights','6 · Model weights to many GPUs']]],
+['Cases',[['case-inference','1 · LLM inference API'],['case-rag','2 · Enterprise RAG assistant'],['case-chat','3 · ChatGPT-style assistant'],['case-gpu-scheduler','4 · GPU scheduling platform'],['case-weights','6 · Model weights to many GPUs'],['case-coding','7 · Coding and review agent'],['case-agents','8 · Agent platform'],['case-evalplatform','9 · Evaluation platform']]],
 ['Practice',[['coding-practice','Coding round practice'],['glossary','Technical terms']]]];
