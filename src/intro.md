@@ -1,0 +1,91 @@
+group: Start here
+title: Introduction
+lead: Twenty GenAI system designs asked at AI labs and big tech companies, each worked through at interview depth, with the concepts behind them explained separately and only once.
+meta: Batch 1 of the site
+---
+## What this site prepares you for
+A GenAI design interview gives you one open question and about 45 minutes. "Design an API that serves a large language model" is a complete prompt. The interviewer watches four things:
+
+1. **Do you find the real problem?** Every design has one or two hard parts. The rest is ordinary backend work.
+2. **Can you put numbers on it?** Tokens per second, GPUs, gigabytes and seconds, not "it should scale".
+3. **Do you choose?** Name the options, pick one, and say what you gave up.
+4. **Do you know how it breaks?** GPUs die, users disconnect and one customer sends half the traffic.
+
+## Concepts and cases
+@flow How the two kinds of page work together. Click a box.
+col: q|Pick a case|start here|b|Open a design, such as the LLM inference API. Its first section lists the concepts it depends on.
+col: c|Read its concepts|only those it links|t|Each concept page explains how one thing works, step by step, with an example you can check.
+col: k|Work the case|numbers, choices|a|The case page does not explain the concept again. It decides which option fits this design, and why.
+col: p|Answer aloud|45 minutes|r|Close the page and do the whole design from memory. The follow-up questions at the end of each case are the test.
+edge: q>c, c>k, k>p, p>q_:next case
+@end
+
+A concept page tells you *how something works*. A case page tells you *what you would choose here*. For example:
+
+```text file="The same topic on both kinds of page"
+Concept page   KV cache and batching
+               "Each token a stream holds costs 0.33 MB on this model. Here is where that comes from."
+
+Case page      LLM inference API
+               "At 96 streams per replica we use 68 of 208 GB, so memory is not our limit.
+                We are limited by time on the GPU. That is why we fix prefill first."
+```
+
+## How each case page is built
+The pages follow a design round, so they are about decisions and not about code.
+
+@steps
+1. **The question**, and what it really tests.
+2. **Live interview.** The interviewer asks, you answer aloud against a clock, then you compare a weak and a strong answer.
+3. **The answer in one minute**, as you would say it.
+3. **Requirements**: each target, why that number, and what it decides.
+4. **Capacity math**, line by line.
+5. **Architecture**. Click a box to see why it is there, the alternative and what goes wrong. A table compares real technologies.
+6. **One request from start to finish**, with real JSON and edge cases.
+7. **Deep dives**: the options, the choice, the reason, and when to change it.
+8. **Failures, quality, safety and cost.**
+9. **A flawed design to review**, the decision log and the rollout.
+10. **The 45 minutes** on this question, follow-up questions, and answers by level.
+@end
+
+## Technical terms
+Terms that are special to this field, such as speculative decoding or gang scheduling, have a dotted line. Tap one for a short explanation. All of them are on [Technical terms](#glossary). General engineering words are not explained, because you know them.
+
+## What the labels mean
+**Must know** sections are what an interviewer can ask anybody at senior level. **Extra depth** is for a second reading, or for roles close to that topic. The button near the top of each page hides the extra parts. In the cases, a label also shows roughly how long it takes to say the content aloud.
+
+## Two exercises to do with a pencil
+- **Your turn: review this design**, near the end of each case. A colleague's proposal with eight to ten hidden problems. AI labs are reported to use this format.
+- **Spot the mistake**, on each concept page. Sentences that sound right and are not.
+
+## How to use the live parts
+Concept pages have short dialogues in which the interviewer keeps asking "why?". Cover the blue answers with your hand and say your own first. The yellow boxes are practical examples from ordinary life or work. People, volumes and incidents in them are invented for practice, unless a source is named.
+
+## The 20 designs
+The order follows how often each design appears in public interview reports. Ranks 1 to 6 have the strongest evidence, and the later ones are closer to each other. Companies do not publish their questions, so treat the order as a guide.
+
+| Rank | Design | Status |
+|---|---|---|
+| 1 | [LLM inference API with batching](#case-inference) | Ready |
+| 2 | Enterprise RAG with permissions | Next |
+| 3 | ChatGPT-style assistant | Next |
+| 4 | [GPU scheduling platform](#case-gpu-scheduler) | Ready |
+| 5 | Prompt playground | Planned |
+| 6 | [Sending model weights to many GPUs](#case-weights) | Ready |
+| 7 | Coding assistant and code review agent | Planned |
+| 8 | Agent platform with safe tool use | Planned |
+| 9 | Evaluation platform and launch gate | Planned |
+| 10 | AI search and answer engine | Planned |
+| 11 | Multi-tenant LLM API: limits and billing | Planned |
+| 12 | Sandboxed code execution | Planned |
+| 13 | Multimodal assistant | Planned |
+| 14 | Harmful content detection and guardrails | Planned |
+| 15 | Customer support agent | Planned |
+| 16 | Document processing pipeline | Planned |
+| 17 | Post-training pipeline | Planned |
+| 18 | Large-scale LLM training | Planned |
+| 19 | Research agent with citations | Planned |
+| 20 | Text-to-SQL | Planned |
+
+## About the numbers
+Hardware figures come from vendor datasheets. Figures marked *assumed* are reasonable planning values, not measurements, and you should say so in an interview too. Simulation results in the cases come from programs that were run. You can read those programs under [Coding round practice](#coding-practice).

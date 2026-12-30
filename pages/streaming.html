@@ -1,0 +1,469 @@
+<header class="ph"><div class="eb">Concepts: serving</div><h1>Streaming</h1><p class="lead">Sending an answer while it is being written, and what happens when the line breaks in the middle.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>An answer with 300 tokens takes about 11 seconds when the system is busy. Nobody wants to look at an empty screen for so long. So we send each word as soon as it is written. But now the connection must stay open for the whole time, and that brings new problems.</p>
+<div id="lvUI"></div>
+
+<h2>How tokens travel</h2>
+<div class="lvl must">Must know</div>
+<p>The usual choice is <strong>server-sent events (SSE)</strong>: one ordinary HTTP response that stays open, with small text messages.</p>
+<pre data-lang="text" data-file="What the client receives"><code>HTTP/1.1 200 OK
+Content-Type: text/event-stream
+
+id: 1
+data: {"id":"req_7f3a","delta":{"text":"The"}}
+
+id: 2
+data: {"id":"req_7f3a","delta":{"text":" order"}}
+
+id: 212
+data: {"id":"req_7f3a","delta":{},"finish_reason":"stop","usage":{"input_tokens":2041,"cached_tokens":1488,"output_tokens":211}}
+
+data: [DONE]</code></pre>
+<table class="stack">
+<thead>
+<tr>
+<th></th>
+<th>SSE</th>
+<th>WebSocket</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Direction</td>
+<td>Server to client</td>
+<td>Both</td>
+</tr>
+<tr>
+<td>Works with ordinary HTTP tools</td>
+<td>Yes</td>
+<td>Needs special handling</td>
+</tr>
+<tr>
+<td>Resume after a break</td>
+<td>Built in, through the <code>id</code> field</td>
+<td>You build it</td>
+</tr>
+<tr>
+<td>Choose it for</td>
+<td>Text answers</td>
+<td>Live audio, shared editing</td>
+</tr>
+</tbody>
+</table>
+<h3>What else can be in the stream</h3>
+<p>A stream carries more than text. An assistant that uses tools sends several kinds of messages, and the app must know what to do with each one.</p>
+<pre data-lang="json" data-file="Four messages of one answer, in the order they arrive"><code>{"n": 1,  "type": "status", "text": "Looking up your order"}
+{"n": 2,  "type": "tool_call", "name": "get_order", "arguments": {"order_id": "BLR-20931"}}
+{"n": 3,  "type": "text", "text": "Your order left the restaurant "}
+{"n": 88, "type": "end", "finish_reason": "stop", "usage": {"input_tokens": 2310, "output_tokens": 84}}</code></pre>
+<p>Three rules make this easy to change later:</p>
+<ul>
+<li><strong>Every message has a type and a number.</strong> The number makes it possible to continue after a break.</li>
+<li><strong>The app ignores types it does not know.</strong> Then you can add a new type without breaking old apps on people's phones.</li>
+<li><strong>There is always an <code>end</code> message.</strong> If the connection closes without it, the app knows that the answer is not complete.</li>
+</ul>
+<div class="alt"><h4>What else you could do</h4><ul>
+<li><strong>WebSocket.</strong> Use it if the client also sends data all the time, such as sound or changes in a shared document. You must build the "continue after a break" part yourself.</li>
+<li><strong>Asking again every second (polling).</strong> Very easy, and works everywhere. But the text appears in jumps, and 11,000 open answers mean 11,000 extra requests per second. Fine for a report that takes minutes.</li>
+<li><strong>No streaming.</strong> Right for programs that need the complete answer, such as JSON for the next step.</li>
+</ul></div>
+<h2>The path of one token</h2>
+<div class="lvl must">Must know</div>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 564 87" style="width:564px" role="img" aria-label="From the GPU to the screen, and what can break. Click a box."><defs><marker id="mkstreaming1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M103.8 27.5H158.4" marker-end="url(#mkstreaming1)"/><path class="ed" d="M278.4 27.5H321.8" marker-end="url(#mkstreaming1)"/><path class="ed" d="M443.7 27.5H481.5" marker-end="url(#mkstreaming1)"/><path class="ed" d="M523.0 53.0V71.0H383.2V56.0" marker-end="url(#mkstreaming1)"/><g class="nd n-r" data-t="Engine" data-d="Produces one token per stream per step. It must never wait for a slow client."><rect x="2.0" y="2.0" width="99.8" height="51" rx="9"/><text class="nt" x="51.9" y="24.0" text-anchor="middle">Engine</text><text class="ns" x="51.9" y="39.0" text-anchor="middle">writes a token</text></g><g class="nd n-a" data-t="Stream buffer" data-d="A short-lived log, for example a Redis stream, kept for a few minutes after the answer ends. Each token has a number."><rect x="161.4" y="2.0" width="115.0" height="51" rx="9"/><text class="nt" x="218.9" y="24.0" text-anchor="middle">Stream buffer</text><text class="ns" x="218.9" y="39.0" text-anchor="middle">token + number</text></g><g class="nd n-b" data-t="Gateway" data-d="Reads the buffer and writes to the client. Keeps thousands of open connections, with very little work on each."><rect x="324.8" y="2.0" width="116.9" height="51" rx="9"/><text class="nt" x="383.2" y="24.0" text-anchor="middle">Gateway</text><text class="ns" x="383.2" y="39.0" text-anchor="middle">holds connections</text></g><g class="nd n-t" data-t="Client" data-d="Remembers the last number it saw, so that it can continue after a break."><rect x="484.5" y="2.0" width="77.0" height="51" rx="9"/><text class="nt" x="523.0" y="24.0" text-anchor="middle">Client</text><text class="ns" x="523.0" y="39.0" text-anchor="middle">draws text</text></g><text class="el" x="131.1" y="21.5" text-anchor="middle">append</text><text class="el" x="300.1" y="21.5" text-anchor="middle">read</text><text class="el" x="462.6" y="21.5" text-anchor="middle">SSE</text><text class="el" x="453.1" y="74.5" text-anchor="middle">reconnect with last id</text></svg></div><figcaption>From the GPU to the screen, and what can break. Click a box.</figcaption></figure>
+<p>Why do we need the buffer? The GPU writes fast. A phone with a bad connection reads slowly. The buffer sits between them, so the GPU never has to wait for the phone.</p>
+<h3>Where should the buffer be?</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Place</th>
+<th>Speed</th>
+<th>If a gateway crashes</th>
+<th>Use it when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>In the memory of the gateway</td>
+<td>Fastest</td>
+<td>All its answers are lost</td>
+<td>First version, or a plain API</td>
+</tr>
+<tr>
+<td>In a shared store, such as Redis</td>
+<td>About 1 ms more</td>
+<td>Another gateway continues</td>
+<td>Chat products. <strong>Our choice</strong></td>
+</tr>
+<tr>
+<td>In a durable log on disk</td>
+<td>Several ms more</td>
+<td>Nothing is lost</td>
+<td>Long jobs, such as research that runs for an hour</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="text" data-file="How large is the buffer?"><code>300,000 tokens per second x about 100 bytes each x 300 seconds = 9 GB</code></pre>
+<p>9 GB is small. The number of writes is the harder part, and that is why we group the tokens.</p>
+<h3>How much to group?</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Send every</th>
+<th>Messages per answer</th>
+<th>What the user sees</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Token</td>
+<td>300</td>
+<td>The smoothest text</td>
+</tr>
+<tr>
+<td>50 ms</td>
+<td>About 220</td>
+<td>No difference</td>
+</tr>
+<tr>
+<td>100 ms</td>
+<td>About 110</td>
+<td>Still smooth</td>
+</tr>
+<tr>
+<td>500 ms</td>
+<td>About 22</td>
+<td>Text jumps in blocks</td>
+</tr>
+</tbody>
+</table>
+<p>Between 50 and 100 ms is a good choice. The app can also hide small gaps: it collects the text and shows it at an even speed.</p>
+<h2>A situation: an answer on the Delhi Metro</h2>
+<div class="lvl must">Must know</div>
+<p>Ravi asks for a study plan and gets on the metro at Rajiv Chowk. Follow one answer of 300 tokens.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Time</th>
+<th>Engine</th>
+<th>Buffer holds</th>
+<th>Ravi's phone</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.0 s</td>
+<td>Reads the prompt</td>
+<td>-</td>
+<td>Shows "thinking"</td>
+</tr>
+<tr>
+<td>0.2 s</td>
+<td>Writes token 1</td>
+<td>1</td>
+<td>Shows the first word</td>
+</tr>
+<tr>
+<td>4.5 s</td>
+<td>At token 120</td>
+<td>1 to 120</td>
+<td>At token 118</td>
+</tr>
+<tr>
+<td>4.6 s</td>
+<td>Continues</td>
+<td>121 ...</td>
+<td>Tunnel. The connection is dead, but the phone does not know yet</td>
+</tr>
+<tr>
+<td>14 s</td>
+<td>Finished, token 300</td>
+<td>1 to 300</td>
+<td>No data for 10 s, so it tries again</td>
+</tr>
+<tr>
+<td>16 s</td>
+<td>Works for others</td>
+<td>1 to 300</td>
+<td>Back online, sends <code>Last-Event-ID: 118</code></td>
+</tr>
+<tr>
+<td>16.1 s</td>
+<td>-</td>
+<td>Sends 119 to 300</td>
+<td>The full answer appears</td>
+</tr>
+</tbody>
+</table>
+<p>Notice two details. The phone asked for 118 and not 120: tokens 119 and 120 were sent and lost on the way. So the <em>client</em> must say what it has, because the server cannot know. And the engine never noticed anything, which is the purpose of the buffer.</p>
+<div class="live"><h4>The interviewer pushes on the buffer</h4><div class="tn i"><b>Interviewer</b><p>How long do you keep the tokens?</p></div><div class="tn y"><b>You</b><p>Five minutes after the last one. That covers a tunnel or a lift. After that, the finished answer is in the conversation history, and the client loads it from there.</p></div><div class="tn i"><b>Interviewer</b><p>11,000 streams, a write for each token. Can Redis do that?</p></div><div class="tn y"><b>You</b><p>300,000 tokens per second is too much for one instance. I write every 50 to 100 ms per stream and group the tokens, which gives about 100,000 to 200,000 small writes per second. Then I split by request id over several instances. All tokens of one answer stay on the same one, so the order is kept.</p></div><div class="tn i"><b>Interviewer</b><p>One of those instances dies. What does the user lose?</p></div><div class="tn y"><b>You</b><p>The ability to resume, for the answers on that instance. Live streams can continue if the gateway also gets the tokens directly. I accept that. Making the buffer fully durable would slow every token to protect a rare case.</p></div><div class="tn n"><b>What just happened</b><p>The candidate found that the first idea does not scale, fixed it with grouping, and then said clearly what may be lost.</p></div></div>
+<h2>Reconnecting</h2>
+<div class="lvl must">Must know</div>
+<ol class="walk">
+<li>The phone loses its network at token 120.</li>
+<li>The engine continues. Tokens 121 to 180 go into the buffer.</li>
+<li>The phone reconnects and sends <code>Last-Event-ID: 120</code>.</li>
+<li>Any gateway can answer, because the buffer is shared. It sends 121 to 180 at once, then continues live.</li>
+</ol>
+<p>Is the buffer worth it? For a chat product, yes: phones lose connections all the time, and writing the answer again wastes GPU time and gives a <em>different</em> answer. For a plain API, many providers skip it and let the client retry.</p>
+<h3>When a GPU server dies in the middle</h3>
+<p>Reconnecting helps when the <em>phone</em> has a problem. But what if the <em>writer</em> disappears?</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Time</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 s</td>
+<td>Replica 12 writes token 140 of Ravi's answer and dies</td>
+</tr>
+<tr>
+<td>2 s</td>
+<td>The health check fails twice. The router marks replica 12 as gone</td>
+</tr>
+<tr>
+<td>2.1 s</td>
+<td>Replica 40 gets the prompt and the 140 tokens from the buffer. It also gets <strong>writer number 2</strong></td>
+</tr>
+<tr>
+<td>2.4 s</td>
+<td>It has read everything and writes token 141</td>
+</tr>
+<tr>
+<td>6 s</td>
+<td>Replica 12 was not dead, only cut off. It tries to write its own token 141, with writer number 1</td>
+</tr>
+<tr>
+<td>6 s</td>
+<td>The buffer refuses it, because number 2 is already active</td>
+</tr>
+</tbody>
+</table>
+<p>Without the writer number, Ravi would see two different endings mixed into one sentence. This is the same idea as the start number of a job in <a href="#case-gpu-scheduler">GPU scheduling</a>: <strong>the newest writer wins, and the store enforces it.</strong></p>
+<div class="live"><h4>The interviewer pushes on duplicates</h4><div class="tn i"><b>Interviewer</b><p>The phone reconnects and gets token 141 twice. What does the user see?</p></div><div class="tn y"><b>You</b><p>Nothing strange. Every message has a number, and the app ignores numbers it already has.</p></div><div class="tn i"><b>Interviewer</b><p>And when the new replica continues, is it the same answer?</p></div><div class="tn y"><b>You</b><p>It is the same up to token 140, because that text is fixed. After that it can use other words than the first replica would have used. The user cannot know that.</p></div><div class="tn i"><b>Interviewer</b><p>What if the first replica was in the middle of a tool call, such as "cancel this order"?</p></div><div class="tn y"><b>You</b><p>Then I must be careful. The tool call gets an id before it runs, and the order system runs each id only once. So if the new replica sends the call again, nothing happens twice.</p></div><div class="tn n"><b>What just happened</b><p>The last question was the real one. Text can be repeated without harm, an action cannot. The candidate saw the difference.</p></div></div>
+<h2>Stop means stop</h2>
+<div class="lvl must">Must know</div>
+<p>If a user closes the tab and nobody tells the engine, it writes the rest for nobody.</p>
+<pre data-lang="text" data-file="Example: the cost of ignoring disconnects"><code>10% of users leave halfway, average answer 300 tokens
+Wasted: 10% x 150 = 15 tokens per request = 5% of all decode work
+On a 660-GPU fleet where decode is half the work, that is about 17 GPUs.</code></pre>
+<p>A lost connection is not the same as "stop". Treat them differently:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Event</th>
+<th>What the server should do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>User presses stop</td>
+<td>Cancel at once and free the <button type="button" class="tm" data-n="KV cache" data-x="The stored keys and values of all earlier tokens. It saves reading them again at each step, and it grows with the text.">KV cache</button></td>
+</tr>
+<tr>
+<td>Connection lost, product supports resume</td>
+<td>Continue, but cancel if nobody returns within about 30 seconds</td>
+</tr>
+<tr>
+<td>Connection lost, plain API</td>
+<td>Cancel at once</td>
+</tr>
+</tbody>
+</table>
+<h3>How "stop" travels to the GPU</h3>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 651 55" style="width:651px" role="img" aria-label="The way of a stop. Click a box."><defs><marker id="mkstreaming2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M120.9 27.5H175.5" marker-end="url(#mkstreaming2)"/><path class="ed" d="M303.1 27.5H335.3" marker-end="url(#mkstreaming2)"/><path class="ed" d="M457.2 27.5H511.8" marker-end="url(#mkstreaming2)"/><g class="nd n-t" data-t="App" data-d="Sends a cancel request with the id of the answer. Closing the connection alone is not a clear signal."><rect x="2.0" y="2.0" width="116.9" height="51" rx="9"/><text class="nt" x="60.5" y="24.0" text-anchor="middle">App</text><text class="ns" x="60.5" y="39.0" text-anchor="middle">user presses stop</text></g><g class="nd n-b" data-t="Gateway" data-d="Writes &quot;cancelled&quot; for this id, so every other part can see it, even if the user reconnects to another gateway."><rect x="178.5" y="2.0" width="122.6" height="51" rx="9"/><text class="nt" x="239.8" y="24.0" text-anchor="middle">Gateway</text><text class="ns" x="239.8" y="39.0" text-anchor="middle">marks it cancelled</text></g><g class="nd n-a" data-t="Router" data-d="Finds out which replica is writing this answer, and passes the cancel on."><rect x="338.3" y="2.0" width="116.9" height="51" rx="9"/><text class="nt" x="396.8" y="24.0" text-anchor="middle">Router</text><text class="ns" x="396.8" y="39.0" text-anchor="middle">knows the replica</text></g><g class="nd n-r" data-t="Engine" data-d="Removes the user from the batch and frees the pages. This happens between two steps, so within about 40 ms."><rect x="514.8" y="2.0" width="134.0" height="51" rx="9"/><text class="nt" x="581.8" y="24.0" text-anchor="middle">Engine</text><text class="ns" x="581.8" y="39.0" text-anchor="middle">before the next step</text></g><text class="el" x="148.2" y="21.5" text-anchor="middle">cancel</text><text class="el" x="319.2" y="21.5" text-anchor="middle">id</text><text class="el" x="484.5" y="21.5" text-anchor="middle">cancel</text></svg></div><figcaption>The way of a stop. Click a box.</figcaption></figure>
+<p>From the button to the free memory it takes about 100 ms. Measure this time, because the path breaks easily: each part forwards the cancel, and one forgotten part is enough to break it. A good test runs every hour. Start an answer, cancel it, and check after one second that the engine no longer has it.</p>
+<p><strong>Who pays for a cancelled answer?</strong> Usually the customer pays for the tokens written so far. So the engine must report the exact number at the moment of the stop, and the usage message must also be stored when nobody is listening any more.</p>
+<section class="xtra"><h2>The Hindi text that showed broken squares</h2>
+<div class="lvl extra">Extra depth</div>
+<p>A team tests streaming in English, and everything works. After the launch in Hindi, users see <code>�</code> between letters.</p>
+<pre data-lang="text" data-file="Why: one letter is three bytes, and a token may contain only some of them"><code>Letter न       bytes E0 A4 A8
+Token 57       bytes ... E0 A4        sent alone, this is not a valid character
+Token 58       bytes A8 ...           the missing part arrives 40 ms later
+
+Wrong      turn each token into text at once        -&gt; � �
+Right      keep the bytes until the character is complete, then send it</code></pre>
+<p>Emoji have the same problem with four bytes. The fix is a few lines in the gateway, and mentioning it shows that you have really built this.</p>
+</section><h2>Checking safety while the text is moving</h2>
+<div class="lvl must">Must know</div>
+<p>You cannot take back a word that the user has read. So hold a small part of the text back, check it, and then release it.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Hold back</th>
+<th>Extra wait for the first word</th>
+<th>What the check sees</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nothing</td>
+<td>0</td>
+<td>Only what is already on the screen</td>
+</tr>
+<tr>
+<td>30 tokens</td>
+<td>about 1.2 s</td>
+<td>A sentence or two. The usual choice where the risk is real</td>
+</tr>
+<tr>
+<td>The whole answer</td>
+<td>about 11 s</td>
+<td>Everything, but this is no longer streaming</td>
+</tr>
+</tbody>
+</table>
+<p>Combine it: check the <em>question</em> before writing starts, since most problems are visible there. Then use a small window only for topics with higher risk. If the check fails in the middle, send an event that tells the client to replace the text, not just to stop.</p>
+<section class="xtra"><h2>Restarting a gateway without breaking anyone</h2>
+<div class="lvl extra">Extra depth</div>
+<p>You want to update 10 gateways, and each holds 1,100 open streams.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Time</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 s</td>
+<td>Gateway 1 is told to stop. The load balancer sends it no new requests</td>
+</tr>
+<tr>
+<td>0 to 30 s</td>
+<td>Its open streams continue. The average answer takes 11 s, so after 30 s more than 90% are finished</td>
+</tr>
+<tr>
+<td>30 s</td>
+<td>It sends the remaining 70 or so clients an event: "please reconnect", with a random delay of 0 to 5 s</td>
+</tr>
+<tr>
+<td>30 to 35 s</td>
+<td>They connect to other gateways and continue from their last number, out of the buffer</td>
+</tr>
+<tr>
+<td>40 s</td>
+<td>The gateway restarts, and gateway 2 begins</td>
+</tr>
+</tbody>
+</table>
+<p>All ten take about 7 minutes, and no user loses a word. Without the buffer, 70 answers per gateway would break. Without the random delay, all of them would come back in the same instant. This works because of one decision: the gateway holds no state that exists nowhere else.</p>
+</section><h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: &quot;It was smooth yesterday&quot;</h4><p>On Monday the streaming is smooth. On Tuesday, users see nothing for five seconds, and then a whole paragraph. The GPUs are fine, and the first token leaves the engine after 0.2 seconds, as always.</p></div>
+<p>The team follows one answer from the GPU to the phone, and notes the time at every station:</p>
+<pre data-lang="text" data-file="When does token 1 pass each station?"><code>Station               Monday      Tuesday
+Engine                0.20 s      0.20 s
+Buffer                0.21 s      0.21 s
+Gateway               0.25 s      0.25 s
+Load balancer         0.26 s      5.10 s      &lt;- here
+Phone                 0.30 s      5.15 s</code></pre>
+<p>On Tuesday somebody had switched on compression in the load balancer, to save network traffic. Compression collects data until it has a full block. For a web page this is good. For a stream it is the end of streaming. They switched it off for this path, and everything was smooth again.</p>
+<p>The method is more important than the cause. <strong>Give each token a time at every station, for one answer in a thousand.</strong> Then you see in one minute where the time is lost.</p>
+<h2>What to measure</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Number</th>
+<th>Why</th>
+<th>Alarm</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>First word, measured in the app</td>
+<td>The only one the user feels</td>
+<td>p95 above 1 second</td>
+</tr>
+<tr>
+<td>Longest gap between two tokens</td>
+<td>Shows stops that an average hides</td>
+<td>p99 above 1 second</td>
+</tr>
+<tr>
+<td>Answers that end without an <code>end</code> message</td>
+<td>Broken streams</td>
+<td>More than 0.5%</td>
+</tr>
+<tr>
+<td>Reconnects that continue without losing text</td>
+<td>Shows whether the buffer works</td>
+<td>Below 99%</td>
+</tr>
+<tr>
+<td>Time from "stop" to free memory</td>
+<td>Shows whether cancel still works</td>
+<td>Above 1 second</td>
+</tr>
+</tbody>
+</table>
+<p>The limits are starting points. Set your own after two weeks of real data.</p>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>How to send</td>
+<td>Server-sent events</td>
+<td>One direction, normal HTTP</td>
+<td>The client sends sound or edits</td>
+</tr>
+<tr>
+<td>Buffer</td>
+<td>Shared store, 5 minutes</td>
+<td>Any gateway can continue an answer</td>
+<td>Jobs run for an hour</td>
+</tr>
+<tr>
+<td>Group tokens</td>
+<td>Every 50 to 100 ms</td>
+<td>Far fewer writes, and nobody sees it</td>
+<td>Never</td>
+</tr>
+<tr>
+<td>Lost connection</td>
+<td>Continue for 30 seconds</td>
+<td>Phones come back quickly</td>
+<td>It is a plain API: stop at once</td>
+</tr>
+<tr>
+<td>Two writers</td>
+<td>The newest number wins</td>
+<td>Never two endings in one text</td>
+<td>Never</td>
+</tr>
+</tbody>
+</table>
+<h3>Two more surprises</h3>
+<ul>
+<li><strong>Idle limits.</strong> A load balancer may close a connection that is silent for 60 seconds. During a long wait, send a comment line, <code>: ping</code>, every 15 seconds.</li>
+<li><strong>Errors after 200 OK.</strong> The status was already sent, so an error in the middle must be an event: <code>event: error</code>. Clients must handle it.</li>
+</ul>
+<div class="say"><h4>Say it in the interview</h4><p>"I stream with server-sent events. Each token has a number and goes through a short-lived buffer, so a client can reconnect to any gateway and continue. The engine never waits for a slow client. When a user presses stop, the cancel reaches the engine and frees the KV cache, because otherwise we pay for tokens nobody reads."</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>WHATWG, HTML Standard, "Server-sent events". This is the official description of the message format, the <code>id</code> field and the <code>Last-Event-ID</code> header used on this page. What it means for you: continuing after a break is part of the standard, and browsers already send the last number for you. Your server only has to use it. <a target="_blank" rel="noopener" href="https://html.spec.whatwg.org/multipage/server-sent-events.html">Standard</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<p>Each statement sounds right, and is easy to say under pressure. Find the problem before you open it.</p>
+<details class="qa"><summary><span>&quot;The connection broke, so we stop generating to save money.&quot;</span></summary><div><p>For a chat product the phone is probably back in 10 seconds, and the user expects the rest. Stop at once only when the user pressed stop, or for a plain API without resume.</p></div></details>
+<details class="qa"><summary><span>&quot;We use WebSockets, because streaming needs a two-way connection.&quot;</span></summary><div><p>Tokens flow in one direction. Server-sent events are enough, pass through ordinary HTTP tools and have resuming built in.</p></div></details>
+<details class="qa"><summary><span>&quot;We return an HTTP 500 if something fails during the answer.&quot;</span></summary><div><p>The status 200 was sent with the first token. An error in the middle must be an event inside the stream, and the client must understand it.</p></div></details>
+<details class="qa"><summary><span>&quot;The connection closed, so the answer is complete.&quot;</span></summary><div><p>Only an <code>end</code> message means complete. A connection can also close because of a tunnel, a restart or a time limit.</p></div></details>
+<details class="qa"><summary><span>&quot;Our servers write the first token after 0.2 seconds, so users see it after 0.2 seconds.&quot;</span></summary><div><p>There are at least three stations between the GPU and the screen, and each one can collect data. Measure in the app.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>The gateway holds 11,000 open streams. Is that a lot?</span></summary><div><p>No. A connection that sends a small message every 30 to 40 ms needs little CPU and memory, and one good server can hold tens of thousands. Run several gateways anyway, so that one crash does not drop everyone.</p></div></details>
+<details class="qa"><summary><span>A client reads slower than the model writes. What happens?</span></summary><div><p>Without a buffer, the gateway's memory fills, or the engine is slowed down, which delays the whole batch. With a buffer, the tokens wait there. Set a limit per client, and close the connection if it falls too far behind. The client can reconnect and continue.</p></div></details></section>

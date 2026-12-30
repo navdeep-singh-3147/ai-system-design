@@ -1,0 +1,389 @@
+<header class="ph"><div class="eb">Concepts: foundations</div><h1>Latency and cost</h1><p class="lead">What people feel when they wait, what an answer costs, and what to change first.</p><div class="meta"></div></header>
+<h2>Two times, not one</h2>
+<div class="lvl must">Must know</div>
+<p>When an answer appears word by word, the user starts to read at the first word. So the total time does not tell you much. You need two times.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Name</th>
+<th>Meaning</th>
+<th>A good target for chat</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong><button type="button" class="tm" data-n="TTFT" data-x="Time to first token: from sending the request to seeing the first word.">TTFT</button></strong>, time to first token</td>
+<td>From sending the request to seeing the first word</td>
+<td>p95 under 1 second</td>
+</tr>
+<tr>
+<td><strong><button type="button" class="tm" data-n="ITL" data-x="Inter-token latency: the time between two output tokens.">ITL</button></strong>, inter-token latency</td>
+<td>Gap between two tokens</td>
+<td>p95 under 50 ms</td>
+</tr>
+<tr>
+<td>End to end</td>
+<td>TTFT + ITL x output tokens</td>
+<td>Matters for agents and batch work</td>
+</tr>
+</tbody>
+</table>
+<p>People read about 5 words a second, or roughly 7 tokens. An ITL of 50 ms gives 20 tokens a second, already faster than reading. Going faster mainly helps when software reads the answer, as in agents and coding tools.</p>
+<pre data-lang="text" data-file="Example: two services with the same total time"><code>Service A   TTFT 0.4 s, then 300 tokens at 30 ms = 9.4 s in total    feels fast
+Service B   TTFT 6.4 s, then 300 tokens at 10 ms = 9.4 s in total    feels broken</code></pre>
+<div id="lvUI"></div>
+
+<h2>Where the first token's time goes</h2>
+<div class="lvl must">Must know</div>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 567 55" style="width:567px" role="img" aria-label="A first-token budget for a 2,000-token prompt. Click a box."><defs><marker id="mklatencycost1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M77.0 27.5H106.0" marker-end="url(#mklatencycost1)"/><path class="ed" d="M184.0 27.5H213.0" marker-end="url(#mklatencycost1)"/><path class="ed" d="M317.8 27.5H346.8" marker-end="url(#mklatencycost1)"/><path class="ed" d="M424.8 27.5H453.8" marker-end="url(#mklatencycost1)"/><g class="nd n-bx" data-t="Network" data-d="One round trip to a nearby region. Use a region close to the user and keep connections open."><rect x="2.0" y="2.0" width="73.0" height="51" rx="9"/><text class="nt" x="38.5" y="24.0" text-anchor="middle">Network</text><text class="ns" x="38.5" y="39.0" text-anchor="middle">30 ms</text></g><g class="nd n-b" data-t="Gateway" data-d="Check the key and limits, choose a replica. Keep slow checks out of this path or run them in parallel."><rect x="109.0" y="2.0" width="73.0" height="51" rx="9"/><text class="nt" x="145.5" y="24.0" text-anchor="middle">Gateway</text><text class="ns" x="145.5" y="39.0" text-anchor="middle">10 ms</text></g><g class="nd n-r" data-t="Queue" data-d="The only part without an upper limit. At high load this is most of the p99."><rect x="216.0" y="2.0" width="99.8" height="51" rx="9"/><text class="nt" x="265.9" y="24.0" text-anchor="middle">Queue</text><text class="ns" x="265.9" y="39.0" text-anchor="middle">0 to 1,000+ ms</text></g><g class="nd n-a" data-t="Prefill" data-d="2,000 tokens at 22,600 per second on an idle replica. A cached prompt start cuts this."><rect x="349.8" y="2.0" width="73.0" height="51" rx="9"/><text class="nt" x="386.3" y="24.0" text-anchor="middle">Prefill</text><text class="ns" x="386.3" y="39.0" text-anchor="middle">90 ms</text></g><g class="nd n-t" data-t="First decode" data-d="One step, shared with the other streams on the replica."><rect x="456.8" y="2.0" width="108.0" height="51" rx="9"/><text class="nt" x="510.8" y="24.0" text-anchor="middle">First decode</text><text class="ns" x="510.8" y="39.0" text-anchor="middle">20 ms</text></g></svg></div><figcaption>A first-token budget for a 2,000-token prompt. Click a box.</figcaption></figure>
+<p>If nobody is waiting and the machine is free, this takes about 150 ms. If the first word takes 3 seconds, the reason is usually the queue. A faster model does not help much then. You need more machines, or you must accept fewer requests at the same time.</p>
+<h3>The same prompt on a busy replica</h3>
+<p>The 90 ms above are for a replica that reads only this prompt. In a real service it reads in chunks of 512 tokens beside other users' <button type="button" class="tm" data-n="decode" data-x="The model writes the output, one token per step. Each step reads all the weights, so it is limited by memory speed.">decode</button> steps, one chunk per step of about 43 ms.</p>
+<pre data-lang="text" data-file="First token for 2,000 new tokens"><code>                    Idle replica       Busy replica, chunks of 512
+Network, gateway        40 ms              40 ms
+Queue                    0 ms              30 ms
+Reading                 88 ms             169 ms      (4 chunks)
+First word            about 0.13 s       about 0.24 s</code></pre>
+<p>Use the busy figure when you promise something to a customer. The first figure is what a vendor's benchmark shows, and the second is what users get on a Friday evening.</p>
+<h2>Averages hide the problem</h2>
+<div class="lvl must">Must know</div>
+<pre data-lang="text" data-file="Example: 100 requests"><code>95 requests take 0.3 s, 5 requests take 8 s
+Average   0.69 s     looks fine
+p95       0.3 s      looks great
+p99       8 s        1 user in 20 is about to leave</code></pre>
+<p>Report p50, p95 and p99 together, and split them by prompt length. A long prompt is <em>allowed</em> to take longer.</p>
+<h3>One number is not enough</h3>
+<p>Look at the same evening in three ways. The product and the data are invented.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Prompt length</th>
+<th>Share of requests</th>
+<th>First word, p95</th>
+<th>Within the promise?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Up to 1,000 tokens</td>
+<td>72%</td>
+<td>0.4 s</td>
+<td>Yes, 1 s promised</td>
+</tr>
+<tr>
+<td>1,000 to 4,000</td>
+<td>24%</td>
+<td>0.8 s</td>
+<td>Yes, 1 s promised</td>
+</tr>
+<tr>
+<td>4,000 to 16,000</td>
+<td>3%</td>
+<td>3.1 s</td>
+<td><strong>No, 2 s promised</strong></td>
+</tr>
+<tr>
+<td>More than 16,000</td>
+<td>1%</td>
+<td>9 s</td>
+<td>No promise given</td>
+</tr>
+<tr>
+<td><strong>All together</strong></td>
+<td>100%</td>
+<td>0.9 s</td>
+<td>It looks fine</td>
+</tr>
+</tbody>
+</table>
+<p>The last row hides the third one. And the third group is often your best customers, because companies send long documents. So make one promise for each group, and one alarm for each group.</p>
+<h2>Choosing the promise</h2>
+<div class="lvl must">Must know</div>
+<p>How do you decide that one second is right, and not two? Work from the person to the machine.</p>
+<ol class="walk">
+<li><strong>Ask what the person does while waiting.</strong> In a chat, they look at the screen. Up to one second feels like an answer. After a few seconds they do something else.</li>
+<li><strong>Ask what the text is for.</strong> If a person reads it, 50 ms per token is enough. If a program reads it, the total time counts.</li>
+<li><strong>Check it against the machine.</strong> Reading 16,000 tokens in chunks takes 1.35 seconds. So "one second for every prompt" cannot be true.</li>
+<li><strong>Count only good answers.</strong> An answer that was too slow did not help the user, even if it was correct.</li>
+</ol>
+<p>The last step has a name: <strong><button type="button" class="tm" data-n="goodput" data-x="Requests per second that meet all latency targets. Late answers do not count.">goodput</button></strong>. It counts only the requests that meet <em>all</em> promises.</p>
+<pre data-lang="text" data-file="Two settings for the same replica, invented numbers"><code>                       Requests per second     Within both promises     Goodput
+Larger batch                 9.5                      62%                 5.9
+Smaller batch                8.4                      98%                 8.2</code></pre>
+<p>The first setting wins every benchmark and loses the users. When somebody shows you "requests per second", ask: "How many of them were in time?"</p>
+<div class="live"><h4>The interviewer questions your promise</h4><div class="tn i"><b>Interviewer</b><p>You promise the first word within one second at p95. Why not p99?</p></div><div class="tn y"><b>You</b><p>I can promise p99, but it costs more. The slowest 1% are requests that met a queue or a long prompt. To bring them under one second, I need more spare capacity all day.</p></div><div class="tn i"><b>Interviewer</b><p>How would you decide?</p></div><div class="tn y"><b>You</b><p>By what the user feels over a week. With 20 questions a week, p95 means about one slow answer a week. For a support chat I accept that. For an agent with 20 calls in each task, one call in each task would be slow. There I need p99.</p></div><div class="tn i"><b>Interviewer</b><p>And who decides, you or the product team?</p></div><div class="tn y"><b>You</b><p>The product team chooses the promise. I bring them the price of each one: "p99 costs about this many more GPUs." Then it is a real decision.</p></div><div class="tn n"><b>What just happened</b><p>The candidate turned a technical number into something a person feels, and gave the decision to the right people, with a price.</p></div></div>
+<h2>Watch a queue grow, second by second</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>Friday, 19:30, a cricket final</h4><p>Traffic to the assistant jumps from 1,000 to 1,800 requests per second within a minute. Your servers can do 1,430 at the very most. Nothing crashes. Every GPU is healthy.</p></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Time after the jump</th>
+<th>Requests waiting</th>
+<th>A new user waits</th>
+<th>What the dashboard shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 s</td>
+<td>0</td>
+<td>0 s</td>
+<td>Everything green</td>
+</tr>
+<tr>
+<td>10 s</td>
+<td>3,700</td>
+<td>2.6 s</td>
+<td>First-token p95 is red</td>
+</tr>
+<tr>
+<td>30 s</td>
+<td>11,100</td>
+<td>7.8 s</td>
+<td>Users press "try again", which adds more requests</td>
+</tr>
+<tr>
+<td>60 s</td>
+<td>22,300</td>
+<td>15.6 s</td>
+<td>Most people in the queue have already left</td>
+</tr>
+<tr>
+<td>120 s</td>
+<td>44,600</td>
+<td>31 s</td>
+<td>GPUs 100% busy, writing answers for closed screens</td>
+</tr>
+</tbody>
+</table>
+<p>Each second adds 1,800 and removes 1,430. The remaining 370 stay. The lesson has two parts. A queue does not solve overload, it only hides it for a few seconds. And the retry button makes it worse, so tell clients <em>when</em> to retry and let them wait a random extra time. <a href="#case-inference">Case 1</a> shows how to survive this evening.</p>
+<div class="live"><h4>The interviewer pushes on the queue</h4><div class="tn i"><b>Interviewer</b><p>The spike lasts one minute. Why not simply let people wait?</p></div><div class="tn y"><b>You</b><p>After that minute 22,000 requests are waiting, and new ones keep coming at 1,000 per second. Only 430 per second of capacity is free to clear them, so the queue needs another 52 seconds. For almost two minutes everyone gets a bad experience, including people who arrived after the spike.</p></div><div class="tn i"><b>Interviewer</b><p>So you would throw users away?</p></div><div class="tn y"><b>You</b><p>I would tell about 370 of every 1,800 at once that we are busy, so that 1,430 get a normal answer. Without that, all 1,800 get a bad one.</p></div><div class="tn n"><b>What just happened</b><p>The second answer names both sides with numbers. "We should not reject users" sounds kind, but it is the worse choice for more people.</p></div></div>
+<section class="xtra"><h2>Why one slow call in a hundred ruins an agent</h2>
+<div class="lvl extra">Extra depth</div>
+<p>An agent that books a trip makes 20 model calls one after another. Each call is slow only 1% of the time. How many users meet at least one slow call?</p>
+<pre data-lang="text" data-file="Chance of at least one slow call"><code> 1 call      1%
+ 5 calls     1 - 0.99^5   =  5%
+20 calls     1 - 0.99^20  = 18%</code></pre>
+<p>Almost one trip in five. So for agents you design for the p99 of a single call, even if your target for the whole trip is only p80. Ways out: make fewer calls, run independent calls side by side, and give each call a time limit with a second attempt on another replica.</p>
+<h3>A second try on another replica</h3>
+<p>You can also send the same call twice, but only when the first one is late. This is called a <strong><button type="button" class="tm" data-n="hedged request" data-x="The same call is sent to a second server if the first one is late. The faster answer is used.">hedged request</button></strong>.</p>
+<pre data-lang="text" data-file="One slow call in an agent"><code>0 ms        call goes to replica 12
+800 ms      still no first word. 95% of calls are faster than this
+800 ms      the same call goes to replica 71 as well
+950 ms      replica 71 sends its first word. The agent uses it
+950 ms      the call to replica 12 is cancelled, so its GPU time is free again</code></pre>
+<p>Only 5% of the calls are sent twice, so the extra work is small. If both replicas are slow only by chance, both fail together once in 10,000 calls. Then only 0.2% of trips meet a slow call, and before it was 18%.</p>
+<p>But there are two traps. <strong>First, never do this when the system is full.</strong> Then all calls are late, all are sent twice, and you double the load at the worst moment. So allow at most 5% extra calls. <strong>Second, only for calls that change nothing.</strong> A second "book this ticket" can book two tickets.</p>
+</section><h2>What a request costs</h2>
+<div class="lvl must">Must know</div>
+<p>The GPU is rented by the hour, so cost is time on the GPU.</p>
+<pre data-lang="text" data-file="Example: one request, 2,000 tokens in and 300 out, nothing cached"><code>Replica price     4 GPUs x $2.50 per hour (assumed) = $10 per hour = $0.0028 per second
+Prefill           2,000 / 22,600 = 0.088 s of the whole replica   = $0.00025
+Decode            300 / 4,770    = 0.063 s of the whole replica   = $0.00017
+Total             $0.00042, or $0.0006 at 70% utilization
+
+Per million tokens    input $0.18    output $0.83, at the same utilization</code></pre>
+<p>Output costs about five times more per token than input here. That matches how most providers price their APIs.</p>
+<h3>Cost per token is not cost per result</h3>
+<p>A cheaper model can be more expensive. Take a support chat. If the assistant cannot solve the problem, a person takes over. All figures here are invented.</p>
+<table class="stack">
+<thead>
+<tr>
+<th></th>
+<th>Large model</th>
+<th>Small model</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cost of the chat</td>
+<td>$0.010</td>
+<td>$0.003</td>
+</tr>
+<tr>
+<td>Problems solved</td>
+<td>90%</td>
+<td>60%</td>
+</tr>
+<tr>
+<td>A person takes over, $1 each</td>
+<td>10% x $1 = $0.10</td>
+<td>40% x $1 = $0.40</td>
+</tr>
+<tr>
+<td><strong>Cost per chat, everything included</strong></td>
+<td><strong>$0.11</strong></td>
+<td><strong>$0.40</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The small model is three times cheaper per chat and almost four times more expensive for the company. So first ask what a wrong answer costs. Only then compare tokens.</p>
+<h3>Easy questions to the small model</h3>
+<p>You can use both. A <strong>router</strong> decides for each question which model gets it.</p>
+<pre data-lang="text" data-file="70% of the questions are easy, and the small model solves 90% of the easy ones"><code>Easy, 70%     small model    $0.003 + 10% x $1 = $0.103
+Hard, 30%     large model    $0.010 + 10% x $1 = $0.110
+Average                                          $0.105 per chat, and before it was $0.110</code></pre>
+<p>The saving is small: about 5%. Almost all of the cost is the person, not the model. In this product, better answers save more money than cheaper tokens. In a product without people behind it, such as sorting emails, the result is the opposite.</p>
+<div class="live"><h4>The interviewer wants lower cost</h4><div class="tn i"><b>Interviewer</b><p>Our bill is too high. Cut it by half.</p></div><div class="tn y"><b>You</b><p>First I would look at where the tokens go. Per feature: how many tokens in, how many out, how much from the cache.</p></div><div class="tn i"><b>Interviewer</b><p>Say 80% of the cost is one feature, a chat with a long system prompt.</p></div><div class="tn y"><b>You</b><p>Then I check the cached share. If the system prompt is stable, it should be read only once. If the share is low, something at the start changes, often a date or a user name. Moving that to the end costs nothing.</p></div><div class="tn i"><b>Interviewer</b><p>Done. We are 30% down, you need 20% more.</p></div><div class="tn y"><b>You</b><p>Next is the length of the answers, because one output token costs almost five times more than one input token. I would ask for shorter answers and check that people do not ask again. Then I would test a smaller model for easy questions, with a quality check first.</p></div><div class="tn n"><b>What just happened</b><p>A fixed order: measure, then what is free, then what needs a quality test. The candidate never started with "use a cheaper model".</p></div></div>
+<h2>The cost of a conversation is not 8 times one question</h2>
+<div class="lvl must">Must know</div>
+<p>Every turn sends the whole conversation again. Suppose 1,500 tokens of instructions, questions of 60 tokens and answers of 300.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Turn</th>
+<th>Tokens sent</th>
+<th>Read without a cache</th>
+<th>Read with a cache</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>1,560</td>
+<td>1,560</td>
+<td>1,560</td>
+</tr>
+<tr>
+<td>2</td>
+<td>1,920</td>
+<td>1,920</td>
+<td>60</td>
+</tr>
+<tr>
+<td>3</td>
+<td>2,280</td>
+<td>2,280</td>
+<td>60</td>
+</tr>
+<tr>
+<td>8</td>
+<td>4,080</td>
+<td>4,080</td>
+<td>60</td>
+</tr>
+<tr>
+<td><strong>All 8 turns</strong></td>
+<td></td>
+<td><strong>22,560</strong></td>
+<td><strong>1,980</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The user typed 480 tokens in total. Without a cache you read 22,560, which is 47 times more. With it you read 91% less. This single table explains why chat products care so much about caching, and why long conversations need <a href="#prompt-caching">context limits</a>.</p>
+<h2>Levers, in the order to pull them</h2>
+<div class="lvl must">Must know</div>
+<ol class="walk">
+<li><strong>Send fewer tokens.</strong> Trim the system prompt, retrieve fewer documents, limit the answer length. It is free and helps both latency and cost.</li>
+<li><strong>Cache the shared start of prompts.</strong> See <a href="#prompt-caching">prompt caching</a>. It helps TTFT and <button type="button" class="tm" data-n="prefill" data-x="The model reads the whole prompt in one pass, before the first output token. Limited by calculation speed.">prefill</button> cost.</li>
+<li><strong>Batch better.</strong> See <a href="#kv-batching">KV cache and batching</a>. It cuts the cost of decode several times over.</li>
+<li><strong>Use a smaller model where it is good enough.</strong> Route easy requests to it, and check quality with an evaluation set.</li>
+<li><strong>Use smaller weights (<button type="button" class="tm" data-n="quantization" data-x="Storing the weights with fewer bits, such as 8 and not 16. Less memory to read, with a possible small quality loss.">quantization</button>).</strong> Going from 16 to 8 bits halves the memory read at each step.</li>
+<li><strong><button type="button" class="tm" data-n="speculative decoding" data-x="A small model guesses a few tokens ahead, and the large model checks all of them in one pass.">Speculative decoding</button>.</strong> It lowers ITL when the GPU has spare calculating time.</li>
+<li><strong>Move patient work to quiet hours.</strong> Batch jobs fill the capacity that you keep for peaks.</li>
+</ol>
+<p>How speculative decoding and 8-bit weights work, and when they do <em>not</em> help, has its own page: <a href="#smaller-faster">Smaller and faster models</a>.</p>
+<h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: the dashboard is green, the users are angry</h4><p>Customers write that the assistant is slow. The team looks at the dashboard. The p95 of the first word is 0.7 seconds, as always. "It must be your internet connection", they answer. After two days they find four problems with the <em>measurement</em>.</p></div>
+<table class="stack">
+<thead>
+<tr>
+<th>What the dashboard did</th>
+<th>Why it was wrong</th>
+<th>Better</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Started the clock when the GPU took the request</td>
+<td>The time in the queue was missing</td>
+<td>Start at the gateway, and also measure in the user's app</td>
+</tr>
+<tr>
+<td>Counted only finished requests</td>
+<td>People who gave up after 10 seconds were not in the data</td>
+<td>Count cancelled requests as slow</td>
+</tr>
+<tr>
+<td>Took the average of the p95 of 20 servers</td>
+<td>An average of p95 values is not a p95</td>
+<td>Put all measurements together, then calculate</td>
+</tr>
+<tr>
+<td>Showed one line for all customers</td>
+<td>One large customer with long prompts was hidden</td>
+<td>Split by customer, prompt length and region</td>
+</tr>
+</tbody>
+</table>
+<p>The second one is dangerous. When the service gets worse, more people leave, and the numbers get <em>better</em>. If your p95 improves on a day with many complaints, look at the cancelled requests first.</p>
+<h3>From a slow answer to its cause</h3>
+<pre data-lang="text" data-file="What to look at, in this order"><code>First word slow,  queue long            too few replicas, or too much traffic
+First word slow,  queue short           long prompts, or the cache is not used
+First word fast,  text slow             too many users in the batch, or long chats
+First word fast,  text stops and goes   long prompts without chunks, or a slow network
+Only some users slow                    one bad replica. Compare the replicas with each other</code></pre>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>What to promise</td>
+<td>First word and time per token, by prompt length</td>
+<td>One number hides the long prompts</td>
+<td>A new kind of customer arrives</td>
+</tr>
+<tr>
+<td>Which percentile</td>
+<td>p95 for people, p99 for agents</td>
+<td>Agents make many calls in a row</td>
+<td>Tasks get more steps</td>
+</tr>
+<tr>
+<td>Overload</td>
+<td>Refuse early</td>
+<td>Most users still get a good answer</td>
+<td>You can add capacity within seconds</td>
+</tr>
+<tr>
+<td>Slow single calls</td>
+<td>A second try, for at most 5%</td>
+<td>It hides one bad replica</td>
+<td>The system is full: then switch it off</td>
+</tr>
+<tr>
+<td>Saving money</td>
+<td>Fewer tokens first, smaller model last</td>
+<td>The first is free, the last can lose quality</td>
+<td>A quality test says the small model is enough</td>
+</tr>
+</tbody>
+</table>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Dean and Barroso, "The Tail at Scale", Communications of the ACM, 2013. Two Google engineers explain why large systems have slow requests even when every server is healthy, and how to hide them. One of their methods is the second request after a short wait, as shown above. What it means for you: you cannot remove every slow server, so design a system that does not wait for one. <a target="_blank" rel="noopener" href="https://research.google/pubs/the-tail-at-scale/">Paper</a></li>
+<li>NVIDIA H100 specifications, the source of the memory and calculation figures on this site. <a target="_blank" rel="noopener" href="https://www.nvidia.com/en-us/data-center/h100/">Product page</a></li>
+</ol>
+<div class="say"><h4>Say it in the interview</h4><p>"I track time to first token and time between tokens separately, at p95 and p99. First-token time is mostly queue and prefill, so I fix it with admission control and prompt caching. Token speed is about batch size and memory. For cost, I first send fewer tokens, then cache, then batch, and only then change the model."</p></div>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<p>Each statement sounds right, and is easy to say under pressure. Find the problem before you open it.</p>
+<details class="qa"><summary><span>&quot;We reduced the average latency by 20%, so users are happier.&quot;</span></summary><div><p>Perhaps only the fast requests became faster. Look at p95 and p99 before you celebrate. A change that speeds up short prompts and slows down long ones can improve the average and lose your best customers.</p></div></details>
+<details class="qa"><summary><span>&quot;p95 of the whole request is the p95 of the queue plus the p95 of prefill plus the p95 of decode.&quot;</span></summary><div><p>The p95 values do not add up, because the same request is rarely unlucky in all three. The sum is too high. Measure the total directly, and use the parts only to find the cause.</p></div></details>
+<details class="qa"><summary><span>&quot;Speculative decoding doubles the speed, so we can halve the number of servers.&quot;</span></summary><div><p>It speeds up single users while the GPU has nothing else to calculate. At full batches, which decide the number of servers, the gain shrinks or becomes a loss.</p></div></details>
+<details class="qa"><summary><span>&quot;The model is too slow. We need a faster one.&quot;</span></summary><div><p>If the first word takes 3 seconds and the text then flows well, the time is lost in the queue or in reading. A faster model at the same load helps a little. Capacity or caching helps a lot.</p></div></details>
+<details class="qa"><summary><span>&quot;The p95 of server A is 0.5 s and of server B 1.5 s, so together it is 1 s.&quot;</span></summary><div><p>You cannot take the average of two p95 values. If server A has 99% of the traffic, the real value is close to 0.5. Collect all times in one place and calculate from them.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>You double the batch size. What happens to TTFT, ITL and cost?</span></summary><div><p>Cost per token falls, because more streams share each reading of the weights. ITL rises a little, because each step also reads more <button type="button" class="tm" data-n="KV cache" data-x="The stored keys and values of all earlier tokens. It saves reading them again at each step, and it grows with the text.">KV cache</button>. TTFT often <em>improves</em> under load, because requests wait less in the queue. When ITL reaches your limit, stop.</p></div></details>
+<details class="qa"><summary><span>An agent makes 20 model calls in a row. Which latency matters?</span></summary><div><p>End-to-end time, because no person reads the steps in between. Small delays multiply by 20. Prompt caching is very strong here, since each call repeats the earlier conversation and adds a little.</p></div></details></section>

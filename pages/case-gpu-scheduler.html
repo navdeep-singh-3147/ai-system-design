@@ -1,0 +1,1027 @@
+<header class="ph"><div class="eb">Cases: serving · Rank 4</div><h1>Design a GPU scheduling platform</h1><p class="lead">Many teams, not enough machines. Who gets them, who has to wait, and what happens when something breaks? Reported at OpenAI, Anthropic and Databricks.</p><div class="meta"><span>45-minute design round</span></div></header>
+<h2>1. The question</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<blockquote>
+<p>"Our company has several thousand GPUs. Research teams train models, product teams serve them, and others run batch jobs. Everyone says they do not have enough. Design the platform that shares the GPUs."</p>
+</blockquote>
+<p><strong>What it really tests.</strong> Can you keep two things apart? One is the <strong>rules</strong>: who should get a GPU. The other is the <strong>machinery</strong>: how a job is started, stopped and moved. And do you know why GPU jobs are different from ordinary containers?</p>
+<p><strong>Read these first:</strong> <a href="#capacity">GPU and capacity math</a>, <a href="#multi-gpu">Models across many GPUs</a>.</p>
+<h3>Why ordinary schedulers struggle here</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Ordinary service</th>
+<th>GPU training job</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>10 copies wanted, 7 started is useful</td>
+<td>64 GPUs wanted, 63 started is useless</td>
+</tr>
+<tr>
+<td>Any machine will do</td>
+<td>GPUs must be close to each other on the network</td>
+</tr>
+<tr>
+<td>Stopping costs nothing</td>
+<td>Stopping loses all work since the last save</td>
+</tr>
+<tr>
+<td>Lives next to others on one machine</td>
+<td>Usually needs whole GPUs</td>
+</tr>
+<tr>
+<td>Costs cents per hour</td>
+<td>1,024 GPUs cost about $2,500 per hour (at an assumed $2.50 each)</td>
+</tr>
+</tbody>
+</table>
+<div id="lvUI"></div>
+
+<h2>Live interview</h2><p>Try this before you read the page, and again after it. The interviewer speaks, you answer aloud, and only then open the strong answer. The clock starts with your first answer.</p><div class="w"><header>Live interview<small>10 questions, 45 minutes</small></header><div class="wb" id="ivUI"></div></div><script type="application/json" id="ivData">[{"t": 0, "q": "Our company has several thousand GPUs, and every team says it does not have enough. Design the platform that shares them.", "w": "I would use Kubernetes with a priority queue.", "s": "Not enough\" can mean three things: too few GPUs, GPUs that sit idle in the wrong hands, or large jobs that cannot find a place. So first: which kinds of work run here, who decides how much each team gets, and which jobs may be stopped? I will assume 10,000 GPUs, 50 teams, training, live serving and batch. Training can be stopped if it saves its work. Live serving cannot.", "n": "The strong answer questions the complaint itself. In real life the fix is often not more GPUs."}, {"t": 6, "q": "How big is this as a system? Do we need a distributed scheduler?", "w": "Yes, 10,000 GPUs is large scale, so I would shard it.", "s": "Let me count. About 20,000 jobs a day is one every four seconds. 1,250 servers report every 10 seconds, so 125 small messages a second. One process and an ordinary database handle that easily. I keep one leader and a standby. The difficulty is in the decisions. One percent of idle GPUs costs about 2 million dollars a year, so that is where I would spend the time.", "n": "Saying no to extra complexity, and proving it with numbers, is one of the strongest things you can do in this round."}, {"t": 11, "q": "Walk me through one training job of 64 GPUs, from the command to the first step.", "w": "The user submits it, and the scheduler puts the pods on nodes.", "s": "The API checks that it can ever fit and stores it. The scheduler needs 8 whole servers in one network block. It finds 6, so the job waits, and the user sees exactly that reason. When two more are free, all 64 GPUs are assigned in one transaction. Agents on the 8 servers start the processes. If one does not answer within five minutes, everything is released again. When all 64 have found each other, training starts, and it saves every hour.", "n": "The path includes the wait and the failed start, not only the happy case."}, {"t": 16, "q": "Why must it be all 64 at once? I could start 48 and add the rest later.", "w": "Because training needs all of them.", "s": "Two reasons. In ordinary synchronous training, every GPU waits for all others at each step, so 48 would only wait, while costing money. And holding part of what you need is dangerous. If job A holds half the servers and waits for more, and job B does the same, both wait forever. Some frameworks can train with a changing number of GPUs. Then I would allow a minimum and a maximum, but still take the minimum in one step.", "n": "It explains the reason, gives the failure, and knows the exception."}, {"t": 21, "q": "Team Video uses twice its quota, because the cluster was empty. Now Research wants its share. What happens in the next five minutes?", "w": "Research has a higher priority, so its jobs run first.", "s": "Priority is not needed here. Research is inside its quota and Video is above, so Research may take back. I choose Video's newest jobs, since they lose the least work. They get a signal and two minutes to save. Then they stop, return to the queue, and Research starts, all in under five minutes. Video keeps its full guarantee. If Research asks for more than its own quota, it waits like everybody else.", "n": "Clear rules with a clear end. The interviewer listens for who may stop whom, and when it stops being allowed."}, {"t": 26, "q": "The Video team is angry. They lost three hours of work.", "w": "They should save more often.", "s": "They are right to be angry, because the platform promised two minutes and they could not save in that time. So a job must prove that it can save before it may borrow: the platform asks it to save once in the first ten minutes. If it fails, the job may only run inside the quota. Then I would show on the job page how much work a stop would cost right now. A rule that people cannot see feels like a bug.", "n": "This is a question about people. The strong answer changes the platform, not the users."}, {"t": 30, "q": "A server stops sending heartbeats. You restart its job elsewhere. Then the server comes back. What now?", "w": "I would kill the old job.", "s": "I cannot be sure that the old copy hears me, because it was cut off. So I do not rely on it. Each start has a number. The new copy has number 8. When the old one tries to save with number 7, the storage rejects it, since 8 exists. The old agent sees the rejection and stops its processes. The data is safe even if that takes an hour.", "n": "\"Kill it\" assumes that you can reach it. This question tests whether you design for the case when you cannot."}, {"t": 35, "q": "15% of the GPUs are free, and a 64-GPU job has waited for a day. How is that possible?", "w": "Maybe the scheduler has a bug.", "s": "The free GPUs are probably spread, one or two on many servers, and the job needs whole servers. I would check free GPUs per server. The cure has three parts: put small jobs on the fullest server that still fits, keep notebooks on their own group of servers, and give the large job a reservation. Then small jobs may use the reserved servers only if they finish in time.", "n": "Total free capacity is not usable capacity. Many candidates never separate the two."}, {"t": 38, "q": "You said large jobs get reservations. Who pays for that?", "w": "Nobody. Backfill uses the reserved servers in the meantime.", "s": "The smaller jobs pay. A small job with an uncertain length may not run on reserved servers, so it waits. In a simulation of a nearly full cluster, small jobs waited up to 12 hours after I turned reservations on, compared with minutes before. So I keep a few servers only for small jobs, about 8%, and give a reservation only after a day of waiting. And I would say openly that a cluster at 92% makes someone wait. The rule only decides who.", "n": "\"Nobody pays\" is almost never true in system design. Finding who pays is the skill."}, {"t": 42, "q": "You have one quarter and three engineers. What do you deliver?", "w": "The complete platform.", "s": "Weeks one and two: measure who uses what, because quotas without data start fights. Then quotas and visible waiting reasons, on Kubernetes with an existing queueing tool. Then borrowing and stopping, first for batch jobs. I would leave reservations for large jobs to the next quarter and handle those by hand, since there are only a few each month. I would not write my own scheduler.", "n": "Doing something by hand for a quarter is a mature answer when the number is small."}]</script>
+<h2>2. The answer in one minute</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<div class="say"><h4>Say it in the interview</h4><p>"Each team has a guaranteed quota and may borrow idle GPUs. One scheduler reads the queue and the free servers every few seconds, and writes decisions to a database. An agent on every server carries them out. A job gets all its GPUs or none. When a team wants its quota back, borrowed jobs are warned, save their work and stop. Every start has a number, so an old copy can never overwrite a new one. The load on the scheduler is tiny. The hard parts are fairness, large jobs that wait too long, and failures."</p></div>
+<h2>3. Requirements</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<h3>What to ask</h3>
+<ol>
+<li>How many GPUs, of how many kinds, and connected how?</li>
+<li>Which kinds of work: training, live serving, batch, notebooks?</li>
+<li>Who decides today how much each team gets?</li>
+<li>Which jobs may be stopped, and how quickly can they save?</li>
+<li>What hurts most now: idle GPUs, long waits, or lost work?</li>
+</ol>
+<h3>Targets, and what each one decides</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Target</th>
+<th>Why this number</th>
+<th>What it decides</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Size</td>
+<td>10,000 GPUs in 1,250 servers, 50 teams</td>
+<td>Given or assumed</td>
+<td>One scheduler is enough</td>
+</tr>
+<tr>
+<td>Use</td>
+<td>About 85% of GPUs assigned</td>
+<td>Each 1% idle costs about $2 million a year. But above 85 to 90%, waiting times explode, as the simulation below shows</td>
+<td>Borrowing, packing</td>
+</tr>
+<tr>
+<td>Wait inside the quota</td>
+<td>p95 under 15 minutes</td>
+<td>A guarantee that takes hours is not a guarantee</td>
+<td>Stopping borrowed jobs</td>
+</tr>
+<tr>
+<td>Large jobs</td>
+<td>Never wait without an expected start time</td>
+<td>Otherwise small jobs always go first</td>
+<td>Reservations</td>
+</tr>
+<tr>
+<td>Lost work</td>
+<td>Under 3% of GPU time</td>
+<td>Failures are certain at this size</td>
+<td>Save interval, fast restart</td>
+</tr>
+<tr>
+<td>Live serving</td>
+<td>Never stopped by the scheduler</td>
+<td>Users are waiting</td>
+<td>A class that cannot be stopped</td>
+</tr>
+<tr>
+<td>Scheduler down</td>
+<td>Running jobs continue</td>
+<td>A control failure must not stop the work</td>
+<td>State in a database, agents work alone</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Out of scope:</strong> the training framework, the network itself, buying hardware.</p>
+<h2>4. Capacity</h2>
+<div class="lvl must">Must know<span>about 3 min to say</span></div>
+<p>The scheduler itself is not a big-data problem. Show that with numbers, and you avoid a design that is too complex.</p>
+<pre data-lang="text" data-file="How big is it?"><code>Jobs             about 20,000 per day = 0.23 per second on average
+Running          about 3,000 at once
+Heartbeats       1,250 servers every 10 s = 125 per second
+State            servers, GPUs, jobs: well under 1 GB
+
+One active scheduler with a normal database is enough. The difficulty is the decisions, not the load.</code></pre>
+<p>The money is in the GPUs:</p>
+<pre data-lang="text" data-file="What one point of utilization is worth"><code>10,000 GPUs x $2.50 per hour (assumed) x 8,760 hours = $219 million per year
+Each 1% of idle GPUs                                 = $2.2 million per year</code></pre>
+<p><strong>So what?</strong> One leader with a standby is fine. Spend the interview on policy, placement and failure.</p>
+<h2>5. Architecture</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 771 87" style="width:771px" role="img" aria-label="The control loop. Click a box."><defs><marker id="mkcasegpuscheduler1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M98.1 27.5H127.1" marker-end="url(#mkcasegpuscheduler1)"/><path class="ed" d="M231.9 27.5H308.9" marker-end="url(#mkcasegpuscheduler1)"/><path class="ed" d="M400.9 27.5H466.7" marker-end="url(#mkcasegpuscheduler1)"/><path class="ed" d="M572.7 27.5H666.5" marker-end="url(#mkcasegpuscheduler1)"/><path class="ed" d="M719.4 53.0V71.0H520.2V56.0" marker-end="url(#mkcasegpuscheduler1)"/><g class="nd n-bx" data-t="User" data-d="Through a command, an API or a notebook. Sees the place in the queue and the reason for waiting."><rect x="2.0" y="2.0" width="94.1" height="51" rx="9"/><text class="nt" x="49.1" y="24.0" text-anchor="middle">User</text><text class="ns" x="49.1" y="39.0" text-anchor="middle">submits a job</text></g><g class="nd n-b" data-t="API" data-d="Checks identity, quota and that the request can ever fit. Writes the job to the database and returns an id." data-w="Impossible requests fail in a second, not after a day in the queue." data-o="Let users write directly to the cluster. Then nobody checks and nobody can explain a wait." data-x="Accepting a job that can never fit. It waits forever, and the user blames the scheduler."><rect x="130.1" y="2.0" width="99.8" height="51" rx="9"/><text class="nt" x="180.0" y="24.0" text-anchor="middle">API</text><text class="ns" x="180.0" y="39.0" text-anchor="middle">checks, stores</text></g><g class="nd n-r" data-t="Scheduler" data-d="Every few seconds: read the state, order the queue, find places, choose jobs to stop. Writes decisions, never talks to GPUs directly." data-w="One place that sees the whole cluster can make fair choices." data-o="Several schedulers in parallel. Faster, but they collide on the same GPUs, and speed is not our problem." data-x="Two leaders at once after a network problem. Every write carries the leader&#x27;s term, so the old one is refused."><rect x="311.9" y="2.0" width="87.0" height="51" rx="9"/><text class="nt" x="355.4" y="24.0" text-anchor="middle">Scheduler</text><text class="ns" x="355.4" y="39.0" text-anchor="middle">one leader</text></g><g class="nd n-a" data-t="State store" data-d="The single source of truth. If the scheduler dies, a new leader reads this and continues." data-w="All parts agree by reading the same facts." data-o="Keep state in the scheduler&#x27;s memory. Fast, and lost with every crash." data-x="A double booking of a GPU. A unique index makes it impossible."><rect x="469.7" y="2.0" width="101.0" height="51" rx="9"/><text class="nt" x="520.2" y="24.0" text-anchor="middle">State store</text><text class="ns" x="520.2" y="39.0" text-anchor="middle">jobs, servers</text></g><g class="nd n-t" data-t="Node agent" data-d="Starts and stops processes, checks GPU health, sends a heartbeat every 10 seconds." data-w="Somebody on the server must start, stop and check, even if the network is cut." data-o="The scheduler starts processes over SSH. Breaks as soon as a connection drops in the middle." data-x="An agent that is cut off continues an old job. The epoch protects the data."><rect x="669.5" y="2.0" width="99.8" height="51" rx="9"/><text class="nt" x="719.4" y="24.0" text-anchor="middle">Node agent</text><text class="ns" x="719.4" y="39.0" text-anchor="middle">on each server</text></g><text class="el" x="270.4" y="21.5" text-anchor="middle">job queued</text><text class="el" x="433.8" y="21.5" text-anchor="middle">decision</text><text class="el" x="619.6" y="21.5" text-anchor="middle">assigned work</text><text class="el" x="619.8" y="74.5" text-anchor="middle">heartbeat and status</text></svg></div><figcaption>The control loop. Click a box.</figcaption></figure>
+<p>In words:</p>
+<ol class="walk">
+<li>The <strong>API</strong> only records what the user wants. It never starts anything.</li>
+<li>The <strong>scheduler</strong> compares what is wanted with what is free, and writes a decision.</li>
+<li>The <strong>node agent</strong> sees work assigned to its server and makes it true.</li>
+<li>The agent reports back. The scheduler reacts to the report, not to a hope.</li>
+</ol>
+<p>Kubernetes works in the same way. It stores what <em>should</em> be running, and small programs compare this with reality again and again. If one part crashes, no decision is lost.</p>
+<h3>Build or reuse?</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Option</th>
+<th>Good at</th>
+<th>Weak at</th>
+<th>Choose it when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Slurm</td>
+<td>Large training jobs, reservations, <button type="button" class="tm" data-n="backfill" data-x="Small jobs may use reserved servers, if they will finish before the reservation starts.">backfill</button></td>
+<td>Live services, containers</td>
+<td>A research cluster with little serving</td>
+</tr>
+<tr>
+<td>Kubernetes + Kueue</td>
+<td>Quotas, borrowing, all-or-nothing starts, serving beside training</td>
+<td>Needs work for network-aware placement of very large jobs</td>
+<td><strong>Mixed work, as here</strong></td>
+</tr>
+<tr>
+<td>Kubernetes + Volcano</td>
+<td>Batch and <button type="button" class="tm" data-n="gang scheduling" data-x="A job gets all its GPUs in one step, or none.">gang scheduling</button></td>
+<td>A second scheduler to operate</td>
+<td>Mostly batch</td>
+</tr>
+<tr>
+<td>Own scheduler</td>
+<td>Exactly your rules</td>
+<td>Years of maintenance</td>
+<td>Tens of thousands of GPUs and unusual rules</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Choice:</strong> Kubernetes with Kueue. We add our own checks for bad GPUs, and a page that explains why a job waits. In the interview you must still explain how it works inside. The rest of this page does that.</p>
+<h2>6. One job, start to finish</h2>
+<div class="lvl must">Must know<span>about 3 min to say</span></div>
+<pre data-lang="json" data-file="POST /v1/jobs"><code>{
+  "name": "reward-model-v4",
+  "team": "research",
+  "kind": "training",
+  "gpus": 64,
+  "gpu_type": "h100",
+  "topology": "same_network_block",
+  "priority": "normal",
+  "max_hours": 48,
+  "checkpoint": {"path": "s3://ckpt/reward-v4/", "every_minutes": 60},
+  "preemptible": true,
+  "image": "registry/train:2026-12-28",
+  "command": ["python", "train.py", "--resume-if-exists"]
+}</code></pre>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 551 87" style="width:551px" role="img" aria-label="The states of a job. Click a box."><defs><marker id="mkcasegpuscheduler2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M70.0 27.5H99.0" marker-end="url(#mkcasegpuscheduler2)"/><path class="ed" d="M184.0 27.5H213.0" marker-end="url(#mkcasegpuscheduler2)"/><path class="ed" d="M317.8 27.5H346.8" marker-end="url(#mkcasegpuscheduler2)"/><path class="ed" d="M445.9 27.5H474.9" marker-end="url(#mkcasegpuscheduler2)"/><path class="ed" d="M396.9 53.0V71.0H35.0V56.0" marker-end="url(#mkcasegpuscheduler2)"/><g class="nd n-bx" data-t="Queued" data-d="Accepted, but no place yet. The reason is stored and shown to the user."><rect x="2.0" y="2.0" width="66.0" height="51" rx="9"/><text class="nt" x="35.0" y="24.0" text-anchor="middle">Queued</text><text class="ns" x="35.0" y="39.0" text-anchor="middle">waiting</text></g><g class="nd n-b" data-t="Reserved" data-d="All 64 GPUs are assigned in one database transaction. Nothing runs yet."><rect x="102.0" y="2.0" width="80.0" height="51" rx="9"/><text class="nt" x="142.0" y="24.0" text-anchor="middle">Reserved</text><text class="ns" x="142.0" y="39.0" text-anchor="middle">GPUs held</text></g><g class="nd n-a" data-t="Starting" data-d="Agents start the processes. If one server does not answer within 5 minutes, everything is released."><rect x="216.0" y="2.0" width="99.8" height="51" rx="9"/><text class="nt" x="265.9" y="24.0" text-anchor="middle">Starting</text><text class="ns" x="265.9" y="39.0" text-anchor="middle">all or nothing</text></g><g class="nd n-t" data-t="Running" data-d="The epoch is a number that rises with each start. Old processes with a lower number are rejected."><rect x="349.8" y="2.0" width="94.1" height="51" rx="9"/><text class="nt" x="396.9" y="24.0" text-anchor="middle">Running</text><text class="ns" x="396.9" y="39.0" text-anchor="middle">with an epoch</text></g><g class="nd n-bx" data-t="Done" data-d="GPUs are free. Usage is recorded for the team."><rect x="477.9" y="2.0" width="71.3" height="51" rx="9"/><text class="nt" x="513.6" y="24.0" text-anchor="middle">Done</text><text class="ns" x="513.6" y="39.0" text-anchor="middle">or failed</text></g><text class="el" x="215.9" y="74.5" text-anchor="middle">stopped or server lost: queue again from the checkpoint</text></svg></div><figcaption>The states of a job. Click a box.</figcaption></figure>
+<ol class="walk">
+<li><strong>Queued.</strong> 64 GPUs need 8 free servers in one network block. Only 6 are free. The user sees the reason below.</li>
+<li><strong>Reserved.</strong> Two servers finish. All 8 are assigned in one step.</li>
+<li><strong>Starting.</strong> The image is already on the servers. All 64 processes find each other and begin.</li>
+<li><strong>Running.</strong> A checkpoint is saved every 60 minutes.</li>
+<li><strong>Server lost after 7 hours.</strong> No heartbeat for 30 seconds. The other 7 servers stop too, because training needs all 64.</li>
+<li><strong>Queued again, at the front.</strong> It restarts from the save at 7:00 and loses at most an hour.</li>
+</ol>
+<pre data-lang="json" data-file="GET /v1/jobs/job_81c2: a waiting reason people can act on"><code>{
+  "id": "job_81c2", "state": "queued", "position": 3,
+  "reason": "needs 8 free servers in one network block, best block has 6",
+  "estimated_start": "2026-12-30T19:40:00+05:30",
+  "suggestion": "32 GPUs could start now"
+}</code></pre>
+<p>A clear reason removes most complaints that "the scheduler is broken".</p>
+<section class="xtra"><h2>7. Data model</h2>
+<div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
+<pre data-lang="text" data-file="Main tables"><code>jobs         id, team, kind, gpus, gpu_type, priority, state, epoch, checkpoint_path
+servers      id, network_block, gpu_type, state (ready, draining, broken), last_heartbeat
+allocations  job_id, epoch, server_id, gpu_indexes, created_at, released_at
+quotas       team, gpu_type, guaranteed, borrow_limit
+usage        team, job_id, gpu_seconds, date</code></pre>
+<p>One rule protects everything: a GPU has at most one open allocation. Enforce it in the database, not only in code:</p>
+<pre data-lang="text" data-file="PostgreSQL: the database refuses a double booking"><code>CREATE UNIQUE INDEX one_job_per_gpu
+    ON allocated_gpus (server_id, gpu_index) WHERE released_at IS NULL;</code></pre>
+</section><h2>8. Deep dive: who goes next?</h2>
+<div class="lvl must">Must know<span>about 3 min to say</span></div>
+<p><strong>The problem.</strong> The simplest rule is: who comes first is served first. But then one team can send 5,000 small jobs in the morning, and all other teams wait.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Option</th>
+<th>Good</th>
+<th>Bad</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>First come, first served</td>
+<td>Simple</td>
+<td>One team can block everyone</td>
+</tr>
+<tr>
+<td>Fixed share per team</td>
+<td>Predictable</td>
+<td>Idle GPUs that nobody else may use</td>
+</tr>
+<tr>
+<td><strong>Guaranteed quota, plus borrowing</strong></td>
+<td>Predictable <em>and</em> full</td>
+<td>Borrowed GPUs must be returned</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Choice:</strong> quota with borrowing. Each team has a guaranteed number. If others are idle, a team may take more. When the owner returns, borrowed GPUs go back.</p>
+<p>So the order in the queue is: first by priority. Then the team that uses the smallest part of its quota. Then the oldest job.</p>
+<pre data-lang="text" data-file="Example: who is next?"><code>Team        Quota    Uses    Part used
+research    400      380     95%
+video       200      100     50%    &lt;- next
+search      100       70     70%</code></pre>
+<div class="why"><h4>Why this choice</h4><p>With fixed shares, GPUs do nothing when a team is on holiday. Without shares, one team can take everything. Borrowing avoids both problems. But it only works if you can take the borrowed GPUs back quickly.</p></div>
+<p><strong>High priority must cost something.</strong> If it is free, every job will be high priority. For example, let high priority use up the quota twice as fast. Or allow it only for a small part of the quota.</p>
+<h2>9. Deep dive: all or nothing</h2>
+<div class="lvl must">Must know<span>about 6 min to say</span></div>
+<p><strong>The problem.</strong> Job A needs 8 servers, and job B also needs 8. Exactly 8 are free. If A takes 4 and B takes 4, neither can start. Each waits for the other, and neither gives anything back. They wait forever. This is called a <strong>deadlock</strong>.</p>
+<pre data-lang="text" data-file="The deadlock, second by second"><code>10:00:00   Job A needs 8 servers. It takes servers 1, 2, 3, 4 and waits for four more.
+10:00:01   Job B needs 8 servers. It takes servers 5, 6, 7, 8 and waits for four more.
+10:00:02   Nothing is free. A waits for B, and B waits for A.
+18:00:00   Still nothing. 64 GPUs were held for 8 hours: 512 GPU-hours, about $1,280, for no work.</code></pre>
+<p>The dashboard shows all GPUs as "assigned", so nobody notices at first. It looks like a busy cluster.</p>
+<p><strong>Gang scheduling</strong> solves it: a job gets all its GPUs in one transaction, or none.</p>
+<p>But this brings a new problem. A big job needs 64 servers at the same time. Small jobs take every server as soon as it is free. So the big job never gets its turn.</p>
+<ol class="walk">
+<li>When a big job reaches the front, give it a <strong>reservation</strong>: the servers that will be free soonest, with the expected time.</li>
+<li>Small jobs may still use those servers, but only if they will <strong>finish before</strong> the reservation starts. This is called <strong>backfill</strong>.</li>
+</ol>
+<pre data-lang="text" data-file="Example: backfill"><code>18:00   Big job needs 8 servers. 6 are free, and 2 more will be free at 20:00.
+        Reservation: 8 servers at 20:00.
+18:05   Small job, limit 1 hour     -&gt; runs on a reserved server, ends by 19:05
+18:10   Small job, limit 6 hours    -&gt; would delay the big job, so it waits</code></pre>
+<div class="alt"><h4>What else you could do</h4><p><strong>Stop small jobs for a while.</strong> Start no small jobs until enough servers are free. This is simple, but the servers stay empty for hours. <strong>Fixed days.</strong> Large jobs always start on Monday. Everybody can plan with this, but alone it is not flexible enough.</p></div>
+<h3>Who pays for the reservation?</h3>
+<p>Many people say "I use reservations and backfill" and move on. I simulated it, and the result is not that simple. The test: 1,000 GPUs for two weeks, with small jobs (1 to 4 GPUs), medium jobs (8 to 32) and a few large ones (256). Together the jobs ask for 92% of all GPU time.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Rule</th>
+<th>GPUs used</th>
+<th>Small jobs wait (p95)</th>
+<th>Medium</th>
+<th>Large</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Strict order</td>
+<td>87%</td>
+<td>27 h</td>
+<td>26 h</td>
+<td>28 h</td>
+</tr>
+<tr>
+<td>Anyone who fits, spread out</td>
+<td>84%</td>
+<td>0 h</td>
+<td>8 h</td>
+<td><strong>62 h</strong></td>
+</tr>
+<tr>
+<td>Anyone who fits, packed</td>
+<td>88%</td>
+<td>0.3 h</td>
+<td>8 h</td>
+<td>44 h</td>
+</tr>
+<tr>
+<td>Reservation at once</td>
+<td>88%</td>
+<td><strong>12 h</strong></td>
+<td>22 h</td>
+<td>26 h</td>
+</tr>
+<tr>
+<td>Reservation after 24 h, and 10 servers kept for small jobs</td>
+<td>87%</td>
+<td>0.3 h</td>
+<td>19 h</td>
+<td>37 h</td>
+</tr>
+</tbody>
+</table>
+<ol class="walk">
+<li><strong>The use of the GPUs is almost the same in all rows.</strong> So this number does not tell you if a scheduler is good. Look at the waiting time for each job size.</li>
+<li><strong>Packing helps large jobs at almost no cost</strong>: 44 hours and not 62.</li>
+<li><strong>A reservation has a price.</strong> The large jobs wait less, but the small jobs wait more. A person who needs one GPU for one hour now waits half a day.</li>
+<li><strong>A few servers only for small jobs</strong> repair that. They are 8% of the cluster, about what small jobs need.</li>
+</ol>
+<p>No rule makes everybody happy, because the cluster is too full. The load matters more than the rule. With the last rule:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Jobs ask for</th>
+<th>Small</th>
+<th>Medium</th>
+<th>Large</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>70% of the GPUs</td>
+<td>0 h</td>
+<td>3 h</td>
+<td>24 h</td>
+</tr>
+<tr>
+<td>80%</td>
+<td>0.1 h</td>
+<td>8 h</td>
+<td>28 h</td>
+</tr>
+<tr>
+<td>92%</td>
+<td>0.3 h</td>
+<td>19 h</td>
+<td>37 h</td>
+</tr>
+</tbody>
+</table>
+<div class="live"><h4>The interviewer pushes on the trade</h4><div class="tn i"><b>Interviewer</b><p>So what do you tell the head of research, who wants no waiting <em>and</em> 95% use?</p></div><div class="tn y"><b>You</b><p>I tell them that they can have one of the two. At 70% load, a medium job waits up to 3 hours. At 92%, it waits up to 19. I would show them this table and ask which waiting time is acceptable for each kind of job.</p></div><div class="tn i"><b>Interviewer</b><p>Large jobs still wait a day, even at 70%.</p></div><div class="tn y"><b>You</b><p>Yes. 256 GPUs must become free at the same time, and jobs can run for a day. Two things help. We can stop borrowed jobs to make room, which this simulation does not do. Or we plan the large jobs in a calendar, because there are only a few per week.</p></div><div class="tn n"><b>What just happened</b><p>The candidate brings a table to a debate about wishes. And names what the simulation does not include, before being asked.</p></div></div>
+<p>For backfill, each job needs a time limit. People are bad at guessing this. So stop a job when its limit is over, and show each team how wrong its guesses were.</p>
+<h2>10. Deep dive: which servers?</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<h3>Avoid holes</h3>
+<pre data-lang="text" data-file="Example: 16 GPUs are free. Can a job that needs 8 GPUs on one server start?"><code>Spread out    free per server: 2 2 2 2 2 2 2 2      no, although 16 are free
+Packed        free per server: 0 0 0 0 0 0 8 8      yes, twice</code></pre>
+<p>GPUs that are free but cannot be used are called <strong><button type="button" class="tm" data-n="fragmentation" data-x="Free GPUs that cannot be used, because they are scattered over many servers.">fragmentation</button></strong>. To avoid it, put a small job on the fullest server where it still fits. And keep notebooks and small jobs on their own servers, so that they never break up the large free blocks.</p>
+<h3>How holes appear in an ordinary week</h3>
+<div class="story"><h4>Eight people, eight notebooks</h4><p>On Monday, eight researchers each open a notebook with 1 GPU. The scheduler spreads them "evenly" over 8 empty servers. Each notebook does almost nothing all day.</p></div>
+<p>Now 56 GPUs are free, but no server is completely free. A training job that needs one full server cannot start. Eight used GPUs block sixty-four.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Rule</th>
+<th>Notebooks land on</th>
+<th>Whole servers left</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Spread evenly (a common default for web services)</td>
+<td>8 servers</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Fullest server first</td>
+<td>1 server</td>
+<td>7</td>
+</tr>
+</tbody>
+</table>
+<p>For web services, spreading is right: if one server breaks, only a few copies are lost. For GPU jobs it is usually wrong. Use this example when the interviewer asks: "Why not take the default?"</p>
+<h3>Stay close</h3>
+<p>In training, all GPUs exchange data after every step, and the slowest connection decides the speed. So choose in this order: the same server, then the same part of the network, then neighbouring parts. For large training jobs, the same part of the network is a must. For batch jobs it does not matter.</p>
+<div class="live"><h4>The interviewer pushes on placement</h4><div class="tn i"><b>Interviewer</b><p>You insist on one network block for the 64 GPUs. Is it really worth waiting for?</p></div><div class="tn y"><b>You</b><p>It depends on how much the job talks. After each step, all GPUs exchange their results. Say the calculation takes 500 ms. Inside one block, the exchange takes 50 ms. Across two blocks it takes 200 ms, because other jobs use the same cables. So one step grows from 550 to 700 ms. The job runs 27% longer.</p></div><div class="tn i"><b>Interviewer</b><p>So for a 10-hour job?</p></div><div class="tn y"><b>You</b><p>Then it takes almost 13 hours. So if a good place is free in less than 2.7 hours, it is faster to wait. If not, it is better to start now in two blocks. I would show the user both times. The job can also say what it prefers, and how long it will wait at most.</p></div><div class="tn i"><b>Interviewer</b><p>And for a batch job?</p></div><div class="tn y"><b>You</b><p>Its GPUs do not talk to each other, so I ignore the network and fill holes with it.</p></div><div class="tn n"><b>What just happened</b><p>"Always place close together" would have been a rule. Comparing the wait with the slowdown is a decision.</p></div></div>
+<h3>Match the GPU to the job</h3>
+<p>Newer GPUs speed up some models much more than others. With mixed hardware, compare the <em>gain</em> per job, not only the price.</p>
+<h2>11. Deep dive: stopping jobs</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<p><strong>The problem.</strong> The Video team is using GPUs that belong to the Research team, because Research did not need them. Now Research wants them back. So some of Video's jobs must stop. Which ones, and how?</p>
+<h3>The rules</h3>
+<ol>
+<li>Only a team <strong>within its quota</strong> may stop others.</li>
+<li>Only a team <strong>above its quota</strong> can lose GPUs.</li>
+<li>Choose the lowest priority first, then the job that started last, because it loses the least work.</li>
+<li>Live serving is never stopped.</li>
+<li>Warn first: send a signal, wait 2 minutes for a checkpoint, then stop.</li>
+</ol>
+<h3>The rules at work</h3>
+<p>Four servers of 8 GPUs. Research and video each have a quota of 16.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Time</th>
+<th>What happens</th>
+<th>Research uses</th>
+<th>Video uses</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>Video starts four jobs of 8. Nobody else needs the GPUs, so it borrows 16</td>
+<td>0%</td>
+<td>200%</td>
+</tr>
+<tr>
+<td>1</td>
+<td>Research submits a job of 16. It is inside its quota, and video is above. The two newest video jobs stop and return to the queue</td>
+<td>100%</td>
+<td>100%</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Research submits 8 more. That is above its quota, so it may not stop anyone. It waits, like the two video jobs</td>
+<td>100%</td>
+<td>100%</td>
+</tr>
+<tr>
+<td>3</td>
+<td>A video job ends. Video is now furthest below its quota, so a waiting video job starts</td>
+<td>100%</td>
+<td>100%</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="text" data-file="What to write on the board"><code>for each waiting job, by priority, then by share of quota used, then by age:
+    if it fits: start it
+    else if its team stays inside its quota:
+        choose jobs of teams above their quota, lowest priority and newest first
+        warn them, wait 2 minutes, stop them, start this job
+    else: it waits, with a reason</code></pre>
+<div class="warn"><h4>Stopping too often</h4><p>Two teams near their quotas can stop each other's jobs again and again. So protect every job for its first 30 minutes. And stop as few jobs as possible. If one job with 16 GPUs is enough, do not stop eight jobs with 2.</p></div>
+<h3>How often should a job save its work?</h3>
+<p>If you save too often, you lose time with saving. If you save too rarely, you lose more work at each failure. <strong><button type="button" class="tm" data-n="Young&#x27;s formula" data-x="Best time between two saves = square root of (2 x time to save x time between failures).">Young's formula</button></strong> gives a good middle: save every √(2 × time to save × time between failures).</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Job size</th>
+<th>Fails about every</th>
+<th>Save every</th>
+<th>Time lost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>256 GPUs</td>
+<td>198 hours</td>
+<td>154 min</td>
+<td>1.3%</td>
+</tr>
+<tr>
+<td>1,024 GPUs</td>
+<td>50 hours</td>
+<td>77 min</td>
+<td>2.6%</td>
+</tr>
+<tr>
+<td>4,096 GPUs</td>
+<td>12 hours</td>
+<td>39 min</td>
+<td>5.2%</td>
+</tr>
+<tr>
+<td>16,384 GPUs</td>
+<td>3 hours</td>
+<td>19 min</td>
+<td>10.4%</td>
+</tr>
+</tbody>
+</table>
+<p>The table assumes that one save takes 60 seconds. The failure rate comes from Meta's Llama 3 training, see reference 1. A small job almost never fails, so one save every few hours is enough. A job on 16,384 GPUs fails about every 3 hours and loses about 10% of its time. For such a job, faster saving helps more than faster GPUs.</p>
+<p>If the platform itself stops jobs often, use <em>that</em> interval in the formula as well.</p>
+<section class="xtra"><h2>12. Deep dive: several people on one GPU</h2>
+<div class="lvl extra">Extra depth<span>about 3 min to say</span></div>
+<p>A notebook uses its GPU for perhaps 5 minutes of an hour. Giving it a whole GPU wastes 90%.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Way to share</th>
+<th>How it works</th>
+<th>Good</th>
+<th>Bad</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Take turns</td>
+<td>Programs use the GPU one after another, in small slices of time</td>
+<td>Easy, any number of users</td>
+<td>No protection: one program can fill the memory and crash the others</td>
+</tr>
+<tr>
+<td>Fixed parts (<button type="button" class="tm" data-n="MIG" data-x="Multi-Instance GPU: the hardware splits one GPU into up to seven parts, each with its own memory.">MIG</button>)</td>
+<td>The hardware splits an H100 into up to 7 parts, each with its own memory</td>
+<td>Real protection</td>
+<td>Fixed sizes. Changing them needs an empty GPU</td>
+</tr>
+<tr>
+<td>Pause and move</td>
+<td>An idle notebook is saved to CPU memory, and the GPU goes to someone else</td>
+<td>Best use</td>
+<td>The user waits some seconds when coming back</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Choice:</strong> split GPUs for notebooks, on their own servers. People only test code there, and a part of a GPU is enough. Training always gets full GPUs. A shared GPU is sometimes slower, and one slow GPU slows down all the others in the job.</p>
+<pre data-lang="text" data-file="What it saves"><code>300 notebooks, one GPU each         300 GPUs
+300 notebooks, one seventh each      43 GPUs      257 GPUs free for training</code></pre>
+</section><section class="xtra"><h2>13. Deep dive: different kinds of GPUs</h2>
+<div class="lvl extra">Extra depth<span>about 3 min to say</span></div>
+<p>You have 600 old GPUs and 400 new ones. Two teams have the same quota. Both want the new ones.</p>
+<pre data-lang="text" data-file="Speed on the new GPU compared with the old one (example)"><code>Team Language    large transformer model     4.0 times faster
+Team Tables      small model, many files     1.3 times faster, because the disk is the limit</code></pre>
+<p>"Half of each kind for everyone" is equal, but not clever:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Split</th>
+<th>Language gets</th>
+<th>Tables gets</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Equal: 300 old + 200 new each</td>
+<td>300 + 200 x 4.0 = 1,100</td>
+<td>300 + 200 x 1.3 = 560</td>
+</tr>
+<tr>
+<td>By gain: Language all 400 new, Tables all 600 old</td>
+<td>400 x 4.0 = <strong>1,600</strong></td>
+<td>600 x 1.0 = <strong>600</strong></td>
+</tr>
+</tbody>
+</table>
+<p><em>Both</em> teams are faster, and nobody bought anything. The numbers show the work in units of one old GPU. The Gavel scheduler uses this idea, see reference 2.</p>
+<p>In practice there are two difficulties. First, you must know how fast each job runs on each kind of GPU. Measure this in the first minutes, and remember it for the next run. Second, people compare GPUs, not results. "They got the new ones" sounds unfair, even if your team is also faster now. So show each team how much it won.</p>
+</section><h2>14. Deep dive: when machines fail</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<h3>Is it dead or only unreachable?</h3>
+<p>A server sends no heartbeat for 30 seconds. Maybe it is dead. Maybe only its network is broken, and the job is still running. If you now start a second copy, both copies may write to the same checkpoint.</p>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 622 55" style="width:622px" role="img" aria-label="Stopping an old copy from doing damage. Click a box."><defs><marker id="mkcasegpuscheduler3" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M126.0 27.5H155.0" marker-end="url(#mkcasegpuscheduler3)"/><path class="ed" d="M289.0 27.5H318.0" marker-end="url(#mkcasegpuscheduler3)"/><path class="ed" d="M424.0 27.5H495.4" marker-end="url(#mkcasegpuscheduler3)"/><g class="nd n-r" data-t="Heartbeat lost" data-d="Three missed in a row. The server is marked suspect, and gets no new work."><rect x="2.0" y="2.0" width="122.0" height="51" rx="9"/><text class="nt" x="63.0" y="24.0" text-anchor="middle">Heartbeat lost</text><text class="ns" x="63.0" y="39.0" text-anchor="middle">30 s</text></g><g class="nd n-a" data-t="Raise the epoch" data-d="Written to the state store in the same transaction as the new allocation."><rect x="158.0" y="2.0" width="129.0" height="51" rx="9"/><text class="nt" x="222.5" y="24.0" text-anchor="middle">Raise the epoch</text><text class="ns" x="222.5" y="39.0" text-anchor="middle">7 becomes 8</text></g><g class="nd n-t" data-t="Start again" data-d="Other servers run the job from its last checkpoint."><rect x="321.0" y="2.0" width="101.0" height="51" rx="9"/><text class="nt" x="371.5" y="24.0" text-anchor="middle">Start again</text><text class="ns" x="371.5" y="39.0" text-anchor="middle">epoch 8</text></g><g class="nd n-r" data-t="Old copy wakes" data-d="It tries to save. The checkpoint service compares numbers and refuses 7, because 8 exists. The old agent then stops its processes."><rect x="498.4" y="2.0" width="122.0" height="51" rx="9"/><text class="nt" x="559.4" y="24.0" text-anchor="middle">Old copy wakes</text><text class="ns" x="559.4" y="39.0" text-anchor="middle">epoch 7</text></g><text class="el" x="459.7" y="21.5" text-anchor="middle">meanwhile</text></svg></div><figcaption>Stopping an old copy from doing damage. Click a box.</figcaption></figure>
+<p>This number is called a <strong><button type="button" class="tm" data-n="fencing token" data-x="A rising number that is sent with each write. The storage rejects writes with an older number.">fencing token</button></strong>. It works even if the old server never hears that it was replaced.</p>
+<h3>The same event, second by second</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Time</th>
+<th>Old server</th>
+<th>Scheduler and store</th>
+<th>New servers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>14:00:00</td>
+<td>Network cable fails. The job keeps running, <button type="button" class="tm" data-n="epoch" data-x="Not a training epoch. Here it is a number that rises with each start of a job, so an old copy can be recognized.">epoch</button> 7</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>14:00:30</td>
+<td>Still calculating</td>
+<td>Three heartbeats missed. Epoch becomes 8, and new servers are assigned</td>
+<td></td>
+</tr>
+<tr>
+<td>14:01:30</td>
+<td>Still calculating</td>
+<td></td>
+<td>Start from the save of 13:20, epoch 8</td>
+</tr>
+<tr>
+<td>14:20:00</td>
+<td>Network is back. Wants to save its work, epoch 7</td>
+<td>Storage: "8 exists, 7 rejected"</td>
+<td>Running normally</td>
+</tr>
+<tr>
+<td>14:20:01</td>
+<td>The agent reads that its job moved, and stops the processes</td>
+<td>The server is tested before it gets new work</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>The old server did an hour of good work since its last save, and we throw it away. That is the price for safety. Mixing two copies of one training run would be much worse.</p>
+<div class="live"><h4>The interviewer pushes on 30 seconds</h4><div class="tn i"><b>Interviewer</b><p>Why 30 seconds? Why not 5, and lose less time?</p></div><div class="tn y"><b>You</b><p>With 5 seconds, a short network problem looks like a dead server. If a network switch needs 10 seconds to restart, I would restart every job behind it, and all of them were fine.</p></div><div class="tn i"><b>Interviewer</b><p>Then why not 5 minutes?</p></div><div class="tn y"><b>You</b><p>Let us compare the costs. A job with 1,024 GPUs costs about 2,560 dollars an hour, so 5 minutes of waiting cost about 210. A wrong restart costs more. We lose the work since the last save, about half an hour, or 1,280 dollars. So I wait 30 seconds. For very large jobs, I also ask a second source, such as the network switch, before I restart.</p></div><div class="tn n"><b>What just happened</b><p>Timeouts look like details. Explaining both sides with costs shows real operating experience.</p></div></div>
+<h3>Bad GPUs that look healthy</h3>
+<p>Some GPUs do not die. They become slow, or calculate wrong results. One slow GPU slows all 1,024.</p>
+<ul>
+<li>Run a 2-minute test before a server joins a large job: memory, calculation and the links between GPUs.</li>
+<li>Compare step times inside a job. A server that is always last is suspect.</li>
+<li>After two failures on the same server, remove it and open a repair ticket. Do not put it back automatically.</li>
+<li>Keep a few spare servers ready, so a large job can replace one and continue in minutes.</li>
+</ul>
+<h3>When the scheduler fails</h3>
+<p>Running jobs continue, because the agents do not need the scheduler. Only new jobs must wait until a standby takes over. That usually takes seconds. The new leader reads the database and compares it with the reports from the agents. If they do not match, the epoch decides which one is right.</p>
+<h2>15. Deep dive: the text-to-video version</h2>
+<div class="lvl must">Must know<span>about 6 min to say</span></div>
+<p>OpenAI is often reported to ask this version: "Design a service like Sora. Each video needs one GPU for several minutes, and there are not enough GPUs." The scheduler stays the same. The numbers and some rules change.</p>
+<pre data-lang="text" data-file="Capacity"><code>5 videos per second x 240 s each = 1,200 GPUs busy (Little's law)
+At 80% utilization               = 1,500 GPUs</code></pre>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 642 87" style="width:642px" role="img" aria-label="One video, from request to file. Click a box."><defs><marker id="mkcasegpuscheduler4" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M98.1 27.5H127.1" marker-end="url(#mkcasegpuscheduler4)"/><path class="ed" d="M226.1 27.5H275.1" marker-end="url(#mkcasegpuscheduler4)"/><path class="ed" d="M379.9 27.5H408.9" marker-end="url(#mkcasegpuscheduler4)"/><path class="ed" d="M513.7 27.5H542.7" marker-end="url(#mkcasegpuscheduler4)"/><path class="ed" d="M328.0 53.0V71.0H177.1V56.0" marker-end="url(#mkcasegpuscheduler4)"/><g class="nd n-b" data-t="API" data-d="Answers in milliseconds with a job id. The user polls the status or receives a callback."><rect x="2.0" y="2.0" width="94.1" height="51" rx="9"/><text class="nt" x="49.1" y="24.0" text-anchor="middle">API</text><text class="ns" x="49.1" y="39.0" text-anchor="middle">returns an id</text></g><g class="nd n-a" data-t="Fair queue" data-d="Each user has a line. Paid users get more turns, and free users still get some."><rect x="130.1" y="2.0" width="94.0" height="51" rx="9"/><text class="nt" x="177.1" y="24.0" text-anchor="middle">Fair queue</text><text class="ns" x="177.1" y="39.0" text-anchor="middle">per user</text></g><g class="nd n-r" data-t="Worker" data-d="Takes a job with a lease of 60 seconds and renews it every 20. Saves its progress every 10 steps."><rect x="278.1" y="2.0" width="99.8" height="51" rx="9"/><text class="nt" x="328.0" y="24.0" text-anchor="middle">Worker</text><text class="ns" x="328.0" y="39.0" text-anchor="middle">1 GPU, 1 video</text></g><g class="nd n-t" data-t="Storage" data-d="The file is written first, then the status changes to done. Never the other way round."><rect x="411.9" y="2.0" width="99.8" height="51" rx="9"/><text class="nt" x="461.8" y="24.0" text-anchor="middle">Storage</text><text class="ns" x="461.8" y="39.0" text-anchor="middle">video + status</text></g><g class="nd n-bx" data-t="Callback" data-d="Sent at least once. The receiver uses the job id to ignore repeats."><rect x="545.7" y="2.0" width="94.1" height="51" rx="9"/><text class="nt" x="592.8" y="24.0" text-anchor="middle">Callback</text><text class="ns" x="592.8" y="39.0" text-anchor="middle">tell the user</text></g><text class="el" x="250.6" y="21.5" text-anchor="middle">lease</text><text class="el" x="252.6" y="74.5" text-anchor="middle">lease expired</text></svg></div><figcaption>One video, from request to file. Click a box.</figcaption></figure>
+<table class="stack">
+<thead>
+<tr>
+<th>Problem</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A worker dies at minute 3 of 4</td>
+<td>The lease expires within 60 s. The next worker loads the saved progress and continues. Without saving, half of the work is lost on average</td>
+</tr>
+<tr>
+<td>The old worker was only slow, and finishes later</td>
+<td>The lease number is checked when the result is written. Only the current holder may finish the job</td>
+</tr>
+<tr>
+<td>The user cancels</td>
+<td>Queued: remove it. Running: the worker checks a flag after each step and stops within seconds</td>
+</tr>
+<tr>
+<td>1,500 GPUs suddenly become 900</td>
+<td>Stop free jobs first and save their progress. Show honest waiting times. Reject new free jobs when the wait passes a limit</td>
+</tr>
+<tr>
+<td>One user sends 500 prompts</td>
+<td>At most 3 running per user. The rest wait in that user's line</td>
+</tr>
+</tbody>
+</table>
+<h3>Fair, with names</h3>
+<p>Priya pays, so her weight is 4. Tom and Lena use the free plan, with weight 1. Each video needs 240 seconds on a GPU. After each start, we add 240 divided by the weight to the user's counter. The next GPU goes to the user with the lowest counter.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Start</th>
+<th>Goes to</th>
+<th>Priya</th>
+<th>Tom</th>
+<th>Lena</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Priya</td>
+<td>60</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Tom</td>
+<td>60</td>
+<td>240</td>
+<td>0</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Lena</td>
+<td>60</td>
+<td>240</td>
+<td>240</td>
+</tr>
+<tr>
+<td>4, 5, 6</td>
+<td>Priya</td>
+<td>240</td>
+<td>240</td>
+<td>240</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Priya</td>
+<td>300</td>
+<td>240</td>
+<td>240</td>
+</tr>
+<tr>
+<td>8, 9</td>
+<td>Tom, then Lena</td>
+<td>300</td>
+<td>480</td>
+<td>480</td>
+</tr>
+</tbody>
+</table>
+<p>Priya gets about four times as many GPUs as each of the others. But Tom's first video starts at once. He never waits behind a hundred videos from Priya.</p>
+<h3>One video that is interrupted</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Time</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0:00</td>
+<td>Worker W1 takes video 501 with lease number 1, valid for 60 s</td>
+</tr>
+<tr>
+<td>2:00</td>
+<td>At step 25 of 50. Progress was saved at step 20</td>
+</tr>
+<tr>
+<td>2:10</td>
+<td>W1's server dies</td>
+</tr>
+<tr>
+<td>3:00</td>
+<td>Nobody renewed the lease. The video returns to the front of its line</td>
+</tr>
+<tr>
+<td>3:05</td>
+<td>W2 takes it with lease number 2 and loads step 20</td>
+</tr>
+<tr>
+<td>5:30</td>
+<td>Finished. The user waited 5.5 minutes in place of 4, and saw no error</td>
+</tr>
+</tbody>
+</table>
+<p>What if W1 was not dead, only slow, and comes back at 4:00 with a result? Its lease number is 1, and the current one is 2. So the result is rejected. This is the same idea as the epoch above.</p>
+<p>Saving the progress is cheap here. A video model works in many steps on a compressed form of the video, called a latent. It is much smaller than the finished video or the model. So continuing from a saved step is much better than starting again.</p>
+<p><strong>Fair does not mean equal.</strong> The rule is called <strong><button type="button" class="tm" data-n="weighted fair queueing" data-x="The next turn goes to the user with the lowest usage, where usage is divided by the user&#x27;s weight.">weighted fair queueing</button></strong>. For each user we count the used GPU seconds and divide them by the user's weight. The next GPU goes to the lowest number. A user with weight 4 gets four times as much, but free users still get their turn.</p>
+<section class="xtra"><h2>16. Failures, one by one</h2>
+<div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>What fails</th>
+<th>How you notice</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One server</td>
+<td>No heartbeat for 30 s</td>
+<td>Its jobs return to the front of the queue and restart from their last save</td>
+</tr>
+<tr>
+<td>One slow GPU</td>
+<td>Always last in its job</td>
+<td>Replace the server at the next save</td>
+</tr>
+<tr>
+<td>Scheduler</td>
+<td>Lost leadership</td>
+<td>A standby takes over in seconds. Running jobs notice nothing</td>
+</tr>
+<tr>
+<td>Database</td>
+<td>Writes fail</td>
+<td>No new starts. Agents continue. Restore, then compare with what the agents report</td>
+</tr>
+<tr>
+<td>Checkpoint storage</td>
+<td>Saves fail or are slow</td>
+<td>Do not stop any job, because it could not save. Raise an alarm at once</td>
+</tr>
+<tr>
+<td>A whole network block</td>
+<td>Many servers lost together</td>
+<td>Pause automatic restarts first. A thousand jobs restarting at once would overload storage</td>
+</tr>
+</tbody>
+</table>
+</section><section class="xtra"><h2>17. Measuring success</h2>
+<div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Measure</th>
+<th>Target</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GPUs assigned to jobs</td>
+<td>About 85%</td>
+<td>Shows scheduling quality. Much higher means long waits</td>
+</tr>
+<tr>
+<td>GPUs doing useful work</td>
+<td>Above 70%</td>
+<td>A job can hold a GPU and do nothing. Notebooks often do</td>
+</tr>
+<tr>
+<td>Waiting time p50 and p95, by size</td>
+<td>Within quota: p95 under 15 min</td>
+<td>An average hides that big jobs starve</td>
+</tr>
+<tr>
+<td>Work lost to stops and failures</td>
+<td>Under 3%</td>
+<td>Shows whether saving and stopping rules work</td>
+</tr>
+</tbody>
+</table>
+<p>Report the first two separately. "85% assigned" with 40% useful work means that teams keep GPUs they do not use. Give idle GPUs back automatically: warn a notebook after 1 hour without work, and stop it after 2.</p>
+<p><strong>Security.</strong> Each job can only reach the data of its own team. Clear the GPU memory when the next job belongs to another team. Control which images may run and which folders they can open. These servers hold the model weights, the most valuable files of the company.</p>
+</section><h2>18. Your turn: review this design</h2>
+<div class="lvl must">Must know<span>about 10 min to say</span></div>
+<p>A colleague proposes the platform below. I wrote it for practice, with nine problems in it. Find them, sort them by damage, and then open the answers.</p>
+<pre data-lang="text" data-file="Design proposal: GPU platform v1"><code> 1.  Goal: keep GPU utilization above 95%.
+ 2.  Three schedulers run in parallel, so we have no single point of failure.
+ 3.  Jobs are ordered by priority: low, normal, high. Users choose it.
+ 4.  A job gets GPUs one by one as they become free, and starts when it has all of them.
+ 5.  Pods are spread evenly over the servers, as Kubernetes does by default.
+ 6.  When a high priority job arrives, the oldest low priority job is stopped.
+ 7.  If a server misses one heartbeat (10 s), its jobs are restarted elsewhere.
+ 8.  Jobs save their checkpoint to  s3://ckpt/{job_name}/latest .
+ 9.  Waiting jobs show the state "Pending".</code></pre>
+<details class="qa"><summary><span>Line 1: why is this a bad goal?</span></summary><div><p>Two reasons. At 95%, the waiting times become very long, as the table above shows. And the number is easy to fake: a program can keep a GPU "busy" and do nothing useful. Measure the waiting time for each job size and the useful work. Plan for about 85% of the GPUs in use.</p></div></details>
+<details class="qa"><summary><span>Line 2: what goes wrong with three active schedulers?</span></summary><div><p>All three can see the same free GPU and give it to different jobs. To avoid that, you need locks, or a rule for who wins. That is a lot of work for 0.2 jobs per second. One leader with a standby is simpler. If the leader changes, running jobs do not notice it.</p></div></details>
+<details class="qa"><summary><span>Line 3: what will all users choose?</span></summary><div><p>High. After a month every job has high priority, and the field is useless. So high priority must cost something, or only a small part of the quota may use it.</p></div></details>
+<details class="qa"><summary><span>Line 4: when does this stop the whole cluster?</span></summary><div><p>When two large jobs each hold half of what they need. Both wait forever, and their GPUs do nothing. <strong>This is the worst line</strong>, because on the dashboard the cluster looks full. A job must get all its GPUs in one step, or none.</p></div></details>
+<details class="qa"><summary><span>Line 5: what does spreading do here?</span></summary><div><p>Every server then has one or two free GPUs, but no server is completely free. In the simulation, large jobs wait 62 hours, compared with 44. Use the fullest server where the job still fits.</p></div></details>
+<details class="qa"><summary><span>Line 6: find two problems.</span></summary><div><p>First, the oldest job loses the most work. So stop the newest one. Second, the rule does not look at quotas. A team that uses only its own share can lose its GPUs. Only stop jobs of teams that use more than their share, and warn them first.</p></div></details>
+<details class="qa"><summary><span>Line 7: what happens when a network switch restarts?</span></summary><div><p>Forty servers miss one heartbeat, and hundreds of healthy jobs restart for nothing. Wait until three are missed. And if many servers disappear at once, look for one common reason before you restart everything.</p></div></details>
+<details class="qa"><summary><span>Line 8: this one is quiet but serious. What can happen?</span></summary><div><p>Two copies of one job can write to the same place: the new one, and the old one that was only cut off. Then the file <code>latest</code> can be broken, or older than before. Put the start number into the path, and let the storage reject lower numbers. There is a second problem: two users with the same job name overwrite each other's files.</p></div></details>
+<details class="qa"><summary><span>Line 9: what do users do when they see &quot;Pending&quot;?</span></summary><div><p>They write to you. Or they submit the job three more times. Show the position, the exact reason and an expected start.</p></div></details>
+<div class="say"><h4>How to give this review</h4><p>"One leader, quotas and saved checkpoints: that is a solid first version. Two things worry me. Line 4 can block the whole cluster while it looks full. Line 8 can destroy a training run without any error message. Next I would change lines 5 and 6, because they decide who waits. And I would discuss the 95% goal with the teams. It means long waiting times, and they should know that before they choose it."</p></div>
+<h2>19. Decision log</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choice</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fairness</td>
+<td>Quota with borrowing</td>
+<td>Full cluster and a real guarantee</td>
+<td>Teams differ greatly in value: add a price</td>
+</tr>
+<tr>
+<td>Start rule</td>
+<td>All GPUs or none</td>
+<td>Half a training job is useless and can block others</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Large jobs</td>
+<td>Reservation after 24 h, with backfill</td>
+<td>They cannot starve. Smaller jobs pay with waiting time</td>
+<td>Limits given by users are too wrong to plan with</td>
+</tr>
+<tr>
+<td>Small jobs</td>
+<td>8% of the servers only for them</td>
+<td>Half an hour and not half a day</td>
+<td>Small jobs grow above 8%</td>
+</tr>
+<tr>
+<td>Placement</td>
+<td>Fullest server first, small jobs apart</td>
+<td>Keeps whole servers free</td>
+<td>Mostly small jobs</td>
+</tr>
+<tr>
+<td>Stopping</td>
+<td>Only above quota, newest first, 2-minute warning</td>
+<td>Least work lost, and clear rules</td>
+<td>Saving takes longer than 2 minutes</td>
+</tr>
+<tr>
+<td>Architecture</td>
+<td>One leader and a database</td>
+<td>0.2 jobs per second needs no more</td>
+<td>About 10,000 servers</td>
+</tr>
+<tr>
+<td>Old copies</td>
+<td>A number per start, checked by storage</td>
+<td>Works even when a server is cut off</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Base</td>
+<td>Kubernetes with Kueue</td>
+<td>Training and serving share one cluster</td>
+<td>Unusual rules at very large size</td>
+</tr>
+</tbody>
+</table>
+<section class="xtra"><h2>20. Rolling it out</h2>
+<div class="lvl extra">Extra depth<span>about 1 min to say</span></div>
+<ol class="walk">
+<li><strong>Only watch.</strong> Record who uses what for two weeks. Quotas set without data cause fights.</li>
+<li><strong>Quotas without stopping.</strong> Teams see their share and the reason for each wait.</li>
+<li><strong>Borrowing and stopping.</strong> Begin with batch jobs. Then add training jobs that save their work reliably. Test this: stop one job of each team on purpose.</li>
+<li><strong>Reservations and network-aware placement</strong> for large jobs.</li>
+<li><strong>Shared with serving</strong>, borrowing its GPUs at night.</li>
+</ol>
+</section><h2>21. The 45 minutes on this question</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Minutes</th>
+<th>On the board</th>
+<th>Aloud</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 to 6</td>
+<td>Kinds of jobs, targets</td>
+<td>"Which of these may I stop?"</td>
+</tr>
+<tr>
+<td>6 to 10</td>
+<td>Jobs per second, dollars per 1%</td>
+<td>"The load is small, so I keep one scheduler"</td>
+</tr>
+<tr>
+<td>10 to 18</td>
+<td>API, scheduler, store, agent, and one job through them</td>
+<td>"The scheduler writes decisions, agents carry them out"</td>
+</tr>
+<tr>
+<td>18 to 35</td>
+<td>Fairness, all or nothing, stopping</td>
+<td>Use the two-team example with real numbers</td>
+</tr>
+<tr>
+<td>35 to 41</td>
+<td>A server that is cut off but alive</td>
+<td>"The epoch stops the old copy from writing"</td>
+</tr>
+<tr>
+<td>41 to 45</td>
+<td>Decision log</td>
+<td>"I would first run it in watch-only mode"</td>
+</tr>
+</tbody>
+</table>
+<section class="xtra"><h2>22. Follow-up questions</h2>
+<div class="lvl extra">Extra depth<span>about 6 min to say</span></div>
+<details class="qa"><summary><span>A team says it always waits, but the dashboard shows 85% use. Who is right?</span></summary><div><p>Probably both. Look at the 15% that is free. If there are one or two free GPUs on each server, a team that needs full servers cannot use them. Check the waiting time for each job size, and the stored reasons. The solution is to put small jobs together on fewer servers. Buying more GPUs is not the solution.</p></div></details>
+<details class="qa"><summary><span>Can live serving and training share the same GPUs?</span></summary><div><p>They can share the cluster, but not the same GPU at the same time. At night, serving needs fewer servers, so training can borrow them. These jobs must be able to stop within 2 minutes. The morning traffic is easy to predict, so give the servers back before it starts. Keep the model weights on the local disks. If not, serving needs too long to come back.</p></div></details>
+<details class="qa"><summary><span>How would you scale to 100,000 GPUs?</span></summary><div><p>I would not make one scheduler bigger. I would split the cluster into parts of about 10,000 GPUs, each with its own scheduler and database. A small layer above decides which part gets a job. If one part fails, the others continue. The price: a job that is larger than one part needs special treatment. So keep one part for the largest training jobs.</p></div></details>
+<details class="qa"><summary><span>Two schedulers think they are the leader. What happens?</span></summary><div><p>Every decision is also checked against the number of the current leader. The old leader has an old number, so its writes fail. And even if both could write, the database does not allow two jobs on one GPU. Two protections are right here, because a double booking destroys expensive work.</p></div></details>
+<details class="qa"><summary><span>How do you stop teams from asking for more quota than they need?</span></summary><div><p>Show the use, and give the quota a price. Every week, show each team its guaranteed, used and unused hours. Let teams pay for the guarantee, not only for the use. If a team uses less than half of its quota for a month, reduce it. The team does not lose much, because it can still borrow.</p></div></details>
+<details class="qa"><summary><span>A 1,024-GPU job has waited two days. What do you do?</span></summary><div><p>First check that the job can ever fit. Are there enough working servers of this type in one part of the network? Then give it a reservation, and allow only backfill on these servers. Move the jobs that can stop. Tell the owner when it will probably start. If this happens every week, plan fixed days for large jobs.</p></div></details>
+</section><section class="xtra"><h2>23. How answers differ by level</h2>
+<div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Topic</th>
+<th>Mid-level</th>
+<th>Senior</th>
+<th>Staff</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fairness</td>
+<td>Priority queue</td>
+<td>Quota, borrowing and return</td>
+<td>Prices priority, and handles teams that game the rules</td>
+</tr>
+<tr>
+<td>Large jobs</td>
+<td>Waits for enough GPUs</td>
+<td>All or nothing, reservation, backfill</td>
+<td>Measures starvation by size, and plans windows</td>
+</tr>
+<tr>
+<td>Failure</td>
+<td>Restarts the job</td>
+<td>Checkpoints, leases, epochs</td>
+<td>Finds slow GPUs, keeps spares, sets the save interval from data</td>
+</tr>
+<tr>
+<td>Architecture</td>
+<td>Many services and queues</td>
+<td>One leader and a database, with numbers to justify it</td>
+<td>Cells, and what to reuse instead of build</td>
+</tr>
+</tbody>
+</table>
+<div class="keys"><h4>Remember these five</h4><ul>
+<li>Keep the rules (who gets a GPU) apart from the machinery (how jobs start and stop).</li>
+<li>All GPUs or none, in one transaction.</li>
+<li>Borrowing keeps the cluster full, and stopping jobs makes borrowing safe.</li>
+<li>Every start has a number, so an old copy can never write.</li>
+<li>"Assigned" and "useful" are two different measures.</li>
+</ul></div>
+<ol class="refs">
+<li>Meta AI, "The Llama 3 Herd of Models", 2024. Meta described training its 405B model on 16,384 H100 GPUs and listed every stop during 54 days. There were 419 unexpected stops, about one every 3 hours, most of them from hardware, and still more than 90% of the time was useful training. The lesson: at this size failure is a normal event, and automatic recovery decides how much you get from the hardware. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2407.21783">Paper</a></li>
+<li>Narayanan et al., "Gavel", OSDI 2020. The authors built a scheduler for clusters with several GPU types and adapted known fairness rules to use each job's real speed on each type. On a small physical cluster the goals improved by up to 1.4 times, and in simulation average completion time improved by up to 3.5 times. The lesson: giving every team "equal GPUs" is not equal when the GPUs differ. <a target="_blank" rel="noopener" href="https://www.usenix.org/conference/osdi20/presentation/narayanan-deepak">Paper</a></li>
+</ol></section>

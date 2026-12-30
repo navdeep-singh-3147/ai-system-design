@@ -1,0 +1,160 @@
+<header class="ph"><div class="eb">Reference</div><h1>Technical terms</h1><p class="lead">The terms that are special to LLM serving and GPU scheduling, each in one or two plain sentences. On the other pages you can also tap a word with a dotted line.</p><div class="meta"></div></header>
+<h2>All words</h2>
+<table class="stack">
+<thead>
+<tr>
+<th>Word</th>
+<th>In plain language</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>all-reduce</strong></td>
+<td>All GPUs add up their partial results, and each one receives the total.</td>
+</tr>
+<tr>
+<td><strong>backfill</strong></td>
+<td>Small jobs may use reserved servers, if they will finish before the reservation starts.</td>
+</tr>
+<tr>
+<td><strong>best of two</strong></td>
+<td>Pick two workers at random and use the less busy one. Also known as "power of two choices".</td>
+</tr>
+<tr>
+<td><strong>chunked prefill</strong></td>
+<td>A long prompt is read in pieces, one piece per step, so that other users keep getting their tokens.</td>
+</tr>
+<tr>
+<td><strong>constrained decoding</strong></td>
+<td>Before each token, only tokens that fit the required format are allowed. The form is then always correct.</td>
+</tr>
+<tr>
+<td><strong>continuous batching</strong></td>
+<td>The batch is decided again after every token. A finished request leaves at once and a waiting one takes its place.</td>
+</tr>
+<tr>
+<td><strong>copy-on-write</strong></td>
+<td>Two requests share a memory page until one of them changes it. Only then is the page copied.</td>
+</tr>
+<tr>
+<td><strong>decode</strong></td>
+<td>The model writes the output, one token per step. Each step reads all the weights, so it is limited by memory speed.</td>
+</tr>
+<tr>
+<td><strong>disaggregation</strong></td>
+<td>Prefill and decode run on separate groups of GPUs, and the KV cache is sent from one to the other.</td>
+</tr>
+<tr>
+<td><strong>draft model</strong></td>
+<td>The small model that guesses the next tokens in speculative decoding.</td>
+</tr>
+<tr>
+<td><strong>epoch</strong></td>
+<td>Not a training epoch. Here it is a number that rises with each start of a job, so an old copy can be recognized.</td>
+</tr>
+<tr>
+<td><strong>fencing token</strong></td>
+<td>A rising number that is sent with each write. The storage rejects writes with an older number.</td>
+</tr>
+<tr>
+<td><strong>fragmentation</strong></td>
+<td>Free GPUs that cannot be used, because they are scattered over many servers.</td>
+</tr>
+<tr>
+<td><strong>gang scheduling</strong></td>
+<td>A job gets all its GPUs in one step, or none.</td>
+</tr>
+<tr>
+<td><strong>goodput</strong></td>
+<td>Requests per second that meet all latency targets. Late answers do not count.</td>
+</tr>
+<tr>
+<td><strong>grouped-query attention</strong></td>
+<td>Several attention heads share one set of keys and values. The KV cache gets much smaller, with little loss of quality.</td>
+</tr>
+<tr>
+<td><strong>hedged request</strong></td>
+<td>The same call is sent to a second server if the first one is late. The faster answer is used.</td>
+</tr>
+<tr>
+<td><strong>ITL</strong></td>
+<td>Inter-token latency: the time between two output tokens.</td>
+</tr>
+<tr>
+<td><strong>KV cache</strong></td>
+<td>The stored keys and values of all earlier tokens. It saves reading them again at each step, and it grows with the text.</td>
+</tr>
+<tr>
+<td><strong>latent attention</strong></td>
+<td>The model stores a short summary and calculates the keys and values from it when they are needed.</td>
+</tr>
+<tr>
+<td><strong>Little's law</strong></td>
+<td>Number inside the system = arrival rate x time each one stays.</td>
+</tr>
+<tr>
+<td><strong>LoRA</strong></td>
+<td>A small set of extra weights that changes a model's behaviour. Many of them can share one base model.</td>
+</tr>
+<tr>
+<td><strong>MIG</strong></td>
+<td>Multi-Instance GPU: the hardware splits one GPU into up to seven parts, each with its own memory.</td>
+</tr>
+<tr>
+<td><strong>mixture of experts</strong></td>
+<td>A model with many specialist parts, of which only a few are used for each token. All must still be in memory.</td>
+</tr>
+<tr>
+<td><strong>PagedAttention</strong></td>
+<td>The KV cache is stored in small pages, given out as the text grows. This avoids reserved but unused memory.</td>
+</tr>
+<tr>
+<td><strong>pipeline parallelism</strong></td>
+<td>The layers are divided between servers: the first ones on one server, the rest on the next.</td>
+</tr>
+<tr>
+<td><strong>preemption</strong></td>
+<td>Stopping a running job to give its GPUs to a job with more right to them.</td>
+</tr>
+<tr>
+<td><strong>prefill</strong></td>
+<td>The model reads the whole prompt in one pass, before the first output token. Limited by calculation speed.</td>
+</tr>
+<tr>
+<td><strong>quantization</strong></td>
+<td>Storing the weights with fewer bits, such as 8 and not 16. Less memory to read, with a possible small quality loss.</td>
+</tr>
+<tr>
+<td><strong>rarest first</strong></td>
+<td>Each server asks first for the piece that the fewest others have, so everybody always has something to share.</td>
+</tr>
+<tr>
+<td><strong>semantic cache</strong></td>
+<td>Returns a stored answer for a similar question. Different from prompt caching, which only skips repeated reading.</td>
+</tr>
+<tr>
+<td><strong>speculative decoding</strong></td>
+<td>A small model guesses a few tokens ahead, and the large model checks all of them in one pass.</td>
+</tr>
+<tr>
+<td><strong>tensor parallelism</strong></td>
+<td>Every layer is split over several GPUs. They must combine their results twice per layer.</td>
+</tr>
+<tr>
+<td><strong>thrashing</strong></td>
+<td>The system is busy repeating work that it had to throw away, so little gets finished.</td>
+</tr>
+<tr>
+<td><strong>TTFT</strong></td>
+<td>Time to first token: from sending the request to seeing the first word.</td>
+</tr>
+<tr>
+<td><strong>weighted fair queueing</strong></td>
+<td>The next turn goes to the user with the lowest usage, where usage is divided by the user's weight.</td>
+</tr>
+<tr>
+<td><strong>Young's formula</strong></td>
+<td>Best time between two saves = square root of (2 x time to save x time between failures).</td>
+</tr>
+</tbody>
+</table>

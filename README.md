@@ -1,0 +1,71 @@
+# GenAI System Design
+
+Interview-depth system designs for GenAI. LLM serving and GPU platforms are ready; retrieval, agents, quality and training are planned. Each case is worked through the way a 45-minute interview runs, and the concepts behind it are explained separately, in simple English.
+
+**Read it here: https://navdeep-singh-3147.github.io/ai-system-design/**
+
+## What is ready
+
+| Concepts | Cases |
+|---|---|
+| How LLMs generate text | 1. LLM inference API with batching |
+| GPU and capacity math | 4. GPU scheduling platform |
+| Latency and cost | 6. Sending model weights to many GPUs |
+| KV cache and batching | |
+| Prompt caching | |
+| Models across many GPUs | |
+| Streaming | |
+| Smaller and faster models | |
+
+There is also a method for the 45 minutes, a four-week study plan, coding round practice and a list of technical terms. The site lists 20 designs in total. The other 17 are planned.
+
+Every case has a live interview with weak and strong answers, a clickable architecture, a request followed step by step, deep dives, a flawed design to review, a decision log and follow-up questions.
+
+## Where to start
+
+- **New to LLM serving:** How LLMs generate text, then GPU and capacity math.
+- **Interview soon:** How to answer in 45 minutes, then case 1.
+- **Time for all of it:** the study plan.
+
+## Run it on your computer
+
+The pages are loaded as separate files, so opening `index.html` with a double click does not work. Start a small web server:
+
+```bash
+git clone https://github.com/navdeep-singh-3147/ai-system-design.git
+cd ai-system-design
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000.
+
+## Change a page
+
+Edit the file in `src/`, then rebuild:
+
+```bash
+pip install markdown
+python3 tools/build.py    # src/*.md -> pages/*.html
+python3 tools/shell.py    # template + navigation -> index.html
+```
+
+| Path | What it is |
+|---|---|
+| `index.html`, `pages/` | The finished site |
+| `src/` | Page sources in Markdown |
+| `code/` | The simulations and practice programs. `sick.py` and `swarm.py` need `numpy` |
+| `tools/` | Build scripts, navigation, simulators and the page template |
+
+`src/glossary.md` is generated from `tools/terms.py`. A new page also needs a line in `tools/nav.js`.
+
+## About the numbers
+
+Hardware figures come from vendor datasheets. Efficiency and prices marked as assumed are planning values, not measurements. Simulation results come from programs in this repo. Incidents and their data are invented for practice. Sources are listed on the pages.
+
+## Corrections
+
+Found a mistake? Open an issue with the page name and the line that looks wrong.
+
+## Credits
+
+Written with the help of Claude.

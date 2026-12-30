@@ -1,0 +1,376 @@
+<header class="ph"><div class="eb">Concepts: serving</div><h1>Prompt caching</h1><p class="lead">Many questions start with the same words. Read them once, keep the notes, and skip the work next time.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>A support assistant sends the same 1,500-token instructions with every question. At 1,000 requests a second, the GPUs read those same instructions 1,000 times a second. Why not once?</p>
+<div id="lvUI"></div>
+
+<h2>How it works</h2>
+<div class="lvl must">Must know</div>
+<p>When the model reads a token, its notes depend only on that token and on <strong>the text before it</strong>. The text after it does not matter. So if two prompts start with the same 1,500 tokens, the notes for these tokens are exactly the same. We can keep them and use them again.</p>
+<ol class="walk">
+<li>Cut the prompt into blocks of tokens, for example 16 each.</li>
+<li>Give each block an id: a hash of its tokens <strong>and the id of the block before it</strong>. So the id describes the whole start of the prompt up to that point.</li>
+<li>Look up the ids from the left. Stop at the first one that is missing.</li>
+<li>Reuse the stored <button type="button" class="tm" data-n="KV cache" data-x="The stored keys and values of all earlier tokens. It saves reading them again at each step, and it grows with the text.">KV pages</button> for the blocks found. Run <button type="button" class="tm" data-n="prefill" data-x="The model reads the whole prompt in one pass, before the first output token. Limited by calculation speed.">prefill</button> only for the rest.</li>
+<li>Keep the new blocks for the next request. When memory is needed, drop the blocks unused for longest, from the end of the chain first.</li>
+</ol>
+<pre data-lang="text" data-file="Example: two requests to the same assistant"><code>Request 1   [instructions 1,500] [question A 40]     nothing stored: read 1,540 tokens
+Request 2   [instructions 1,500] [question B 60]     1,488 found, read 72 tokens
+
+1,488 is 93 blocks of 16. The last 12 instruction tokens share a block with the question,
+so that block has a different id.</code></pre>
+<h2>Follow one conversation</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>Late order, five questions</h4><p>Asha writes to the assistant about a late dinner. Each turn sends everything again: instructions, all earlier messages and the new one.</p></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Turn</th>
+<th>What Asha writes</th>
+<th>Prompt tokens</th>
+<th>Found in the cache</th>
+<th>To read</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>"Where is my order?"</td>
+<td>1,560</td>
+<td>1,488 (instructions, from other users)</td>
+<td>72</td>
+</tr>
+<tr>
+<td>2</td>
+<td>"It says 40 minutes late"</td>
+<td>1,920</td>
+<td>1,856</td>
+<td>64</td>
+</tr>
+<tr>
+<td>3</td>
+<td>"Can I cancel?"</td>
+<td>2,280</td>
+<td>2,208</td>
+<td>72</td>
+</tr>
+<tr>
+<td>4, after 25 minutes</td>
+<td>"Hello?"</td>
+<td>2,640</td>
+<td>1,488</td>
+<td>1,152</td>
+</tr>
+<tr>
+<td>5</td>
+<td>"OK, thanks"</td>
+<td>3,000</td>
+<td>2,928</td>
+<td>72</td>
+</tr>
+</tbody>
+</table>
+<p>Look at turn 4. Asha was away, and her pages were removed to make room for others. The instructions survived, because hundreds of other users keep them fresh. Only her own part had to be read again. That costs 50 ms on an idle replica and about 110 ms on a busy one, and nobody notices.</p>
+<p>So losing the notes is never a mistake. It is only a little slower. You can throw them away at any time, and you do not need complicated rules.</p>
+<div class="live"><h4>The interviewer pushes on correctness</h4><div class="tn i"><b>Interviewer</b><p>You reuse old work. Can the user get an outdated answer?</p></div><div class="tn y"><b>You</b><p>No. We reuse the model's reading of the exact same tokens. The answer is written new each time. If the order status changes, it arrives as new tokens at the end, and those are read.</p></div><div class="tn i"><b>Interviewer</b><p>And if we release a new version of the model?</p></div><div class="tn y"><b>You</b><p>Then every cached value is wrong for it, because the weights changed. The model version is part of the first block's id, so nothing old can match.</p></div><div class="tn i"><b>Interviewer</b><p>What happens to capacity in that minute?</p></div><div class="tn y"><b>You</b><p>The cache is empty, so the cached share drops to zero and prefill work jumps, here from 60% to 100% of the tokens. If I switched all replicas at once at dinner time, I would create my own overload. So I release in small groups, outside the peak.</p></div><div class="tn n"><b>What just happened</b><p>The third question is the real one. Many people know that a release clears the cache. Few connect it with capacity.</p></div></div>
+<h3>How long does the cache remember?</h3>
+<p>This is the question that most candidates miss. The notes stay only until the memory is needed for somebody else. So how long is that?</p>
+<pre data-lang="text" data-file="One replica of our service"><code>Free for old notes      208 GB - 68 GB for active users              = 140 GB
+New notes per request   1,200 new prompt tokens + 300 answer tokens  = 0.49 GB
+Requests                1,000 per second / 166 replicas              = 6 per second
+So the memory is full again after    140 / (6 x 0.49)                = about 47 seconds</code></pre>
+<p><strong>47 seconds.</strong> A user who reads the answer, thinks and types for a minute comes back, and the notes are gone. The shared instructions survive, because somebody uses them every second. But the private part of a chat does not.</p>
+<p>This one calculation explains why large services keep the notes also in CPU memory and on disk. The section "Keeping more than fits in GPU memory" below shows how.</p>
+<h2>Only an exact start counts</h2>
+<div class="lvl must">Must know</div>
+<p>If one token is different, everything after it must be read again.</p>
+<pre data-lang="text" data-file="Before: the time at the top breaks everything"><code>System: Today is 30 December 2026, 16:42:07.          &lt;- changes every second
+You are a support assistant for ... (1,500 tokens)    &lt;- never reused
+User: Where is my order?</code></pre>
+<pre data-lang="text" data-file="After: stable text first, changing text last"><code>System: You are a support assistant for ... (1,500 tokens)    &lt;- reused
+User: [Today is 30 December 2026.] Where is my order?</code></pre>
+<p>Order the prompt from the most shared part to the least shared:</p>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 587 55" style="width:587px" role="img" aria-label="The order that gives the most reuse. Click a box."><defs><marker id="mkpromptcaching1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M133.0 27.5H162.0" marker-end="url(#mkpromptcaching1)"/><path class="ed" d="M310.0 27.5H339.0" marker-end="url(#mkpromptcaching1)"/><path class="ed" d="M452.0 27.5H481.0" marker-end="url(#mkpromptcaching1)"/><g class="nd n-t" data-t="Tools and rules" data-d="Shared by every request to this application. Change it only with a release."><rect x="2.0" y="2.0" width="129.0" height="51" rx="9"/><text class="nt" x="66.5" y="24.0" text-anchor="middle">Tools and rules</text><text class="ns" x="66.5" y="39.0" text-anchor="middle">same for everyone</text></g><g class="nd n-b" data-t="Customer settings" data-d="Shared by all users of one customer."><rect x="165.0" y="2.0" width="143.0" height="51" rx="9"/><text class="nt" x="236.5" y="24.0" text-anchor="middle">Customer settings</text><text class="ns" x="236.5" y="39.0" text-anchor="middle">same per company</text></g><g class="nd n-a" data-t="Conversation" data-d="Each turn adds to the end, so everything before stays valid."><rect x="342.0" y="2.0" width="108.0" height="51" rx="9"/><text class="nt" x="396.0" y="24.0" text-anchor="middle">Conversation</text><text class="ns" x="396.0" y="39.0" text-anchor="middle">same per chat</text></g><g class="nd n-r" data-t="New message" data-d="The only part that must be read."><rect x="484.0" y="2.0" width="101.0" height="51" rx="9"/><text class="nt" x="534.5" y="24.0" text-anchor="middle">New message</text><text class="ns" x="534.5" y="39.0" text-anchor="middle">never shared</text></g></svg></div><figcaption>The order that gives the most reuse. Click a box.</figcaption></figure>
+<p>Other changes that silently break the cache: JSON keys in random order, a tool list that changes per user, and removing old messages from the <em>front</em> of a conversation.</p>
+<h2>The replica must have it</h2>
+<div class="lvl must">Must know</div>
+<p>The notes are kept in the memory of <em>one</em> machine. Suppose you have 100 machines and send each request to a random one. Then a user who comes back meets the right machine only 1 time in 100. So the part that sends requests to machines, the <strong>router</strong>, must know where the notes are.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Routing</th>
+<th>Reuse</th>
+<th>Problem</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Random or least busy</td>
+<td>Low</td>
+<td>Ignores the cache</td>
+</tr>
+<tr>
+<td>By hash of the prompt start</td>
+<td>High</td>
+<td>A popular start can overload one replica</td>
+</tr>
+<tr>
+<td>By hash, but skip busy replicas</td>
+<td>High</td>
+<td>Slightly more complex. <strong>The usual choice</strong></td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="python" data-file="router.py (simplified)"><code>def choose(req, replicas):
+    best = max(replicas, key=lambda r: r.cached_tokens(req.block_ids)      # tokens we would skip
+                                       - 0.5 * r.queued_tokens)            # tokens waiting ahead of us
+    return best</code></pre>
+<p>The two terms are in the same unit, tokens to read, so the trade is honest: do not wait behind 20,000 queued tokens to save 2,000. The weight is tuned by testing.</p>
+<h3>Follow three requests to three machines</h3>
+<p>Asha has a chat of 3,000 tokens. Here is what the router sees, and what it does. For each machine it calculates: tokens already known, minus half of the tokens waiting.</p>
+<table class="stack">
+<thead>
+<tr>
+<th></th>
+<th>Machine 4</th>
+<th>Machine 9</th>
+<th>Machine 23</th>
+<th>The router chooses</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Quiet evening: known / waiting</td>
+<td>2,928 / 0</td>
+<td>1,488 / 0</td>
+<td>1,488 / 0</td>
+<td>4, because it knows the chat</td>
+</tr>
+<tr>
+<td>Machine 4 is a little busy</td>
+<td>2,928 / 2,000</td>
+<td>1,488 / 0</td>
+<td>1,488 / 0</td>
+<td>4, with 1,928 against 1,488</td>
+</tr>
+<tr>
+<td>Machine 4 is very busy</td>
+<td>2,928 / 8,000</td>
+<td>1,488 / 0</td>
+<td>1,488 / 0</td>
+<td>9 or 23. Reading 1,512 tokens again is faster than waiting</td>
+</tr>
+</tbody>
+</table>
+<p>In the last row, the cache is lost on purpose. That is the important idea: <strong>the cache is a wish, and the queue is a fact.</strong> A router that always follows the cache sends everybody to the same machine.</p>
+<div class="live"><h4>The interviewer pushes on routing</h4><div class="tn i"><b>Interviewer</b><p>Why not simply send each customer always to the same machine?</p></div><div class="tn y"><b>You</b><p>It is easy and it works while customers are small. But one large customer fills their machine while others are empty. And if that machine dies, all their notes are gone at once.</p></div><div class="tn i"><b>Interviewer</b><p>Then use three machines for each customer.</p></div><div class="tn y"><b>You</b><p>That is better, and I would accept it as a first version. But the number three is a guess. A small customer needs one, a large one needs thirty. With the score, a popular prompt spreads by itself to as many machines as it needs.</p></div><div class="tn i"><b>Interviewer</b><p>How does the router know what each machine has?</p></div><div class="tn y"><b>You</b><p>Each machine reports the ids of the blocks that it adds and removes. The router keeps a table. It may be a little old, and that is fine. If it is wrong, we read some tokens again, and nothing breaks.</p></div><div class="tn n"><b>What just happened</b><p>The candidate accepted the simple idea as a first version, and said exactly when it stops working. They also said why a wrong table is harmless.</p></div></div>
+<h2>Keeping more than fits in GPU memory</h2>
+<div class="lvl must">Must know</div>
+<p>After 47 seconds the notes would be deleted. We can move them to a cheaper place instead.</p>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 592 55" style="width:592px" role="img" aria-label="Where the notes of a chat can live. Click a box."><defs><marker id="mkpromptcaching2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M115.2 27.5H158.6" marker-end="url(#mkpromptcaching2)"/><path class="ed" d="M269.1 27.5H312.5" marker-end="url(#mkpromptcaching2)"/><path class="ed" d="M411.5 27.5H471.7" marker-end="url(#mkpromptcaching2)"/><g class="nd n-r" data-t="GPU memory" data-d="140 GB free for old notes on one replica. No waiting, but very small." data-w="Notes that are used all the time, such as shared instructions." data-o="Move them down instead of deleting them." data-x="Do not keep one-time prompts here."><rect x="2.0" y="2.0" width="111.2" height="51" rx="9"/><text class="nt" x="57.6" y="24.0" text-anchor="middle">GPU memory</text><text class="ns" x="57.6" y="39.0" text-anchor="middle">about 47 seconds</text></g><g class="nd n-a" data-t="CPU memory" data-d="1 TB for one replica. Coming back takes about 13 ms for 2,000 tokens." data-w="Most people answer within a few minutes, so this level catches most chats." data-o="A larger GPU memory, at a much higher price." data-x="Copying must not slow down the running users."><rect x="161.6" y="2.0" width="105.5" height="51" rx="9"/><text class="nt" x="214.3" y="24.0" text-anchor="middle">CPU memory</text><text class="ns" x="214.3" y="39.0" text-anchor="middle">about 6 minutes</text></g><g class="nd n-b" data-t="Local disk" data-d="10 TB for one replica. Coming back takes about 65 ms for 2,000 tokens." data-w="Chats that continue after lunch or a meeting." data-o="Read the prompt again." data-x="Slower disks than about 7 GB per second bring nothing."><rect x="315.5" y="2.0" width="94.0" height="51" rx="9"/><text class="nt" x="362.5" y="24.0" text-anchor="middle">Local disk</text><text class="ns" x="362.5" y="39.0" text-anchor="middle">about 1 hour</text></g><g class="nd n-bx" data-t="Read it again" data-d="Costs GPU time, about 88 ms for 2,000 tokens." data-w="The notes can always be rebuilt from the text." data-o="-" data-x="Many of these at the same time can overload the replica."><rect x="474.7" y="2.0" width="115.0" height="51" rx="9"/><text class="nt" x="532.2" y="24.0" text-anchor="middle">Read it again</text><text class="ns" x="532.2" y="39.0" text-anchor="middle">always possible</text></g><text class="el" x="136.9" y="21.5" text-anchor="middle">move</text><text class="el" x="290.8" y="21.5" text-anchor="middle">move</text><text class="el" x="441.6" y="21.5" text-anchor="middle">deleted</text></svg></div><figcaption>Where the notes of a chat can live. Click a box.</figcaption></figure>
+<table class="stack">
+<thead>
+<tr>
+<th>Place</th>
+<th>Size for one replica</th>
+<th>How long notes survive</th>
+<th>Bring back 2,000 tokens (655 MB)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GPU memory</td>
+<td>140 GB</td>
+<td>47 seconds</td>
+<td>No time</td>
+</tr>
+<tr>
+<td>CPU memory</td>
+<td>1 TB</td>
+<td>About 6 minutes</td>
+<td>About 13 ms, at 50 GB/s</td>
+</tr>
+<tr>
+<td>Local disk</td>
+<td>10 TB</td>
+<td>About 1 hour</td>
+<td>About 65 ms, at 10 GB/s</td>
+</tr>
+<tr>
+<td>Read again</td>
+<td>-</td>
+<td>-</td>
+<td>About 88 ms</td>
+</tr>
+</tbody>
+</table>
+<p><strong>When is a slower place still worth it?</strong> There is a simple rule. One token has 0.33 MB of notes, and we read 22,600 tokens per second. So reading again produces 7.4 GB of notes per second. If a disk or a network delivers more than that, loading is faster. If it delivers less, read again.</p>
+<p>But there is a second reason to load. Loading does not use the calculating time of the GPU. At dinner time, when the GPUs are full, even a slow disk helps, because every token that you do not read again leaves time for somebody else.</p>
+<pre data-lang="text" data-file="Asha comes back after 25 minutes, with a chat of 2,640 tokens"><code>Only GPU memory         1,488 tokens found, 1,152 read again     about 110 ms on a busy replica
+With a local disk       2,560 tokens found, 80 read again        about 35 ms to load + 23 ms to read</code></pre>
+<p>For one user the difference is small. For 166 replicas it means that much of the reading work disappears.</p>
+<div class="live"><h4>The interviewer pushes on the levels</h4><div class="tn i"><b>Interviewer</b><p>CPU memory, disk, a table in the router. That is a lot of parts for a few milliseconds.</p></div><div class="tn y"><b>You</b><p>For the user it is only milliseconds, I agree. I do it for the capacity. Reading prompts needs 53 of our 116 busy replicas. If the cached share goes from 40% to 80%, that falls to 18.</p></div><div class="tn i"><b>Interviewer</b><p>So would you build it in the first version?</p></div><div class="tn y"><b>You</b><p>No. First the order of the prompt, which costs nothing. Then the router. Then I look at how many misses are chats that came back after 47 seconds. If that is a large share, I add CPU memory. Disk comes last.</p></div><div class="tn i"><b>Interviewer</b><p>What can go wrong with it?</p></div><div class="tn y"><b>You</b><p>Old data. If we load notes from an older model version, the answers become nonsense. So the model version is part of every block id, and a wrong version can never match.</p></div><div class="tn n"><b>What just happened</b><p>The strongest sentence was "I do it for the capacity". The candidate knew who really benefits, and had a number for it.</p></div></div>
+<section class="xtra"><h2>When is it worth keeping a prompt?</h2>
+<div class="lvl extra">Extra depth</div>
+<p>Memory used for old prompts is memory that active users cannot have. A simple comparison helps:</p>
+<pre data-lang="text" data-file="Example: 1,500 tokens of instructions, 491 MB"><code>Used 200 times per minute    saves 200 x 66 ms = 13 s of GPU time per minute     keep it on every replica
+Used once per hour           saves 66 ms per hour                                 let it go</code></pre>
+<p>You do not need to compute this in code. Dropping the least recently used page gives almost the same result. But know the numbers, because the next question is often "why not cache everything?" </p>
+</section><section class="xtra"><h2>Agents: many calls with the same start</h2>
+<div class="lvl extra">Extra depth</div>
+<p>An agent calls the model again after each tool. Each call sends everything that happened before, plus one new result.</p>
+<pre data-lang="text" data-file="An agent that books a trip, 20 calls, instructions of 3,000 tokens, 500 new tokens per call"><code>Tokens sent in all 20 calls         155,000
+Read without a cache                155,000     6.9 s of a whole replica
+Read with a cache                    12,500     0.6 s</code></pre>
+<p>That is 92% less. So for agents, the cache is not a small improvement. Without it, many agents would be too expensive. Three habits keep it working:</p>
+<ul>
+<li><strong>Only add at the end.</strong> Never change or remove an earlier step.</li>
+<li><strong>Keep the list of tools the same during a task.</strong> Tools stand at the very beginning. One new tool, and everything is read again.</li>
+<li><strong>Shorten rarely, and then a lot.</strong> Replacing old steps with a summary breaks the cache once. Do it one time at 50,000 tokens, not a little in every step.</li>
+</ul>
+</section><h2>Privacy</h2>
+<div class="lvl must">Must know</div>
+<p>There is a small danger. If an answer starts very fast, someone else has probably sent the same text before. An attacker can use this: guess a text, send it, and measure the time.</p>
+<ul>
+<li>Keep caches separate per customer: add the customer id to the first block's hash.</li>
+<li>Share across customers only text that you wrote yourself, such as your own system prompt.</li>
+</ul>
+<div class="say"><h4>Say it in the interview</h4><p>"I put stable text first and changing text last, because only an identical start can be reused. The router sends a request to the replica that already holds its start, unless that replica is busy. Caches are separate per customer, so response time cannot reveal another customer's prompt."</p></div>
+<div class="warn"><h4>Traps</h4><ul>
+<li><strong>Mixing it up with <button type="button" class="tm" data-n="semantic cache" data-x="Returns a stored answer for a similar question. Different from prompt caching, which only skips repeated reading.">semantic caching</button>.</strong> Semantic caching returns an <em>old answer</em> for a similar question, and can be wrong. Prompt caching only skips repeated work, and the answer is computed fresh.</li>
+<li><strong>Expecting cheaper output.</strong> Only reading is skipped. Every output token is still written.</li>
+</ul></div>
+<h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: one harmless line</h4><p>On Tuesday at 14:00 a small change goes live. The system prompt now begins with the name of the user, "You are talking to Priya", because this sounds friendlier. All tests pass. At 19:30 the first word takes 6 seconds.</p></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Time</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>14:00</td>
+<td>The change goes live. The cached share falls from 40% to 3%. Nobody has an alarm for this</td>
+</tr>
+<tr>
+<td>14:05</td>
+<td>The GPUs work harder, but there is enough room in the afternoon. All dashboards are green</td>
+</tr>
+<tr>
+<td>19:00</td>
+<td>Dinner. The service needs about 210 replicas and has 166</td>
+</tr>
+<tr>
+<td>19:30</td>
+<td>The queue grows. Users press "try again"</td>
+</tr>
+<tr>
+<td>19:50</td>
+<td>The team adds replicas. That takes minutes, and new ones start with an empty cache</td>
+</tr>
+<tr>
+<td>20:10</td>
+<td>Somebody compares two prompts and sees the name in the first line. The change is taken back</td>
+</tr>
+<tr>
+<td>20:15</td>
+<td>The cached share is 40% again, and the queue disappears</td>
+</tr>
+</tbody>
+</table>
+<p>The mistake was made at 14:00, and it hurt at 19:30. That is typical for caches: <strong>they fail quietly, and the damage comes at the next peak.</strong> So the most important alarm is not the waiting time. It is the cached share, per application, with a warning when it falls by a quarter within ten minutes.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Share falls at once, for one application</td>
+<td>Something new at the start of the prompt</td>
+<td>Compare two prompts from the left</td>
+</tr>
+<tr>
+<td>Share falls at once, for all</td>
+<td>A new model version, or replicas were restarted</td>
+<td>Wait, and next time release in smaller groups</td>
+</tr>
+<tr>
+<td>Share falls slowly over weeks</td>
+<td>Notes are deleted earlier, because traffic grew</td>
+<td>Add CPU memory, or more replicas</td>
+</tr>
+<tr>
+<td>Share is fine, but one replica is overloaded</td>
+<td>The router follows the cache too much</td>
+<td>Count the waiting tokens more strongly</td>
+</tr>
+</tbody>
+</table>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Order of the prompt</td>
+<td>Shared first, changing last</td>
+<td>It is free and brings the most</td>
+<td>Never</td>
+</tr>
+<tr>
+<td>Router</td>
+<td>Known tokens minus half of the waiting tokens</td>
+<td>Uses the cache, but avoids long queues</td>
+<td>Tests show a better weight</td>
+</tr>
+<tr>
+<td>What to delete</td>
+<td>Unused for the longest time, end of the chain first</td>
+<td>Shared starts survive by themselves</td>
+<td>Customers pay to keep something</td>
+</tr>
+<tr>
+<td>More levels</td>
+<td>CPU memory first, disk later</td>
+<td>It covers the minutes in which people answer</td>
+<td>Many chats come back after hours</td>
+</tr>
+<tr>
+<td>Sharing</td>
+<td>Never between customers</td>
+<td>Response time can reveal text</td>
+<td>Only for text that you wrote</td>
+</tr>
+</tbody>
+</table>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Gu et al., "Auditing Prompt Caching in Language Model APIs", ICML 2025. The authors tested 17 API providers in September and October 2024. They sent a prompt, sent it again from another account, and measured the time. They found caching at 8 providers. At 7 of them the cache was shared between all customers, so one customer could find out what another had sent. What it means for you: the danger is real, so keep one cache per customer. Providers may have changed this since then. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2502.07776">Paper</a></li>
+<li>Qin et al., "Mooncake", FAST 2025. This is the system behind the chat service Kimi. The authors kept old notes in the CPU memory and on the disks of the GPU servers, and shared them between machines. In real use, it could handle 115% more requests on one type of cluster and 107% more on another than their earlier system. What it means for you: storage is cheap compared with calculating the same thing again. Their users send long texts and return often, so your gain may be smaller. <a target="_blank" rel="noopener" href="https://www.usenix.org/conference/fast25/presentation/qin">Paper</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<p>Each statement sounds right, and is easy to say under pressure. Find the problem before you open it.</p>
+<details class="qa"><summary><span>&quot;We put the user&#x27;s name at the top, so that the model is friendlier. It is only two tokens.&quot;</span></summary><div><p>Everything after those two tokens gets a different id for each user, so 1,500 shared tokens are read again for everyone. Put the name after the shared part.</p></div></details>
+<details class="qa"><summary><span>&quot;Caching makes our API cheaper, so output prices can fall too.&quot;</span></summary><div><p>Only reading is saved. Output tokens cost the same as before.</p></div></details>
+<details class="qa"><summary><span>&quot;The cached share is 90%, so the first token must be fast.&quot;</span></summary><div><p>Usually, but not under load. A request can wait in the queue for a second and then read its 200 new tokens in one step.</p></div></details>
+<details class="qa"><summary><span>&quot;We trim the oldest message on each turn, to keep the prompt short and cheap.&quot;</span></summary><div><p>Shorter, but not cheaper. The start changes on every turn, so nothing after the instructions can be reused. Trim rarely, in large pieces.</p></div></details>
+<details class="qa"><summary><span>&quot;Our chat users come back after two or three minutes, so the cache in GPU memory helps them.&quot;</span></summary><div><p>On our replica, private notes are deleted after about 47 seconds. These users find only the shared instructions. To help them you need CPU memory, or much less traffic per replica.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>The cached share falls from 70% to 20% right after a release. What happened?</span></summary><div><p>Most likely the start of the prompt changed: a new instruction, a timestamp, or tools in a different order. Compare two prompts in a row from the logs, token by token, and find the first difference. A routing change or new empty replicas would also do it. Alert on the cached share like on latency, because it is a capacity number: here prefill work grows about 2.7 times.</p></div></details>
+<details class="qa"><summary><span>How would you shorten a long conversation without losing the cache every turn?</span></summary><div><p>Do not drop the oldest message on each turn, because that changes the start every time. Let the conversation grow to a limit, then replace the old part with a summary once. You pay for one full read at that moment, and the turns after it are cached again.</p></div></details>
+<details class="qa"><summary><span>&quot;Customer A pays for caching and still sees a 5% cached share. Their engineers say the prompt never changes. Convince them.&quot;</span></summary><div><p>Take two requests in a row from the logs and compare them token by token from the left. Show the first difference. Typical causes are a request id in the first line, or the user's name before the instructions. Or the list of tools comes in a different order each time. Then show the same two prompts with that part moved to the end, and the new share. Evidence ends the discussion faster than an explanation.</p></div></details></section>

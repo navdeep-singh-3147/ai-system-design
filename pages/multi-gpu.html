@@ -1,0 +1,268 @@
+<header class="ph"><div class="eb">Concepts: serving</div><h1>Models across many GPUs</h1><p class="lead">What to do when one machine is too small or too slow. There are four ways, and each solves a different problem.</p><div class="meta"></div></header>
+<h2>Four ways to use more GPUs</h2>
+<div class="lvl must">Must know</div>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 347 256" style="width:347px" role="img" aria-label="Which split solves which problem. Click a box."><defs><marker id="mkmultigpu1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M168.0 128.0C182.5 128.0 182.5 27.5 197.0 27.5" marker-end="url(#mkmultigpu1)"/><path class="ed" d="M168.0 128.0C182.5 128.0 182.5 94.5 197.0 94.5" marker-end="url(#mkmultigpu1)"/><path class="ed" d="M168.0 128.0C182.5 128.0 182.5 161.5 197.0 161.5" marker-end="url(#mkmultigpu1)"/><path class="ed" d="M168.0 128.0C182.5 128.0 182.5 228.5 197.0 228.5" marker-end="url(#mkmultigpu1)"/><g class="nd n-bx" data-t="What is the problem?" data-d="Name the limit first: memory, speed for one user, total traffic, or long prompts hurting token speed."><rect x="2.0" y="102.5" width="164.0" height="51" rx="9"/><text class="nt" x="84.0" y="124.5" text-anchor="middle">What is the problem?</text><text class="ns" x="84.0" y="139.5" text-anchor="middle">start here</text></g><g class="nd n-t" data-t="Copies" data-d="Run the same model several times. No communication between copies. Always the first way to scale."><rect x="200.0" y="2.0" width="145.4" height="51" rx="9"/><text class="nt" x="272.7" y="24.0" text-anchor="middle">Copies</text><text class="ns" x="272.7" y="39.0" text-anchor="middle">more traffic</text></g><g class="nd n-b" data-t="Split each layer" data-d="Tensor parallelism: each GPU holds a slice of every layer."><rect x="200.0" y="69.0" width="145.4" height="51" rx="9"/><text class="nt" x="272.7" y="91.0" text-anchor="middle">Split each layer</text><text class="ns" x="272.7" y="106.0" text-anchor="middle">too big or too slow</text></g><g class="nd n-a" data-t="Split by layers" data-d="Pipeline parallelism: each server holds some of the layers."><rect x="200.0" y="136.0" width="145.4" height="51" rx="9"/><text class="nt" x="272.7" y="158.0" text-anchor="middle">Split by layers</text><text class="ns" x="272.7" y="173.0" text-anchor="middle">bigger than one server</text></g><g class="nd n-r" data-t="Split by phase" data-d="Some GPUs only read prompts, others only write answers."><rect x="200.0" y="203.0" width="145.4" height="51" rx="9"/><text class="nt" x="272.7" y="225.0" text-anchor="middle">Split by phase</text><text class="ns" x="272.7" y="240.0" text-anchor="middle">long prompts</text></g></svg></div><figcaption>Which split solves which problem. Click a box.</figcaption></figure>
+<h3>1. Copies (replicas)</h3>
+<p>Two copies serve twice the traffic. Each user gets the same speed as before. Copies fail independently, which is good for reliability.</p>
+<h3>2. Split each layer (tensor parallelism)</h3>
+<p>A model is built in layers, one after another. Here, 4 GPUs share every layer, and each holds a quarter of it. Each GPU calculates its part. Then they put their results together, twice in each layer. All four work at the same time, so a step is almost 4 times faster.</p>
+<p>But the GPUs must talk to each other very often. With 80 layers, that is 160 times for each step. This is only fast if they sit in the same server, where the connection between them is very quick. So keep this split <strong>inside one server</strong>.</p>
+<h4>What "combine results" means</h4>
+<p>Take a very small layer: 4 numbers in, 4 numbers out, and two GPUs.</p>
+<pre data-lang="text" data-file="One layer split over two GPUs"><code>GPU 0 holds the left half of the weights,  GPU 1 the right half.
+
+GPU 0 computes     [ 3,  1, 4,  2 ]      its part of all four outputs
+GPU 1 computes     [ 2, -1, 0,  5 ]      its part of all four outputs
+Add them           [ 5,  0, 4,  7 ]      both GPUs need this sum before the next layer</code></pre>
+<p>Neither half is useful alone, so nobody can continue before the sum arrives. Adding up the parts of all GPUs and giving everyone the result is called an <strong><button type="button" class="tm" data-n="all-reduce" data-x="All GPUs add up their partial results, and each one receives the total.">all-reduce</button></strong>. It happens twice per layer.</p>
+<h4>What it costs, inside and between servers</h4>
+<pre data-lang="text" data-file="Rough data and time per step, 70B model, 4 GPUs"><code>                                     Inside one server     Between servers
+                                     (about 450 GB/s       (400 Gb/s = 50 GB/s)
+                                      in each direction)
+One decode step, 96 users                 0.8 ms                 7.5 ms       a step takes 20 ms
+Reading a 2,000-token prompt               17 ms                 157 ms       reading takes 88 ms
+
+On top, each of the 160 exchanges has a small start delay, which is larger between servers.</code></pre>
+<p>Between servers, <button type="button" class="tm" data-n="decode" data-x="The model writes the output, one token per step. Each step reads all the weights, so it is limited by memory speed.">decode</button> becomes about 40% slower, and reading a prompt takes more than twice as long. That is what "keep it inside one server" means in numbers.</p>
+<h3>3. Split by layers (pipeline parallelism)</h3>
+<p>Here, server A holds layers 1 to 40, and server B holds layers 41 to 80. A does its part and sends the result to B. That is only one small message per step, so a normal network is fast enough.</p>
+<p>This does <strong>not</strong> make the answer faster, because each word still goes through all the layers, one after another. But it lets you run a model that is too big for one server.</p>
+<pre data-lang="text" data-file="Example: a 405B model in 16-bit, 810 GB of weights"><code>One 8-GPU server has 640 GB. It does not fit.
+
+Option A   two servers: tensor split over 8 GPUs, pipeline split over the 2 servers
+Option B   8-bit weights: 405 GB on one server, about 170 GB left for users
+
+Option B is simpler and faster. Try it first, and check quality on your evaluation set.</code></pre>
+<h3>4. Split by phase (separate prefill and decode)</h3>
+<p><button type="button" class="tm" data-n="prefill" data-x="The model reads the whole prompt in one pass, before the first output token. Limited by calculation speed.">Prefill</button> needs calculation. Decode needs memory speed. When they share a GPU, they slow each other down. So you can separate them. One group of GPUs only reads prompts. It sends the <button type="button" class="tm" data-n="KV cache" data-x="The stored keys and values of all earlier tokens. It saves reading them again at each step, and it grows with the text.">KV cache</button> over the network. A second group writes the answers. The technical word for this is <strong><button type="button" class="tm" data-n="disaggregation" data-x="Prefill and decode run on separate groups of GPUs, and the KV cache is sent from one to the other.">disaggregation</button></strong>.</p>
+<pre data-lang="text" data-file="Example: is moving the KV cache too slow?"><code>2,000 tokens x 0.33 MB = 655 MB
+Over a 400 Gb/s network (50 GB/s)     13 ms
+Over a 100 Gb/s network (12.5 GB/s)   52 ms
+Prefill itself                        88 ms
+
+On a fast network the move is cheap. On a slow one it adds more than half of the prefill time.</code></pre>
+<table class="stack">
+<thead>
+<tr>
+<th></th>
+<th>Shared GPUs with chunked prefill</th>
+<th>Separate groups</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Token speed</td>
+<td>Slightly uneven</td>
+<td>Very steady</td>
+</tr>
+<tr>
+<td>Operation</td>
+<td>One group of servers</td>
+<td>Two groups to balance, plus a fast network</td>
+</tr>
+<tr>
+<td>When the traffic mix changes</td>
+<td>Adapts by itself</td>
+<td>One group can sit idle</td>
+</tr>
+<tr>
+<td>Best for</td>
+<td>Most services</td>
+<td>Large scale, long prompts, strict token speed</td>
+</tr>
+</tbody>
+</table>
+<h4>How to size the two groups</h4>
+<p>Separate groups must be balanced for your traffic, and traffic changes.</p>
+<pre data-lang="text" data-file="Our service: 53 replicas&#x27; worth of reading, 63 of writing"><code>Monday       53 reading + 63 writing, plus headroom       = 76 + 90 replicas. Both groups about 70% busy.
+Tuesday      a customer starts to send long documents, reading doubles to 106
+             reading group:  106 needed, 76 present       -&gt; a queue, first tokens take seconds
+             writing group:  63 needed, 90 present        -&gt; 30% idle
+Shared fleet on Tuesday:   169 needed, 166 present        -&gt; tight, but no idle GPUs beside a queue</code></pre>
+<p>Shared servers are just as full on Tuesday, but they adapt by themselves. So if you separate, you also need a way to move replicas from one group to the other within minutes. Say that before the interviewer asks.</p>
+<div class="live"><h4>The interviewer pushes on separation</h4><div class="tn i"><b>Interviewer</b><p>A blog says that separating prefill and decode gives 7 times more. Why would you not start there?</p></div><div class="tn y"><b>You</b><p>That result counts requests that meet strict limits for both first token and token speed, compared with older shared systems. Our limit is 50 ms per token, and <button type="button" class="tm" data-n="chunked prefill" data-x="A long prompt is read in pieces, one piece per step, so that other users keep getting their tokens.">chunked prefill</button> already meets it with 43. So most of that gain is not available to us.</p></div><div class="tn i"><b>Interviewer</b><p>When would you change your mind?</p></div><div class="tn y"><b>You</b><p>Two signs. The p95 per token goes above 50 ms although the chunk size is small. Or a customer pays for very steady speed, for example live coding. Then I would separate only for that traffic.</p></div><div class="tn n"><b>What just happened</b><p>The candidate knows what the famous number measured. Quoting a result without its conditions is a common way to lose a senior rating.</p></div></div>
+<div class="say"><h4>Say it in the interview</h4><p>"I scale with copies first. I split a layer across GPUs only inside one server, because it needs the fast link. I split by layers only if the model does not fit in one server. Separate prefill and decode groups come last, when long prompts slow down token speed and chunked prefill is no longer enough."</p></div>
+<div id="lvUI"></div>
+
+<h2>A decision from start to finish</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>Your company wants to serve a 405B model</h4><p>You have servers with 8 H100 GPUs each. The product team expects 50 requests per second, 3,000 tokens in, 500 out, and wants at least 25 tokens per second for each user.</p></div>
+<ol class="walk">
+<li><strong>Does it fit?</strong> In 16 bits the weights need 810 GB, and a server has 640. In 8 bits they need 405 GB. So 8 bits, one server per replica, if the quality test agrees.</li>
+<li><strong>What is left for users?</strong> 640 x 90% - 405 - 20 for the engine = 151 GB. This model has 126 layers and the same heads as the 70B one, so a token costs 126 / 80 x 0.33 = 0.52 MB. A user with 3,250 tokens holds 1.7 GB. So at most 89 users fit.</li>
+<li><strong>How fast is a step?</strong> Eight GPUs read about 16 TB per second. Weights 405 GB, plus 60 users x 1.7 GB = 507 GB, is 31 ms. With about 5 ms of overhead for the larger group it is 36 ms. That is 28 tokens per second for each user. The target is met with 60 users, but not with many more.</li>
+<li><strong>How many replicas?</strong> Writing: 50 x 500 = 25,000 tokens per second. One replica writes 60 / 0.036 = 1,670. So 15 for writing. Reading: 150,000 tokens per second, at about 7,800 per replica, is 19. Together 34, with 70% use 49 replicas, or 392 GPUs.</li>
+<li><strong>What would you say next?</strong> "Reading is the larger half, so I ask what the 3,000 tokens are. If 2,000 of them are shared instructions, caching removes most of that, and the number of servers falls by about 18 replicas."</li>
+</ol>
+<p>The same five steps work for any model. Practise them until you can do them in five minutes.</p>
+<h2>How many GPUs for one replica?</h2>
+<div class="lvl must">Must know</div>
+<p>The weights need at least one GPU. But is one replica of 8 better than two of 4? Here are the numbers for our 70B model.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>GPUs per replica</th>
+<th>Memory for users</th>
+<th>Users</th>
+<th>Time per token</th>
+<th>Tokens/s for each GPU</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2</td>
+<td>69 GB</td>
+<td>96</td>
+<td>37 ms</td>
+<td>1,300</td>
+</tr>
+<tr>
+<td>4</td>
+<td>208 GB</td>
+<td>192</td>
+<td>29 ms</td>
+<td>1,630</td>
+</tr>
+<tr>
+<td>8</td>
+<td>486 GB</td>
+<td>384</td>
+<td>28 ms</td>
+<td>1,700</td>
+</tr>
+</tbody>
+</table>
+<p>All rows have 48 users per GPU, 2,150 tokens per user, and no long prompts at the same time. The time for sending data between the GPUs is estimated.</p>
+<ol class="walk">
+<li><strong>From 2 to 4 GPUs is a clear win.</strong> With 2, every step reads the 70 GB for only 96 users, and the memory is completely full. One longer chat, and somebody has to pause.</li>
+<li><strong>From 4 to 8 changes little.</strong> The weights are read once for more users, which helps. But eight GPUs exchange more data, which costs almost the same time.</li>
+<li><strong>So other reasons decide.</strong> Long chats need the 486 GB. Few users who want very fast text need 8 GPUs, because each step is shorter. For normal chats, 4 GPUs are better: when one GPU fails, you lose 4 GPUs of work and not 8.</li>
+</ol>
+<div class="live"><h4>The interviewer pushes on the size</h4><div class="tn i"><b>Interviewer</b><p>Why 4 GPUs for each replica? A model of 70 GB fits on 2.</p></div><div class="tn y"><b>You</b><p>It fits, but only 69 GB are left for users. That is exactly 97 chats of our average length, with no reserve. With 4 GPUs I have 208 GB, and each GPU writes about 25% more tokens.</p></div><div class="tn i"><b>Interviewer</b><p>By that logic, 8 is even better.</p></div><div class="tn y"><b>You</b><p>Only a little: 1,700 tokens per GPU against 1,630. For that I would lose 8 GPUs when one fails, and I need 384 users at the same time to fill it. At night I do not have them.</p></div><div class="tn i"><b>Interviewer</b><p>When would you change to 8?</p></div><div class="tn y"><b>You</b><p>When chats become much longer. At 16,000 tokens per user, 4 GPUs have room for only 39 users, and 8 GPUs for 92.</p></div><div class="tn n"><b>What just happened</b><p>The candidate used the same three things each time: memory, tokens per GPU, and what is lost in a failure. The last answer named a number that would change the decision.</p></div></div>
+<section class="xtra"><h2>How the KV cache travels</h2>
+<div class="lvl extra">Extra depth</div>
+<p>If reading and writing run on different GPUs, the notes must be moved. Done badly, the user waits for the whole copy. Done well, the user waits almost nothing.</p>
+<pre data-lang="text" data-file="A 2,000-token prompt, network with 50 GB/s"><code>Simple way
+  0 ms      read the prompt, all 80 layers
+ 88 ms      start sending 655 MB
+101 ms      everything has arrived, writing can start
+
+Layer by layer
+  0 ms      start reading
+  1 ms      layer 1 is finished, so send its notes while layer 2 is being read
+ 88 ms      reading ends, and almost everything has already arrived
+ 89 ms      writing can start</code></pre>
+<p>Each layer's notes are complete as soon as this layer is done, and they never change. So you can send them early. The same trick works for copying to CPU memory.</p>
+<p>Two rules follow. First, the writing machine must have <strong>free memory before the reading starts</strong>. If not, the notes arrive and nobody can take them. So the router reserves a place on both sides first. Second, the reading machine keeps the notes until the other side says "received". If the writing machine dies in between, another one can take over.</p>
+</section><section class="xtra"><h2>Mixture of experts</h2>
+<div class="lvl extra">Extra depth</div>
+<p>Many large models are a <strong><button type="button" class="tm" data-n="mixture of experts" data-x="A model with many specialist parts, of which only a few are used for each token. All must still be in memory.">mixture of experts</button></strong>: each token uses only a few parts of the model, called experts. A model with 600B parameters may use only 40B per token.</p>
+<ul>
+<li><strong>Calculation</strong> follows the used part, so prefill is fast for its size.</li>
+<li><strong>Memory</strong> follows the whole model, because any token may need any expert.</li>
+<li><strong>Batching matters even more.</strong> With a small batch, each expert's weights are read for very few tokens.</li>
+</ul>
+<h3>What an expert choice looks like</h3>
+<pre data-lang="text" data-file="Example: one layer with 8 experts, 2 used per token"><code>Token      "invoice"  -&gt; experts 3 and 6
+Token      "नमस्ते"     -&gt; experts 1 and 6
+Token      "def"      -&gt; experts 2 and 7      (computer code)
+Expert 6 is used by two tokens in this step. Experts 4, 5 and 8 by none.</code></pre>
+<p>Nobody chooses these topics by hand. The routing is learned, and real experts rarely match a clear subject. For your system the point is the uneven load: with experts on different GPUs, a popular expert makes its GPU the slowest, and all others wait for it. Large batches even this out.</p>
+</section><section class="xtra"><h2>When one GPU of the group fails</h2>
+<div class="lvl extra">Extra depth</div>
+<p>A replica that is split over 8 GPUs is only as reliable as all 8 together. Say each GPU has a problem once in 5 years. Then a group of 8 has one every 7.5 months. And 49 such groups together have one every 5 days.</p>
+<p>What follows: a replica fails as a whole, so plan spare <em>replicas</em> and not spare GPUs. Start a replacement from another server. And keep groups as small as the targets allow, because a group of 16 loses twice as much with each failure.</p>
+</section><h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One replica is slower than all others</td>
+<td>One slow or hot GPU. All others wait for it in every step</td>
+<td>Compare the speed of each GPU. Remove the server, then repair it</td>
+</tr>
+<tr>
+<td>A replica hangs, all GPUs show 100%</td>
+<td>One process died, and the others wait for its data</td>
+<td>A time limit for every exchange. If it is reached, restart the whole replica</td>
+</tr>
+<tr>
+<td>First word slow after a change in traffic</td>
+<td>The reading group is full, the writing group is not</td>
+<td>Move replicas from one group to the other</td>
+</tr>
+<tr>
+<td>Works in the test, slow in production</td>
+<td>The GPUs of one replica are in different servers</td>
+<td>Ask the scheduler for GPUs in the same server</td>
+</tr>
+</tbody>
+</table>
+<div class="story"><h4>An invented incident: 100% busy and doing nothing</h4><p>At 03:10 one of the four GPUs in a replica has a memory error, and its process stops. The other three wait for its part of the sum. While they wait, they check again and again if the data is there. So the dashboard shows 100% for all three. The health check asks "is the process alive?" and gets a yes. For 40 minutes, 96 users look at a text that does not continue.</p></div>
+<p>The lesson: <strong>"busy" is not "working".</strong> A health check must ask for work. Send a short test prompt every 10 seconds, and expect a token back within 2 seconds. If it fails twice, the router stops using this replica, moves its users to others, and restarts it.</p>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>More traffic</td>
+<td>More copies</td>
+<td>No data between copies, and failures stay small</td>
+<td>Never</td>
+</tr>
+<tr>
+<td>GPUs per copy</td>
+<td>4 for a 70B model in 8 bits</td>
+<td>Enough memory, and good speed per GPU</td>
+<td>Chats get much longer</td>
+</tr>
+<tr>
+<td>Split a layer</td>
+<td>Only inside one server</td>
+<td>Between servers, sending takes longer than calculating</td>
+<td>A much faster network</td>
+</tr>
+<tr>
+<td>Model larger than a server</td>
+<td>First try 8 bits, then split by layers</td>
+<td>One server is simpler</td>
+<td>The quality test fails</td>
+</tr>
+<tr>
+<td>Separate reading and writing</td>
+<td>Not at the start</td>
+<td>Chunks already meet the target</td>
+<td>Targets are missed, or prompts get long</td>
+</tr>
+</tbody>
+</table>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Zhong et al., "DistServe", OSDI 2024. The authors placed prefill and decode on different GPUs and tested several models and applications under fixed limits for first-token time and token speed. Compared with the best systems of that time, it served up to 7.4 times more requests within the limits. Or it could keep limits that were up to 12.6 times stricter. The lesson: count only requests that meet the latency target. The comparison is older than some improvements to shared serving, so measure on your own traffic. <a target="_blank" rel="noopener" href="https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin">Paper</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<p>Each statement sounds right, and is easy to say under pressure. Find the problem before you open it.</p>
+<details class="qa"><summary><span>&quot;We split the model over 8 GPUs, so we can serve 8 times more users.&quot;</span></summary><div><p>The split makes one copy larger and faster. It does not serve 8 times more users than one GPU could, and two copies of 4 GPUs serve about as many users as one copy of 8. See the table "How many GPUs for one replica?" above.</p></div></details>
+<details class="qa"><summary><span>&quot;With pipeline parallelism over two servers, each user gets tokens twice as fast.&quot;</span></summary><div><p>No. A token still passes through all layers, one after another, plus one trip over the network. It allows larger models, not faster answers.</p></div></details>
+<details class="qa"><summary><span>&quot;The model has 600B parameters but uses only 40B per token, so it needs little memory.&quot;</span></summary><div><p>It needs little <em>calculation</em>. All 600B must be in memory, because the next token may use any of them.</p></div></details>
+<details class="qa"><summary><span>&quot;The GPUs of this replica are 100% busy, so it must be healthy.&quot;</span></summary><div><p>Waiting for another GPU also counts as busy. Ask the replica for a real token, and check that it comes in time.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>One replica uses 4 GPUs. Would 8 GPUs per replica be better than two replicas of 4?</span></summary><div><p>For the same number of users per GPU, both give about the same number of tokens. One replica of 8 has more memory for users, because the weights are stored once, and it can give a small number of users faster tokens. But a failure removes twice as much, and it needs twice the traffic to be full. Choose 8 if chats are long or token speed matters. Otherwise take two replicas of 4.</p></div></details>
+<details class="qa"><summary><span>Why not split layers across servers with tensor parallelism?</span></summary><div><p>Each layer must combine partial results twice, which is 160 exchanges per step on an 80-layer model. Between servers, sending the data for one decode step takes about 7.5 ms, not 0.8. For a prompt of 2,000 tokens, sending takes longer than calculating. Splitting by layers needs only one small message per step, so that is the better cut between servers.</p></div></details></section>

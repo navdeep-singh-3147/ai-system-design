@@ -1,0 +1,1269 @@
+<header class="ph"><div class="eb">Cases: serving · Rank 1</div><h1>Design an LLM inference API</h1><p class="lead">You build the door through which thousands of programs talk to a language model. This is the design question reported most often at Anthropic.</p><div class="meta"><span>45-minute design round</span></div></header>
+<h2>1. The question</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<blockquote>
+<p>"We have a trained model and a set of GPUs. Design the API that serves it to customers. Make good use of the GPUs without making users wait."</p>
+</blockquote>
+<p>A second version is just as common:</p>
+<blockquote>
+<p>"You have one GPU that processes a batch of up to 100 inputs in 100 ms. Users send one input at a time and wait for the answer. Design the service."</p>
+</blockquote>
+<p><strong>What it really tests.</strong> The second version contains no AI at all. It tests three things: queues, many things happening at once, and what you do when something fails. The first adds what is special about LLMs: nobody knows how long a request will take, and each one holds gigabytes of memory. Good answers solve the simple version first and then say what changes.</p>
+<p><strong>Read these first:</strong> <a href="#llm-basics">How LLMs generate text</a>, <a href="#capacity">GPU and capacity math</a>, <a href="#kv-batching">KV cache and batching</a>, <a href="#prompt-caching">Prompt caching</a>, <a href="#smaller-faster">Smaller and faster models</a>.</p>
+<div id="lvUI"></div>
+
+<h2>Live interview</h2><p>Try this before you read the page, and again after it. The interviewer speaks, you answer aloud, and only then open the strong answer. The clock starts with your first answer.</p><div class="w"><header>Live interview<small>12 questions, 45 minutes</small></header><div class="wb" id="ivUI"></div></div><script type="application/json" id="ivData">[{"t": 0, "q": "We have a trained 70B model and a pool of GPUs. I would like you to design the API that serves it to our customers. Take it wherever you want.", "w": "Sure. I would put a load balancer in front, then Kubernetes with autoscaling, a Redis cache and Kafka between the services.", "s": "Before I draw anything, let me pin down the work. I will assume 1,000 requests a second at peak, about 2,000 tokens in and 300 out, and people are waiting for the text. Some customers also send jobs that can finish overnight. Is that close? ... Good. I will design for a first word within a second and 50 ms per token after that. I leave out training and billing. Stop me if you want one of those.", "n": "\"Wherever you want\" is a test of whether you can create structure. The weak answer lists tools before saying what they must do."}, {"t": 6, "q": "Fine, use those numbers. How many GPUs is that?", "w": "One GPU handles maybe 10 requests a second, so 100 GPUs.", "s": "Reading and writing cost differently, so I do them apart. Reading: 2 million tokens a second, minus 40% that I expect from the prompt cache, so 1.2 million. One replica of 4 GPUs reads about 22,000 a second, so 53 replicas. Writing: 300,000 tokens a second, at about 4,800 per replica, so 63. Together 116 at 100% busy. I plan for 70%, so 166 replicas, about 660 GPUs. The efficiency figures are assumptions. One load test could move this by 25%.", "n": "The interviewer cannot check 660, but can check the method. Saying how wrong it may be makes the number believable."}, {"t": 9, "q": "You assumed 40% from a cache. What if it is zero?", "w": "Then we need more GPUs.", "s": "Then reading needs 88 replicas and not 53. The total grows from 166 to about 216 replicas, which is 200 GPUs more. That happens for a few minutes after every release, because a new model version empties the cache. So I release in small groups and outside the peak. I also set an alarm on the cached share, because a sudden drop means we are short of GPUs.", "n": "The question was about calculation. The strong answer turns it into an operational risk that the interviewer did not mention."}, {"t": 12, "q": "Let us make it simple. One GPU, 100 inputs per batch, 100 ms per batch. How do you batch?", "w": "I wait 20 ms to collect requests, then run the batch.", "s": "I would not wait at all. While the GPU works for 100 ms, the next requests collect by themselves. When it is free, I take whatever is there, up to 100. A waiting time only helps if the GPU is idle, and then I have no load problem. The normal worst case is 200 ms: 100 waiting for the running batch and 100 for my own.", "n": "Almost everyone says \"wait 20 ms\". Explaining why it does not help is a clear senior signal."}, {"t": 14, "q": "Now you have 20 API servers and 50 of those GPU workers. A user waits on API server 7, and a worker somewhere finishes the batch. How does the answer find its way back?", "w": "The worker writes the result to a database, and the API server polls for it.", "s": "I would avoid the problem. API server 7 picks a worker, sends the input over an open connection and waits on that same connection. The worker does the batching for all 20 servers. The answer comes back the way it went. To pick a worker, I look at two random ones and take the one with less work. If the connection breaks, server 7 still has the input and sends it to another worker, if the user's time allows.", "n": "Expect this follow-up whenever you draw more than one server. The weak answer invents a new system, with a delay and a clean-up job, for something a connection does for free."}, {"t": 17, "q": "Now real LLM traffic. A customer sends a 16,000-token prompt while 90 people are reading their answers. What do those 90 people see?", "w": "Nothing, the requests are independent.", "s": "If I read it in one go, all 90 freeze for 0.7 seconds, because they share the GPU. So I cut the prompt into pieces of 512 tokens and add one piece to each step. Their text gets slower, from 20 to about 43 ms per token, but it never stops. The price is on the new customer: first word after about 1.4 seconds. So I promise one second only for prompts with up to 4,000 new tokens, and two seconds up to 16,000.", "n": "The strong answer describes what people see, chooses, and admits that a promise is broken for one group."}, {"t": 21, "q": "You have 166 replicas. A request arrives. Where does it go?", "w": "Round robin, or least connections.", "s": "Connections say little, because one request can cost a hundred times another. I compare tokens. For each replica: how many tokens of this prompt are already there, minus half of the tokens waiting. Highest wins. So a returning user goes back to the replica that knows the conversation, unless that one is busy.", "n": "One formula in one unit. It is easy to defend because every part has a meaning."}, {"t": 25, "q": "Your router gets reports every 200 ms. At 1,000 requests a second, 200 requests see the same report. What happens?", "w": "I could send reports more often.", "s": "They would all choose the same 'best' replica, and it would get far too much work. Faster reports make the problem smaller, but do not solve it. Instead the router adds its own decisions at once: after sending 1,200 tokens to replica 37, it counts them as waiting there, without waiting for the report. The next report corrects the estimate. If there are several routers, each one only knows its own decisions. So each looks at a few random replicas, plus the ones that already hold the prompt.", "n": "This is the hardest question of the round. It separates people who read about cache-aware routing from people who thought it through."}, {"t": 28, "q": "You have only 8 GPUs, and two models. The large one needs 4 GPUs, the small one needs 1. How do you use them?", "w": "I load whichever model the next request needs.", "s": "Loading takes about 20 seconds, so if requests alternate, the GPUs only load. I keep both in memory: the large one on 4 GPUs, the small one on the other 4, each with its own queue. In the evening the small model gets more traffic. Then I also start a copy of it on the large model's GPUs. It only needs 8 GB on each. It runs with a strict limit, so the large model keeps its speed.", "n": "The interviewer waits for the word \"loading\". Whoever ignores the loading time designs a system that spends its day copying weights."}, {"t": 31, "q": "It is the evening of a cricket final. Traffic goes from 1,000 to 1,800 in a minute. Talk me through the first three minutes.", "w": "Autoscaling adds more replicas.", "s": "New replicas need minutes, so they do not help yet. At the start, waiting time grows. At 200 ms I stop batch work, which frees 40 replicas that already hold the model. That lifts the maximum from 1,430 to about 1,770. We are still 30 short, so free users get shorter answers, and I reject about 2% with a time to retry. In parallel I start new replicas for the next hour. Nobody waits longer than a second, and 98% notice nothing.", "n": "A timeline with numbers. The interviewer can feel that this person has been on call."}, {"t": 35, "q": "A GPU server dies in the middle of 70 answers. What do those people see?", "w": "They get an error and retry.", "s": "A pause of a few seconds. The text so far is in the stream buffer. The router sends the original prompt plus that text to other replicas, which read it and continue with the next token. I spread the 70 over many replicas, because together they are 150,000 tokens to read. If the same request kills two servers, I stop retrying it and return an error, because then the request is probably the cause.", "n": "The last sentence is the difference between senior and staff. A retry without a limit can stop all servers."}, {"t": 40, "q": "What would you build first, and what would you not build?", "w": "I would build everything I described.", "s": "First: gateway, limits, simple routing by waiting tokens, streaming, and an existing engine. That serves customers. Then I measure real prompts, because my assumptions will be wrong. Next comes cache-aware routing, since it is worth about 200 GPUs. I would not build my own engine, and I would not separate prefill until the 50 ms target fails. If I had more time today, I would look at a second region.", "n": "End with priorities. It shows that you can lead the work and not only draw it."}]</script>
+<h2>2. The answer in one minute</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<p>Say this first if the interviewer asks for an overview. Everything after it is the detail.</p>
+<div class="say"><h4>Say it in the interview</h4><p>"Requests enter through a gateway that checks limits counted in tokens. A router picks a GPU replica by three things: does it already hold this prompt's start, how much work is waiting, and whose turn it is. Each replica runs <button type="button" class="tm" data-n="continuous batching" data-x="The batch is decided again after every token. A finished request leaves at once and a waiting one takes its place.">continuous batching</button>, so users join and leave the batch after every token. Tokens stream back through a small buffer, so a slow or broken connection never slows a GPU. For 1,000 requests a second I estimate about 660 GPUs. Three things are hard: long prompts slow down other users, the router must weigh a stored prompt against a short queue, and sometimes there is simply too much traffic."</p></div>
+<h2>3. Requirements</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<h3>What to ask</h3>
+<p>Ask these five, and state an assumption if the interviewer says "you decide".</p>
+<ol>
+<li>How long are prompts and answers?</li>
+<li>What is the peak traffic?</li>
+<li>Which delay do users feel: the first word, or the whole answer?</li>
+<li>Can some of the work wait for hours?</li>
+<li>One model, or many?</li>
+</ol>
+<h3>Targets, and what each one decides</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Target</th>
+<th>Why this number</th>
+<th>What it decides</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Load</td>
+<td>1,000 requests/s at peak, 2,000 tokens in, 300 out</td>
+<td>Given or assumed. Keep it on the board</td>
+<td>Number of GPUs</td>
+</tr>
+<tr>
+<td>First token</td>
+<td>p95 under 1 s with up to 4,000 new tokens, under 2 s up to 16,000</td>
+<td>After about a second, people feel a wait. Longer prompts need longer to read, so one number for all would be a false promise</td>
+<td>Queue limit, prompt cache</td>
+</tr>
+<tr>
+<td>Token speed</td>
+<td>p95 under 50 ms per token</td>
+<td>Faster than people read, with some margin</td>
+<td>Largest batch, <button type="button" class="tm" data-n="chunked prefill" data-x="A long prompt is read in pieces, one piece per step, so that other users keep getting their tokens.">prompt chunks</button></td>
+</tr>
+<tr>
+<td>Availability</td>
+<td>99.9% per month, about 43 minutes down</td>
+<td>Customers build products on it. 99.99% would need a second region ready at all times</td>
+<td>Spare replicas, how releases are done</td>
+</tr>
+<tr>
+<td>Accepted requests</td>
+<td>Fewer than 0.1% lost after the first token</td>
+<td>A broken half-answer is worse than a clear rejection</td>
+<td>Stream buffer, continuing elsewhere</td>
+</tr>
+<tr>
+<td>Isolation</td>
+<td>One customer cannot slow the others</td>
+<td>It is a shared service</td>
+<td>Fair queue, token limits</td>
+</tr>
+<tr>
+<td>Patient work</td>
+<td>20% may take up to 24 hours</td>
+<td>Fills quiet hours</td>
+<td>Two priority classes</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Out of scope:</strong> training, billing details, the user interface. Offer to come back to safety.</p>
+<h2>4. Warm-up: one GPU, batches of 100</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<p>Solve this in five minutes, because the full design grows out of it.</p>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 601 87" style="width:601px" role="img" aria-label="The single-GPU batcher. Click a box."><defs><marker id="mkcaseinference1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M133.0 27.5H170.8" marker-end="url(#mkcaseinference1)"/><path class="ed" d="M290.8 27.5H334.2" marker-end="url(#mkcaseinference1)"/><path class="ed" d="M447.2 27.5H485.0" marker-end="url(#mkcaseinference1)"/><path class="ed" d="M391.2 53.0V71.0H66.5V56.0" marker-end="url(#mkcaseinference1)"/><g class="nd n-b" data-t="Request handler" data-d="Puts the input in the queue with a deadline and a place for the result, called a future. Then it waits."><rect x="2.0" y="2.0" width="129.0" height="51" rx="9"/><text class="nt" x="66.5" y="24.0" text-anchor="middle">Request handler</text><text class="ns" x="66.5" y="39.0" text-anchor="middle">one per user</text></g><g class="nd n-a" data-t="Bounded queue" data-d="400 inputs are 4 batches, so the longest wait is about 0.4 s. When it is full, answer 429 at once."><rect x="173.8" y="2.0" width="115.0" height="51" rx="9"/><text class="nt" x="231.3" y="24.0" text-anchor="middle">Bounded queue</text><text class="ns" x="231.3" y="39.0" text-anchor="middle">max 400</text></g><g class="nd n-t" data-t="Batch worker" data-d="Takes up to 100 inputs, drops those whose user has gone, and runs them together."><rect x="337.2" y="2.0" width="108.0" height="51" rx="9"/><text class="nt" x="391.2" y="24.0" text-anchor="middle">Batch worker</text><text class="ns" x="391.2" y="39.0" text-anchor="middle">one loop</text></g><g class="nd n-r" data-t="GPU" data-d="Same time for 1 input or 100, so a half-empty batch is wasted money."><rect x="488.0" y="2.0" width="111.2" height="51" rx="9"/><text class="nt" x="543.6" y="24.0" text-anchor="middle">GPU</text><text class="ns" x="543.6" y="39.0" text-anchor="middle">100 ms per batch</text></g><text class="el" x="151.9" y="21.5" text-anchor="middle">put</text><text class="el" x="312.5" y="21.5" text-anchor="middle">take</text><text class="el" x="466.1" y="21.5" text-anchor="middle">run</text><text class="el" x="228.9" y="74.5" text-anchor="middle">result to each user&#x27;s future</text></svg></div><figcaption>The single-GPU batcher. Click a box.</figcaption></figure>
+<h3>The first number</h3>
+<p>100 inputs every 100 ms is at most <strong>1,000 inputs per second</strong>. Above that, no design helps: reject or add GPUs.</p>
+<h3>When should a batch start?</h3>
+<p>Most candidates say: "Wait up to 20 ms to fill the batch." Test that idea before you defend it.</p>
+<p>Here is a simulation of the batcher, with and without a waiting window:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Requests per second</th>
+<th>Wait 0 ms: p50 / p99</th>
+<th>Wait 50 ms: p50 / p99</th>
+<th>Inputs per batch</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>100</td>
+<td>150 / 199 ms</td>
+<td>150 / 199 ms</td>
+<td>10</td>
+</tr>
+<tr>
+<td>500</td>
+<td>150 / 199 ms</td>
+<td>150 / 199 ms</td>
+<td>about 50</td>
+</tr>
+<tr>
+<td>900</td>
+<td>151 / 201 ms</td>
+<td>151 / 200 ms</td>
+<td>90</td>
+</tr>
+<tr>
+<td>980</td>
+<td>169 / 257 ms</td>
+<td>173 / 287 ms</td>
+<td>98</td>
+</tr>
+</tbody>
+</table>
+<p>Three things to read from this:</p>
+<ol>
+<li><strong>The waiting time hardly matters.</strong> The GPU works for 100 ms on one batch. In that time, new inputs arrive by themselves and form the next batch. Waiting only helps when the GPU has nothing to do. But then you have no load problem anyway.</li>
+<li><strong>p99 is about 200 ms.</strong> This is the normal worst case. You arrive just after a batch has started. You wait 100 ms for it to end, and then your own batch takes 100 ms.</li>
+<li><strong>Close to 1,000 per second, it gets worse quickly.</strong> At 980, the p99 grows by a quarter or more. In a longer test it would grow further. So plan for about 800 per second.</li>
+</ol>
+<div class="say"><h4>Say it in the interview</h4><p>"I would start the next batch as soon as the GPU is free, with whatever is waiting, up to 100. A wait window does not fill batches better, because requests collect while the GPU is busy."</p></div>
+<h3>What to write on the board</h3>
+<p>Ten lines of plain words are enough. Nobody expects running code here.</p>
+<pre data-lang="text" data-file="The batch worker"><code>loop:
+    batch = wait for the first request
+    add whatever else is waiting, up to 100
+    drop requests whose user has gone
+    run the batch on the GPU
+    send each result to its own user
+    if the batch fails: split it in half and try each half</code></pre>
+<p>The last line is important. One bad input can make a whole batch of 100 fail. If you split the batch in half again and again, you find the bad input after a few runs. The other 99 users still get their answers. It is cheaper to check inputs <em>before</em> the GPU, so use the splitting only as a second line of defence.</p>
+<p>If you also have a coding round, practise the full version on <a href="#coding-practice">Coding round practice</a>.</p>
+<h2>5. The same batcher on many machines</h2>
+<div class="lvl must">Must know<span>about 6 min to say</span></div>
+<p>One process is the easy version. The natural next question is: "Now you have many API servers and many GPU workers." Two new problems appear. Where is the batch formed? And how does a result get back to the one server where the user is waiting?</p>
+<h3>Where to form the batch</h3>
+<pre data-lang="text" data-file="Why not in the API servers?"><code>40,000 inputs per second, 20 API servers, 50 workers
+Each API server sees        2,000 per second
+In the 100 ms of one batch    200 inputs, spread over 50 workers = 4 per worker and server
+
+A batch formed in one API server holds 4 inputs. The GPU is 96% empty.
+A batch formed in the worker holds 80, because it collects from all 20 servers.</code></pre>
+<p>So the batch must be formed <strong>where the streams of all servers meet</strong>. That is either the worker or a shared queue.</p>
+<h3>How the result comes back</h3>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 541 115" style="width:541px" role="img" aria-label="Two ways to connect API servers and workers. Click a box."><defs><marker id="mkcaseinference2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M132.3 55.5H198.1" marker-end="url(#mkcaseinference2)"/><path class="ed" d="M314.3 55.5H430.5" marker-end="url(#mkcaseinference2)"/><path class="ed" d="M66.2 30.0V10.0H486.2V27.0" marker-end="url(#mkcaseinference2)"/><path class="ed" d="M486.2 81.0V99.0H66.2V84.0" marker-end="url(#mkcaseinference2)"/><g class="nd n-b" data-t="API server 7" data-d="Keeps the input and an empty box for the result, until the answer arrives or the time is over."><rect x="2.0" y="30.0" width="128.3" height="51" rx="9"/><text class="nt" x="66.2" y="52.0" text-anchor="middle">API server 7</text><text class="ns" x="66.2" y="67.0" text-anchor="middle">the user waits here</text></g><g class="nd n-a" data-t="Shared queue" data-d="Every server writes here, and free workers take up to 100. Balance is perfect. But the result needs its own way back, for example a reply channel named after server 7." data-w="Workers never sit idle while work is waiting." data-o="Redis Streams or a similar queue." data-x="The queue is one more system that can fail, and every input crosses the network twice."><rect x="201.1" y="30.0" width="111.2" height="51" rx="9"/><text class="nt" x="256.7" y="52.0" text-anchor="middle">Shared queue</text><text class="ns" x="256.7" y="67.0" text-anchor="middle">only in option 1</text></g><g class="nd n-r" data-t="GPU worker" data-d="In option 2 it holds an open connection to every API server and one local queue for all of them. It batches across servers and answers on the connection the input came from." data-w="Nothing has to be looked up. The connection is the address." data-o="20 x 50 = 1,000 connections, which is not a problem." data-x="A slow worker collects waiting work, unless the senders notice."><rect x="433.5" y="30.0" width="105.5" height="51" rx="9"/><text class="nt" x="486.2" y="52.0" text-anchor="middle">GPU worker</text><text class="ns" x="486.2" y="67.0" text-anchor="middle">forms the batch</text></g><text class="el" x="165.2" y="49.5" text-anchor="middle">1. write</text><text class="el" x="372.4" y="49.5" text-anchor="middle">1. take up to 100</text><text class="el" x="276.2" y="13.5" text-anchor="middle">2. or send directly</text><text class="el" x="276.2" y="102.5" text-anchor="middle">result, with 2 on the same connection</text></svg></div><figcaption>Two ways to connect API servers and workers. Click a box.</figcaption></figure>
+<h3>Which worker?</h3>
+<p>If the API server sends directly, it must choose a worker. I simulated 50 workers at 80% load. In the first test all workers were healthy. In the second test, 5 of them were three times slower:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Rule</th>
+<th>All healthy: p99</th>
+<th>5 slow workers: p99</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A random worker</td>
+<td>199 ms</td>
+<td><strong>8,184 ms</strong></td>
+</tr>
+<tr>
+<td><button type="button" class="tm" data-n="best of two" data-x="Pick two workers at random and use the less busy one. Also known as &quot;power of two choices&quot;.">Best of two</button> random workers</td>
+<td>199 ms</td>
+<td>565 ms</td>
+</tr>
+<tr>
+<td>Shared queue</td>
+<td>197 ms</td>
+<td>395 ms</td>
+</tr>
+</tbody>
+</table>
+<p>Remember this table. <strong>When all workers are healthy, the rule does not matter.</strong> So a test on a good day tells you nothing. When a few workers are slow, random sending still gives them the same amount of work. The work piles up there, and some users wait 8 seconds, although other workers are free.</p>
+<p><strong>Choice:</strong> direct connections, and best of two. On a bad day the shared queue is 170 ms better. But it is one more system to run, and the results need a second way back. We also stop sending to a worker when its batches take twice the normal time. That should remove most of the difference. The simulation does not include this rule.</p>
+<p><strong>When I would choose the queue:</strong> if inputs may wait for minutes, or if they must not get lost when an API server crashes. That is the case for batch jobs, further down.</p>
+<h3>A worker dies while it holds a batch</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Time</th>
+<th>API server 7</th>
+<th>Worker 12</th>
+<th>Worker 31</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 ms</td>
+<td>Sends the input to worker 12. The user's limit is 1,000 ms</td>
+<td>Queues it</td>
+<td></td>
+</tr>
+<tr>
+<td>40 ms</td>
+<td></td>
+<td>Starts a batch of 80</td>
+<td></td>
+</tr>
+<tr>
+<td>90 ms</td>
+<td></td>
+<td>The machine loses power</td>
+<td></td>
+</tr>
+<tr>
+<td>90 to 390 ms</td>
+<td>Hears nothing. A dead machine does not say goodbye</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>390 ms</td>
+<td>Three small "are you alive?" messages, sent every 100 ms, got no answer. Connection closed</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>391 ms</td>
+<td>609 ms left, and a normal answer needs up to 200. Sends the input to worker 31</td>
+<td></td>
+<td>Queues it</td>
+</tr>
+<tr>
+<td>560 ms</td>
+<td>Gets the result, fills the box, the user is answered</td>
+<td></td>
+<td>Done</td>
+</tr>
+</tbody>
+</table>
+<p>What to say about this table:</p>
+<ul>
+<li><strong>The input was never lost</strong>, because the API server kept it. No queue and no disk was needed.</li>
+<li><strong>Running it twice is harmless here.</strong> The model has no side effects. Count usage by request id, so the customer pays once.</li>
+<li><strong>Try again once, not forever.</strong> All 80 inputs come from the dead worker. If they fail a second time, one of them may be the reason for the crash.</li>
+<li><strong>If the API server dies</strong>, its users lose their connection anyway. The workers notice that and drop its inputs from their queues.</li>
+</ul>
+<div class="live"><h4>The interviewer pushes on the details</h4><div class="tn i"><b>Interviewer</b><p>Best of two needs to know how much work a worker has. Who tells the API server?</p></div><div class="tn y"><b>You</b><p>From two places. First, the server knows what it has sent and not yet got back. Second, each result also carries the length of the worker's queue. So the information comes with the normal traffic, at no extra cost.</p></div><div class="tn i"><b>Interviewer</b><p>Why two workers? Why not look at all 50 and take the best?</p></div><div class="tn y"><b>You</b><p>Because all 20 servers would see the same best worker, and all would send to it at the same moment. With two random ones, they rarely choose the same. And two is enough: going from one to two gives most of the benefit.</p></div><div class="tn i"><b>Interviewer</b><p>How do you update the workers without losing requests?</p></div><div class="tn y"><b>You</b><p>The worker tells the servers: "Send me nothing new." It finishes its queue, which takes less than a second, and stops. I update 5 of the 50 at a time. So 10% of the capacity is missing, and the others go from 80% to 89% load. That is just acceptable. I would not do it in the evening.</p></div><div class="tn n"><b>What just happened</b><p>The update question came without warning. The answer has a procedure and checks it against the load.</p></div></div>
+<h2>6. What changes for an LLM</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Simple batcher</th>
+<th>LLM</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Every batch takes 100 ms</td>
+<td>A request takes 0.2 to 60 seconds, unknown at the start</td>
+</tr>
+<tr>
+<td>The batch starts and ends together</td>
+<td>Requests join and leave after every token</td>
+</tr>
+<tr>
+<td>The limit is a count, 100</td>
+<td>The limit is <button type="button" class="tm" data-n="KV cache" data-x="The stored keys and values of all earlier tokens. It saves reading them again at each step, and it grows with the text.">KV memory</button></td>
+</tr>
+<tr>
+<td>One result at the end</td>
+<td>A stream of tokens</td>
+</tr>
+</tbody>
+</table>
+<h2>7. Capacity</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p>The full calculation is on <a href="#capacity">GPU and capacity math</a>. For our numbers, one replica is 4 H100 GPUs with 8-bit weights.</p>
+<pre data-lang="text" data-file="The result, in the order you would say it"><code>Read      1,000/s x 2,000 tokens x 60% not cached = 1.2 million tokens/s   -&gt;  53 replicas
+Write     1,000/s x 300 tokens                    = 300,000 tokens/s       -&gt;  63 replicas
+Total     116 replicas busy all the time, / 70% utilization                -&gt; 166 replicas, 662 GPUs
+Memory    96 streams x 2,150 tokens x 0.33 MB = 68 GB of 208 GB            -&gt; not the limit
+Open      about 11 s per request x 1,000/s                                 -&gt; 11,000 streams
+Cost      662 x $2.50 (assumed)                                            -&gt; about $1,660 per hour</code></pre>
+<p><strong>So what?</strong> The limit is time on the GPU, and reading and writing need about the same share. The cheapest way to improve is to find more prompts in the cache. If the cached share grows from 40% to 80%, we need about 200 GPUs less.</p>
+<h2>8. Architecture</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 716 221" style="width:716px" role="img" aria-label="The full design. Click a box."><defs><marker id="mkcaseinference3" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M81.0 94.5H110.0" marker-end="url(#mkcaseinference3)"/><path class="ed" d="M214.8 94.5C247.7 94.5 247.7 61.0 280.6 61.0" marker-end="url(#mkcaseinference3)"/><path class="ed" d="M391.1 61.0C415.6 61.0 415.6 27.5 440.1 27.5" marker-end="url(#mkcaseinference3)"/><path class="ed" d="M391.1 61.0C415.6 61.0 415.6 94.5 440.1 94.5" marker-end="url(#mkcaseinference3)"/><path class="ed" d="M391.1 61.0C415.6 61.0 415.6 161.5 440.1 161.5" marker-end="url(#mkcaseinference3)"/><path class="ed" d="M391.1 128.0C415.6 128.0 415.6 161.5 440.1 161.5" marker-end="url(#mkcaseinference3)"/><path class="ed" d="M567.1 27.5C581.6 27.5 581.6 94.5 596.1 94.5" marker-end="url(#mkcaseinference3)"/><path class="ed" d="M567.1 94.5H596.1" marker-end="url(#mkcaseinference3)"/><path class="ed" d="M567.1 161.5C581.6 161.5 581.6 94.5 596.1 94.5" marker-end="url(#mkcaseinference3)"/><path class="ed" d="M656.6 120.0V205.0H162.9V123.0" marker-end="url(#mkcaseinference3)"/><g class="nd n-bx" data-t="Client" data-d="Sends a request with a key and reads tokens as they arrive."><rect x="2.0" y="69.0" width="77.0" height="51" rx="9"/><text class="nt" x="40.5" y="91.0" text-anchor="middle">Client</text><text class="ns" x="40.5" y="106.0" text-anchor="middle">SSE stream</text></g><g class="nd n-b" data-t="Gateway" data-d="Checks the key, counts input tokens, applies the customer&#x27;s limits, holds the open connection. No GPU work." data-w="Bad and excess requests are stopped before they cost GPU time." data-o="Put these checks inside the router. Fewer parts, but thousands of open connections then share a process with the most critical logic." data-x="A slow check here, such as a database read per request, is added to every first token. Keep limits in memory or Redis."><rect x="113.0" y="69.0" width="99.8" height="51" rx="9"/><text class="nt" x="162.9" y="91.0" text-anchor="middle">Gateway</text><text class="ns" x="162.9" y="106.0" text-anchor="middle">checks, limits</text></g><g class="nd n-t" data-t="Router" data-d="Knows each replica&#x27;s queue, free KV memory and cached prompt starts. Holds the waiting queue per priority class." data-w="Requests differ 100 times in cost, so ordinary load balancing by connections fails." data-o="Let each replica pull work from one shared queue. Simple and even, but it ignores where a prompt is cached." data-x="Its view of the replicas is up to 200 ms old. Without a correction, many requests go to the same best replica."><rect x="283.6" y="35.5" width="105.5" height="51" rx="9"/><text class="nt" x="336.4" y="57.5" text-anchor="middle">Router</text><text class="ns" x="336.4" y="72.5" text-anchor="middle">picks a replica</text></g><g class="nd n-bx" data-t="Control" data-d="Watches queues, adds and removes replicas, rolls out new versions. Not in the request path." data-w="Adding a replica takes minutes, so something must decide early." data-o="Kubernetes autoscaling on GPU use. That figure is near 100% even at half load." data-x="Scaling down too fast after a spike, then needing minutes to come back."><rect x="283.6" y="102.5" width="105.5" height="51" rx="9"/><text class="nt" x="336.4" y="124.5" text-anchor="middle">Control</text><text class="ns" x="336.4" y="139.5" text-anchor="middle">scale, roll out</text></g><g class="nd n-r" data-t="Replica 1" data-d="The engine runs continuous batching over one model copy. It reports its state several times a second." data-w="This is where batching, KV memory and prompt chunks are managed." data-o="Write your own engine. Only worth it at the scale of a model lab." data-x="It can look healthy and still give wrong text, after a bad release or on a faulty GPU."><rect x="443.1" y="2.0" width="122.0" height="51" rx="9"/><text class="nt" x="504.1" y="24.0" text-anchor="middle">Replica 1</text><text class="ns" x="504.1" y="39.0" text-anchor="middle">engine + 4 GPUs</text></g><g class="nd n-r" data-t="Replica 2" data-d="Identical. A failure removes 1 of 166 copies."><rect x="443.1" y="69.0" width="122.0" height="51" rx="9"/><text class="nt" x="504.1" y="91.0" text-anchor="middle">Replica 2</text><text class="ns" x="504.1" y="106.0" text-anchor="middle">engine + 4 GPUs</text></g><g class="nd n-a" data-t="Batch replicas" data-d="Run the 20% patient work. They can be taken over by live traffic within seconds." data-w="They are the warm reserve for spikes and pay for themselves with batch work." data-o="Keep idle replicas as a reserve. Safer, and much more expensive." data-x="If batch jobs cannot be stopped quickly, the reserve is not a reserve."><rect x="443.1" y="136.0" width="122.0" height="51" rx="9"/><text class="nt" x="504.1" y="158.0" text-anchor="middle">Batch replicas</text><text class="ns" x="504.1" y="173.0" text-anchor="middle">spare capacity</text></g><g class="nd n-a" data-t="Stream buffer" data-d="Short-lived. Lets a client reconnect through any gateway." data-w="Separates the speed of the GPU from the speed of the user&#x27;s network." data-o="Send tokens directly from engine to gateway. One hop less, but a broken connection loses the answer." data-x="It holds customers&#x27; text. Delete it a few minutes after the answer ends."><rect x="599.1" y="69.0" width="115.0" height="51" rx="9"/><text class="nt" x="656.6" y="91.0" text-anchor="middle">Stream buffer</text><text class="ns" x="656.6" y="106.0" text-anchor="middle">tokens by number</text></g><text class="el" x="247.7" y="80.8" text-anchor="middle">admitted</text><text class="el" x="415.6" y="147.8" text-anchor="middle">scale</text><text class="el" x="409.8" y="208.5" text-anchor="middle">tokens back to the open connection</text></svg></div><figcaption>The full design. Click a box.</figcaption></figure>
+<p>In words:</p>
+<ol class="walk">
+<li>The <strong>gateway</strong> decides whether this request may enter. It is cheap and has no state worth keeping.</li>
+<li>The <strong>router</strong> decides where it runs and in which order. This is the brain of the design.</li>
+<li>The <strong>engine</strong> runs on each replica. Before every step it decides who is in the batch. We use an existing engine, such as vLLM or TensorRT-LLM. We do not write our own.</li>
+<li>The <strong>stream buffer</strong> carries tokens back, so slow clients never slow a GPU.</li>
+<li>The <strong>control</strong> part adds and removes replicas. If it is down, serving continues.</li>
+</ol>
+<h3>Which technology, and why</h3>
+<p>Name a tool only after you have said what the part must do.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Part</th>
+<th>Reasonable choice</th>
+<th>Why</th>
+<th>Change it when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Gateway</td>
+<td>Envoy, or a small service in Go or Rust</td>
+<td>Built for many open connections</td>
+<td>You need special checks per customer</td>
+</tr>
+<tr>
+<td>Limits</td>
+<td>Redis</td>
+<td>One shared counter, answers in about 1 ms</td>
+<td>Several regions: split the limit per region</td>
+</tr>
+<tr>
+<td>Router</td>
+<td>An open-source LLM router, extended</td>
+<td>Caching and load rules already exist</td>
+<td>Your fairness rules do not fit</td>
+</tr>
+<tr>
+<td>Engine</td>
+<td>vLLM, SGLang or TensorRT-LLM</td>
+<td>Years of work on batching and memory</td>
+<td>You run a model they support badly</td>
+</tr>
+<tr>
+<td>Stream buffer</td>
+<td>Redis Streams</td>
+<td>Short-lived, ordered, read by number</td>
+<td>Volume passes one cluster: split by request id</td>
+</tr>
+<tr>
+<td>Usage records</td>
+<td>Kafka, then a warehouse</td>
+<td>Billing must not lose events or slow requests</td>
+<td>Small service: a database table is enough</td>
+</tr>
+<tr>
+<td>Customers and keys</td>
+<td>PostgreSQL, cached in the gateway</td>
+<td>Small, important, rarely changed</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<h2>9. One request, start to finish</h2>
+<div class="lvl must">Must know<span>about 3 min to say</span></div>
+<pre data-lang="json" data-file="POST /v1/generate"><code>{
+  "model": "llama-3.1-70b-instruct",
+  "messages": [
+    {"role": "system", "content": "You are a support assistant for Swiggy. ..."},
+    {"role": "user", "content": "My order is 40 minutes late. What can I do?"}
+  ],
+  "max_output_tokens": 500,
+  "temperature": 0.3,
+  "stream": true,
+  "priority": "interactive"
+}</code></pre>
+<ol class="walk">
+<li><strong>Gateway, 10 ms.</strong> The key is valid. The prompt has 2,041 tokens. The customer has 180,000 tokens left this minute. The gateway reserves 2,041 + 500, the worst case.</li>
+<li><strong>Router, 1 ms.</strong> Replica 37 already holds 1,488 tokens of this prompt and has a short queue. It is chosen.</li>
+<li><strong>Queue, 0 to 200 ms.</strong> The engine admits the request when its remaining 553 tokens and expected growth fit in KV memory.</li>
+<li><strong><button type="button" class="tm" data-n="prefill" data-x="The model reads the whole prompt in one pass, before the first output token. Limited by calculation speed.">Prefill</button>, about 65 ms.</strong> 553 tokens are new. The engine reads them in two chunks, while it also writes tokens for other users. After the last chunk, the first token is ready.</li>
+<li><strong>First token.</strong> The user sees text after about 150 ms, plus any time in the queue.</li>
+<li><strong><button type="button" class="tm" data-n="decode" data-x="The model writes the output, one token per step. Each step reads all the weights, so it is limited by memory speed.">Decode</button>, about 8 s.</strong> 211 tokens, one per step, at about 37 ms each while the replica also reads other prompts.</li>
+<li><strong>End.</strong> The engine frees the memory of this request, but keeps the start of the prompt in the cache. The gateway had reserved 500 output tokens and only 211 were used. So it gives 289 back to the customer's limit.</li>
+</ol>
+<pre data-lang="json" data-file="The last event of the stream"><code>{
+  "id": "req_7f3a",
+  "finish_reason": "stop",
+  "usage": {"input_tokens": 2041, "cached_tokens": 1488, "output_tokens": 211},
+  "timing_ms": {"queue": 34, "first_token": 148, "total": 7960}
+}</code></pre>
+<h3>Where the first second goes</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Step</th>
+<th>Typical</th>
+<th>At the limit</th>
+<th>What you do if it is too slow</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Network</td>
+<td>30 ms</td>
+<td>80 ms</td>
+<td>Serve from a nearer region</td>
+</tr>
+<tr>
+<td>Gateway and router</td>
+<td>11 ms</td>
+<td>20 ms</td>
+<td>Keep limits in memory</td>
+</tr>
+<tr>
+<td>Queue</td>
+<td>30 ms</td>
+<td>500 ms</td>
+<td>Reject earlier, add replicas</td>
+</tr>
+<tr>
+<td>Reading in chunks</td>
+<td>113 ms (1,200 new tokens, 3 chunks)</td>
+<td>338 ms (4,000 new tokens, 8 chunks)</td>
+<td>Raise the cached share, shorten prompts</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td><strong>about 185 ms</strong></td>
+<td><strong>about 940 ms</strong></td>
+<td>The queue is the largest and the least predictable part</td>
+</tr>
+</tbody>
+</table>
+<p>Check this table against your own design, because interviewers will. At full speed, 22,600 tokens per second, reading 4,000 tokens would take 177 ms. But we read in chunks, one per step, while other users are served. So it takes 338 ms. This is also why the target depends on the length of the prompt:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>New tokens</th>
+<th>Chunks</th>
+<th>Reading</th>
+<th>With network and a full queue</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1,200</td>
+<td>3</td>
+<td>0.11 s</td>
+<td>0.7 s</td>
+</tr>
+<tr>
+<td>4,000</td>
+<td>8</td>
+<td>0.34 s</td>
+<td>0.94 s</td>
+</tr>
+<tr>
+<td>8,000</td>
+<td>16</td>
+<td>0.68 s</td>
+<td>1.3 s</td>
+</tr>
+<tr>
+<td>16,000</td>
+<td>32</td>
+<td>1.35 s</td>
+<td>1.95 s</td>
+</tr>
+</tbody>
+</table>
+<h3>Edge cases on this path</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Case</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Prompt longer than the model allows</td>
+<td>400 at the gateway, before any GPU work</td>
+</tr>
+<tr>
+<td>No capacity</td>
+<td>429 with <code>Retry-After</code>. Never a silent 60-second wait</td>
+</tr>
+<tr>
+<td>User presses stop</td>
+<td>Cancel reaches the engine, and KV memory is free within one step</td>
+</tr>
+<tr>
+<td>Replica dies after 100 tokens</td>
+<td>The router sends prompt + 100 tokens to another replica, which continues. See the deep dive on failures</td>
+</tr>
+<tr>
+<td>Same request sent twice after a timeout</td>
+<td>With an <code>Idempotency-Key</code>, the second call joins the first one's stream</td>
+</tr>
+</tbody>
+</table>
+<section class="xtra"><h2>10. API and data model</h2>
+<div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
+<pre data-lang="text" data-file="Endpoints"><code>POST   /v1/generate            one answer, streamed or not
+DELETE /v1/requests/{id}       cancel
+POST   /v1/batches             a file of requests, answers within 24 hours
+GET    /v1/batches/{id}        progress and link to the results</code></pre>
+<p>Very little is stored. The state that matters is live and in memory:</p>
+<pre data-lang="json" data-file="What a replica reports to the router, about 5 times per second"><code>{
+  "replica": "r-37", "model": "llama-3.1-70b-instruct", "version": "2026-12-18",
+  "running_streams": 71, "queued_tokens": 4100,
+  "kv_pages_free": 24100, "kv_pages_total": 39600,
+  "step_ms_p50": 24, "cached_prefixes": ["9f1c", "a07b", "e55d"], "state": "ready"
+}</code></pre>
+<p>Only a little is stored for a long time: customers, keys and limits in a database, usage records for billing, and the batch jobs with their status.</p>
+</section><h2>11. Deep dive: what is in the batch?</h2>
+<div class="lvl must">Must know<span>about 3 min to say</span></div>
+<p><strong>The problem.</strong> Up to 96 users share one machine. Now somebody sends a prompt with 16,000 tokens. Reading it takes 0.7 seconds, and in that time all the others would see their text stop.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Option</th>
+<th>First token for the new user</th>
+<th>Active users</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Read the whole prompt at once</td>
+<td>Fast, 0.7 s</td>
+<td>Freeze for 0.7 s</td>
+</tr>
+<tr>
+<td>Chunks of 512 tokens beside decode</td>
+<td>About 1.4 s</td>
+<td>Steps rise from 20 to about 43 ms</td>
+</tr>
+<tr>
+<td>Separate prefill GPUs</td>
+<td>Fast</td>
+<td>Not affected</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Choice:</strong> chunks. We stay below 50 ms per token and need only one group of servers. <strong>What we give up:</strong> very long prompts start later. So our 1-second target is only true up to about 4,000 new tokens. Say this openly. One number for all prompt lengths would be wrong.</p>
+<div class="why"><h4>Why this choice</h4><p>Separate GPUs for prefill would give a more even speed. But then you have two groups of servers, you must send the KV cache over the network, and you must keep both groups in balance. We already meet our targets without this, so users would not notice any difference.</p></div>
+<p><strong>When to change:</strong> if long prompts are more than about a third of all tokens, or if a customer pays for a very even speed. Then use separate GPUs for prefill.</p>
+<h2>12. Deep dive: which replica?</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p><strong>The problem.</strong> We have two wishes, and they fight each other. We could always choose the machine with the least work. But then a user often lands on a machine that does not know their conversation, and everything must be read again. Or we could always choose the machine that knows the conversation. But then a popular one gets too much work.</p>
+<p><strong>Choice:</strong> we calculate one number for each machine. How many tokens do we <em>save</em> there, because it already knows them? From that we subtract half of the tokens that are <em>waiting</em> there. The highest number wins. <a href="#prompt-caching">Prompt caching</a> explains this rule.</p>
+<pre data-lang="text" data-file="Example: a 2,041-token prompt, 1,488 of them cached on r-37"><code>Replica   Cached    Waiting tokens    Score = cached - 0.5 x waiting
+r-37      1,488        400            1,488 - 200   =  1,288   &lt;- chosen
+r-12          0          0                0 - 0     =      0
+r-37 with 6,000 waiting               1,488 - 3,000 = -1,512   -&gt; r-12 is chosen instead</code></pre>
+<p>Look at the last case. The request goes to r-12, so now r-12 also knows this prompt. In this way, a popular prompt spreads to as many replicas as it needs. You do not need a special rule for it.</p>
+<div class="alt"><h4>What else you could do</h4><p><strong>One customer, always the same replicas.</strong> This is easy and good for the cache. But one large customer can overload its replicas while others have nothing to do. <strong>Two random replicas, take the better one.</strong> This is very safe, but it only finds the cache by luck. The rule above combines the good parts of both.</p></div>
+<h3>Follow three requests through the router</h3>
+<p>Asha is in the middle of a chat, and her conversation is on r-37. Ravi is new, and uses the same assistant. A bank sends a long contract.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Request</th>
+<th>r-12 (idle)</th>
+<th>r-37 (2,000 waiting)</th>
+<th>r-51 (300 waiting)</th>
+<th>Goes to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Asha: 3,000 tokens, 2,928 on r-37, 1,488 on r-51</td>
+<td>0</td>
+<td>2,928 - 1,000 = <strong>1,928</strong></td>
+<td>1,488 - 150 = 1,338</td>
+<td>r-37</td>
+</tr>
+<tr>
+<td>Ravi: 1,560 tokens, 1,488 on r-37 and r-51</td>
+<td>0</td>
+<td>1,488 - 1,000 = 488</td>
+<td>1,488 - 150 = <strong>1,338</strong></td>
+<td>r-51</td>
+</tr>
+<tr>
+<td>Contract: 16,000 tokens, nothing cached</td>
+<td><strong>0</strong></td>
+<td>0 - 1,000 = -1,000</td>
+<td>-150</td>
+<td>r-12</td>
+</tr>
+</tbody>
+</table>
+<p>Each request lands where a careful person would send it, and there is only one rule.</p>
+<h3>Four caches, easily confused</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Cache</th>
+<th>What it keeps</th>
+<th>Saves</th>
+<th>Risk</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Prompt cache</td>
+<td>The model's work for a prompt start</td>
+<td>Prefill time</td>
+<td>Timing can reveal text, so keep it per customer</td>
+</tr>
+<tr>
+<td>Exact response cache</td>
+<td>The full answer to an identical request</td>
+<td>The whole request</td>
+<td>Only right when repeats are truly identical and temperature is 0</td>
+</tr>
+<tr>
+<td><button type="button" class="tm" data-n="semantic cache" data-x="Returns a stored answer for a similar question. Different from prompt caching, which only skips repeated reading.">Semantic cache</button></td>
+<td>The answer to a <em>similar</em> question</td>
+<td>The whole request</td>
+<td>Wrong answers. Not in a general API</td>
+</tr>
+<tr>
+<td>Limits and keys</td>
+<td>Customer settings in the gateway</td>
+<td>A database read</td>
+<td>A removed key works until the copy expires, so keep it under a minute</td>
+</tr>
+</tbody>
+</table>
+<p>We use the first and the last one. A similar question does not always need the same answer, and our API cannot know when it does. So a semantic cache belongs in the customer's application, not here.</p>
+<p><strong>The router's information is always a little old.</strong> Each replica reports every 200 ms. In that time 200 new requests arrive, and all of them see the same report. So all of them choose the same "best" replica. I simulated this with 10 replicas. In the end, one had 241,000 tokens waiting and another only 1,700. When the router also counted what it had just sent, all ten ended near 28,000.</p>
+<p>So there are two fixes. First, the router adds its own new decisions to its numbers at once, and does not wait for the next report. Second, if there are several routers, each one looks at only a few random replicas, plus the ones that already know the prompt.</p>
+<h2>13. Deep dive: fairness and overload</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<p><strong>The problem.</strong> One customer sends 50,000 long requests in a minute. Everyone else waits.</p>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 582 55" style="width:582px" role="img" aria-label="Three lines of defence. Click a box."><defs><marker id="mkcaseinference4" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M161.0 27.5H190.0" marker-end="url(#mkcaseinference4)"/><path class="ed" d="M289.1 27.5H318.1" marker-end="url(#mkcaseinference4)"/><path class="ed" d="M440.0 27.5H469.0" marker-end="url(#mkcaseinference4)"/><g class="nd n-b" data-t="Limits per customer" data-d="A budget of tokens per minute, refilled continuously. Counted in tokens, because one request can cost 100 times another."><rect x="2.0" y="2.0" width="157.0" height="51" rx="9"/><text class="nt" x="80.5" y="24.0" text-anchor="middle">Limits per customer</text><text class="ns" x="80.5" y="39.0" text-anchor="middle">at the gateway</text></g><g class="nd n-t" data-t="Fair queue" data-d="Each customer has a line. The router takes from the customer who has received the fewest tokens recently. A flood only makes its own line longer."><rect x="193.0" y="2.0" width="94.1" height="51" rx="9"/><text class="nt" x="240.1" y="24.0" text-anchor="middle">Fair queue</text><text class="ns" x="240.1" y="39.0" text-anchor="middle">at the router</text></g><g class="nd n-a" data-t="Priority" data-d="Batch work runs only when the interactive queue is empty. Under pressure it is stopped and resumed later."><rect x="321.1" y="2.0" width="116.9" height="51" rx="9"/><text class="nt" x="379.6" y="24.0" text-anchor="middle">Priority</text><text class="ns" x="379.6" y="39.0" text-anchor="middle">interactive first</text></g><g class="nd n-r" data-t="Refuse early" data-d="If the expected wait is above the deadline, say so now."><rect x="472.0" y="2.0" width="108.0" height="51" rx="9"/><text class="nt" x="526.0" y="24.0" text-anchor="middle">Refuse early</text><text class="ns" x="526.0" y="39.0" text-anchor="middle">429</text></g></svg></div><figcaption>Three lines of defence. Click a box.</figcaption></figure>
+<h3>How the token limit works, with numbers</h3>
+<p>Each customer has a bucket of tokens. It refills all the time, and each request takes some out.</p>
+<pre data-lang="text" data-file="A customer with 600,000 tokens per minute = 10,000 per second, bucket size 100,000"><code>Time     Event                                      In the bucket
+0.0 s    quiet all morning, the bucket is full         100,000
+0.1 s    30 requests of 2,500 tokens (75,000)           26,000      all accepted: short bursts are fine
+0.2 s    20 more (50,000)                                2,000      the first 10 accepted, 10 get 429
+         Retry-After: 2.3 s  =  (25,000 - 2,000) / 10,000
+2.5 s    the 10 come back                                    0      accepted</code></pre>
+<p>Interviewers often ask about two details. First, nobody knows how long the answer will be. So reserve the maximum, and give back the rest at the end. Second, several gateways may use the same limit. Then checking and taking must be <em>one</em> step in Redis. If not, two gateways can both read "2,000 left", and both say yes.</p>
+<h3>How the fair queue works, with names</h3>
+<p>A limit stops one customer from sending too much. But it does not decide who is served first. Suppose three customers wait at once: A with six requests of 2,000 tokens, B with two of 1,000, C with one of 4,000. The router always takes from the customer who has received the fewest tokens so far.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Turn</th>
+<th>Takes from</th>
+<th>A has received</th>
+<th>B</th>
+<th>C</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>A</td>
+<td>2,000</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>2</td>
+<td>B</td>
+<td>2,000</td>
+<td>1,000</td>
+<td>0</td>
+</tr>
+<tr>
+<td>3</td>
+<td>C</td>
+<td>2,000</td>
+<td>1,000</td>
+<td>4,000</td>
+</tr>
+<tr>
+<td>4</td>
+<td>B</td>
+<td>2,000</td>
+<td>2,000</td>
+<td>4,000</td>
+</tr>
+<tr>
+<td>5 to 9</td>
+<td>A, five times</td>
+<td>12,000</td>
+<td>2,000</td>
+<td>4,000</td>
+</tr>
+</tbody>
+</table>
+<p>With "first come, first served", B would wait behind all 12,000 tokens of A. Here, B is finished after four turns. Customer A does not lose anything: when the others are done, A gets everything.</p>
+<p>There is one trap. A customer who was away for an hour has received almost nothing. With this rule, that customer would be first for a long time. So when a customer comes back, we do not start at zero. We start at the same level as the lowest active customer.</p>
+<p><strong>Why reject at all?</strong> Say we can serve 1,000 per second, and 1,300 arrive. The queue grows by 300 every second. After 30 seconds, new users wait 9 seconds. Most of them leave, and the GPUs write answers that nobody reads. If we reject 300 per second instead, the other 1,000 get a good service.</p>
+<pre data-lang="text" data-file="Example: the refusal rule"><code>expected wait = tokens waiting ahead / tokens this pool reads per second
+If expected wait &gt; 0.5 s for an interactive request, return 429 with Retry-After
+(1 s target - 0.1 s network and gateway - 0.34 s reading leaves about 0.5 s for the queue)</code></pre>
+<h3>What gives way first</h3>
+<p>Agree on this order before the first bad day. Then overload costs a little quality, and not the whole service.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Step</th>
+<th>Starts when</th>
+<th>What users notice</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Pause batch work</td>
+<td>Expected wait above 200 ms</td>
+<td>Batch results come later</td>
+</tr>
+<tr>
+<td>2. Take over the batch replicas</td>
+<td>Still above 200 ms after 10 s</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>3. Shorter maximum answer for free users</td>
+<td>Expected wait above 350 ms</td>
+<td>Some answers end early, with a clear reason</td>
+</tr>
+<tr>
+<td>4. Reject free, then paid requests</td>
+<td>Expected wait above 500 ms</td>
+<td>429 with a time to retry</td>
+</tr>
+</tbody>
+</table>
+<p>Never switch to a smaller model silently. The customer tested their product on the one they chose.</p>
+<h2>14. Deep dive: failures</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p>With 662 GPUs, something is always broken. Plan each case.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What fails</th>
+<th>How you notice</th>
+<th>What happens to users</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A GPU or its server</td>
+<td>Step time stops, health check fails in 2 to 5 s</td>
+<td>60 to 100 streams stop</td>
+<td>Continue them elsewhere</td>
+</tr>
+<tr>
+<td>Slow GPU, not dead</td>
+<td>Step time twice as long as usual</td>
+<td>Slow text</td>
+<td>Stop sending new work, let it finish, replace</td>
+</tr>
+<tr>
+<td>Router</td>
+<td>Health check</td>
+<td>New requests fail for seconds</td>
+<td>Several routers. State is rebuilt from reports within a second</td>
+</tr>
+<tr>
+<td>Bad model version</td>
+<td>Quality checks, error rate</td>
+<td>Wrong answers</td>
+<td>Release to 1%, then 10%, then all, with instant return</td>
+</tr>
+<tr>
+<td>A whole region</td>
+<td>Regional checks</td>
+<td>Everything there</td>
+<td>Move traffic, if the other region has room. Reserve that room or accept refusals</td>
+</tr>
+</tbody>
+</table>
+<h3>One evening, minute by minute</h3>
+<p>This is the story to tell when they ask "what happens under load?"</p>
+<div class="story"><h4>The cricket final</h4><p>At the peak there are 166 replicas for live traffic, at most 1,430 requests per second. 40 more replicas run batch work. At 19:30 the match ends and everybody orders.</p></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Time</th>
+<th>Requests/s</th>
+<th>What happens</th>
+<th>Expected wait</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>19:29</td>
+<td>1,000</td>
+<td>Normal evening, 70% busy</td>
+<td>20 ms</td>
+</tr>
+<tr>
+<td>19:30:10</td>
+<td>1,500</td>
+<td>Above the maximum. The queue starts to grow</td>
+<td>120 ms</td>
+</tr>
+<tr>
+<td>19:30:20</td>
+<td>1,800</td>
+<td>Step 1: batch work pauses, its progress is saved</td>
+<td>250 ms</td>
+</tr>
+<tr>
+<td>19:30:35</td>
+<td>1,800</td>
+<td>Step 2: the 40 batch replicas join. They already hold the model. Maximum is now 1,770</td>
+<td>300 ms</td>
+</tr>
+<tr>
+<td>19:31</td>
+<td>1,800</td>
+<td>Step 3: free users get at most 200 output tokens. Decode work falls by some percent</td>
+<td>350 ms</td>
+</tr>
+<tr>
+<td>19:32</td>
+<td>1,900</td>
+<td>Step 4: about 5% are rejected, free users first, with a random retry time</td>
+<td>500 ms</td>
+</tr>
+<tr>
+<td>19:36</td>
+<td>1,700</td>
+<td>The first new replicas are ready. Rejections stop</td>
+<td>200 ms</td>
+</tr>
+<tr>
+<td>20:15</td>
+<td>1,100</td>
+<td>Steps go back in reverse order, slowly, each only after 5 quiet minutes</td>
+<td>20 ms</td>
+</tr>
+</tbody>
+</table>
+<p>Without these steps, people would wait 15 seconds after only one minute. The table on <a href="#latency-cost">Latency and cost</a> shows this. It is also important to go back slowly. If you undo a step too early, the problem returns, and the system jumps back and forth every few seconds.</p>
+<h3>Continuing a broken stream</h3>
+<p>When a machine dies, its notes about the conversation are lost. But the <em>text</em> that was already written is safe, because it is in the stream buffer. So another machine can continue.</p>
+<ol class="walk">
+<li>The router sees the replica fail and lists its open streams.</li>
+<li>For each, it sends the original prompt <strong>plus the tokens already written</strong> to another replica.</li>
+<li>That replica reads them as one prompt, about 0.1 s, and writes the next token.</li>
+<li>The client sees a pause of a few seconds, and no error.</li>
+</ol>
+<p>This is not perfect. The new machine may continue with other words than the first one would have used. That is fine, because the text still fits. But 100 broken answers together are 215,000 tokens to read again. So send them to many different replicas.</p>
+<p><strong>Do not try again forever.</strong> If one prompt crashes the engine, it will crash the next replica too, and the next. So count the crashes for each request. After two, return an error and keep the prompt for a closer look.</p>
+<h2>15. Deep dive: two models on eight GPUs</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<p><strong>The problem.</strong> You own exactly 8 GPUs. The large model needs 4 of them. The small one needs 1. Both must answer quickly, and their traffic changes during the day.</p>
+<pre data-lang="text" data-file="What we know, from a load test (assumed values)"><code>Large model    one copy on 4 GPUs    8 requests/s      70 GB of weights
+Small model    one copy on 1 GPU    30 requests/s       8 GB of weights
+
+              Large        Small
+Morning       6 /s         70 /s
+Evening       2 /s        110 /s</code></pre>
+<h3>Three ways to share</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Option</th>
+<th>Morning</th>
+<th>Evening</th>
+<th>Problem</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Fixed groups:</strong> 4 + 4</td>
+<td>Large 75% busy, small 58%</td>
+<td>Large 25%, small <strong>92%</strong></td>
+<td>The evening is too full on one side, while the other side is idle</td>
+</tr>
+<tr>
+<td><strong>Load on demand</strong></td>
+<td>-</td>
+<td>-</td>
+<td>About 20 s to load the large model. See below</td>
+</tr>
+<tr>
+<td><strong>Side by side:</strong> a small copy <em>also</em> on the large model's GPUs</td>
+<td>As fixed</td>
+<td>Small spreads over more GPUs, about 65%</td>
+<td>The two slow down each other, so it needs a limit</td>
+</tr>
+</tbody>
+</table>
+<h3>Why loading on demand fails</h3>
+<pre data-lang="text" data-file="Requests alternate: large, small, large, small"><code>Load large 20 s, work 1 s, load small 3 s, work 1 s, load large 20 s ...
+Useful work: 2 of 25 seconds = 8%</code></pre>
+<p>Loading only pays when a model stays for a long time. Say loading may cost at most 5% of the time, and the model needs 20 s to load. Then it must stay for at least 20 / 0.05 = 400 s. That is about 7 minutes. So move models by the hour, on a forecast. Never move them per request.</p>
+<h3>The choice</h3>
+<ol class="walk">
+<li>The large model runs on GPUs 0 to 3, and the small one on GPUs 4 to 7. Each model has its own queue. Two models can never be in the same batch.</li>
+<li>The small model is <em>also</em> loaded on GPUs 0 to 3. Its 8 GB per GPU fit beside the large model's 17.5 GB.</li>
+<li>Small requests go there only if their own group is above 80%, and only while the large model meets its token speed.</li>
+<li>If the large model gets slower than its target, the small copy stops at once and finishes nothing new.</li>
+</ol>
+<p><strong>What we give up:</strong> 32 GB of the memory for KV cache on the large model's GPUs. There are 208 GB, and we use only a third of it. So this does not hurt.</p>
+<h3>One GPU of the eight dies</h3>
+<p><strong>If GPU 5 dies,</strong> the small model has three GPUs left. They can do 90 requests per second. That is enough in the morning. In the evening, the extra copies on GPUs 0 to 3 help.</p>
+<p><strong>If GPU 2 dies,</strong> the <em>whole</em> large model stops, because it needs all four. Then GPU 4 leaves the small model and takes the place of GPU 2. Loading takes about 20 seconds. The small model keeps three GPUs, plus the free space on GPUs 0, 1 and 3.</p>
+<p>Which model should suffer first? That is a business decision. Ask for it before it happens.</p>
+<div class="live"><h4>The interviewer pushes on many models</h4><div class="tn i"><b>Interviewer</b><p>And if I have 200 models? Each customer has a slightly tuned version.</p></div><div class="tn y"><b>You</b><p>If they are 200 really different models, they do not fit on 8 GPUs. We would load models all day. But "slightly tuned" usually means <button type="button" class="tm" data-n="LoRA" data-x="A small set of extra weights that changes a model&#x27;s behaviour. Many of them can share one base model.">LoRA adapters</button>: small additions to the same base model. Then I load the base model once. The adapters are often under 1 GB each, so I keep them in CPU memory. Requests with different adapters can even be in the same batch.</p></div><div class="tn i"><b>Interviewer</b><p>One of them is used once a day.</p></div><div class="tn y"><b>You</b><p>Then its first request waits about a second until the adapter is loaded. I would tell the customer. For a full model it would be 20 seconds or more, so I would offer that only for batch work.</p></div><div class="tn n"><b>What just happened</b><p>The candidate first asked what "different" means. That turned an impossible problem into an easy one.</p></div></div>
+<section class="xtra"><h2>16. Deep dive: adding replicas takes minutes</h2>
+<div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
+<p>A web server starts in a second. A model replica needs much more: a free GPU server, the container, 70 GB of weights and a warm-up. That takes 2 to 10 minutes. By then the traffic peak is often over.</p>
+<ul>
+<li><strong>Scale on the right signal.</strong> Use waiting tokens and free KV memory. GPU utilization is near 100% even at half load.</li>
+<li><strong>Scale early.</strong> Daily traffic repeats, so follow the forecast and correct it with live signals.</li>
+<li><strong>Use the batch replicas as a reserve.</strong> They already have the model in memory, so they can help within seconds. This is why the 20% of work that can wait is so valuable.</li>
+<li><strong>Make starting faster.</strong> Keep weights on local disks. See <a href="#case-weights">Case 6</a>.</li>
+</ul>
+<h3>The release that was fast and wrong</h3>
+<div class="story"><h4>All dashboards are green</h4><p>On Tuesday a new engine version goes to all replicas. Speed improves by 12%. On Wednesday a customer writes: "Your model has become stupid. It ignores our instructions." No errors, no alarms.</p></div>
+<p>The reason was the <strong>chat template</strong>. This is the text that marks where the system message ends and the user's message begins. The new version used a slightly different marker. The model still wrote good sentences, but it no longer knew which part was the instruction.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What would have caught it</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>200 fixed prompts with known good answers, compared between old and new</td>
+<td>Before the release</td>
+</tr>
+<tr>
+<td>Compare the exact tokens that both versions send to the model</td>
+<td>Before the release, in seconds</td>
+</tr>
+<tr>
+<td>1% of traffic for an hour, with quality measured, not only speed</td>
+<td>During the release</td>
+</tr>
+<tr>
+<td>A rise in user corrections and repeated questions</td>
+<td>After it, within hours</td>
+</tr>
+</tbody>
+</table>
+<p>Tell a story like this when they ask how you release a new version. It shows that you know the special danger of language models: when they fail, the text still looks good.</p>
+</section><section class="xtra"><h2>17. Deep dive: batch jobs</h2>
+<div class="lvl extra">Extra depth<span>about 3 min to say</span></div>
+<p>A customer uploads a file with 500,000 requests and wants the results tomorrow. This needs a different design. Nobody is waiting at the screen, but no request may get lost.</p>
+<ol class="walk">
+<li><strong>Upload.</strong> The file goes to object storage, directly from the customer. The API only stores a job: id, path, state.</li>
+<li><strong>Split.</strong> A worker cuts it into 500 tasks of 1,000 lines and writes them to a table. The table is the progress.</li>
+<li><strong>Run.</strong> Each batch replica takes one task and holds it for 10 minutes. If it needs longer, it asks for more time. It sends lines to the engine whenever there is a free place.</li>
+<li><strong>Save.</strong> The results of each task go into one file with the name of the task. If a task runs twice, the second file replaces the first. So no result appears twice.</li>
+<li><strong>Finish.</strong> When all tasks are done, the parts are joined and the customer is told. Lines that failed twice go to a separate error file. One bad line never fails the job.</li>
+</ol>
+<pre data-lang="text" data-file="How long does it take?"><code>One replica does about 8.6 requests per second when it is fully busy
+40 batch replicas x 8.6 = 344 per second      500,000 / 344 = 24 minutes, if nobody interrupts
+On a match night the replicas are taken away. The leases run out, and the tasks wait. Nothing is lost.</code></pre>
+<p>Batch replicas can be 100% busy, not only 70%, because nobody minds a queue here. That is why batch work can be cheaper for the customer.</p>
+</section><section class="xtra"><h2>18. Deep dive: a second region</h2>
+<div class="lvl extra">Extra depth<span>about 3 min to say</span></div>
+<p><strong>First ask what it is for.</strong> Shorter distance to users, or surviving the loss of a region? The second one costs much more.</p>
+<pre data-lang="text" data-file="Surviving the loss of one of two regions, at 1,000 requests per second"><code>Normal           500 per region. Needs 83 replicas each at 70%.
+One is lost      1,000 arrive at one region. 83 replicas can do 715 at the very most.
+With reserve     100 live + 20 batch replicas per region: 120 x 8.6 = 1,034. Just enough, at 100% busy.
+But              the arriving users have no cached prompts here, so reading costs more for some minutes.
+                 Expect to refuse 10 to 20% at first.</code></pre>
+<p>So "we have two regions" does not mean "we survive if one is lost". Either you pay for more reserve, or you decide in advance which requests you will not serve.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>State</th>
+<th>Across regions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Keys and customer settings</td>
+<td>Copied everywhere, a few seconds late</td>
+</tr>
+<tr>
+<td>Token limits</td>
+<td>Split: each region gets its share and adjusts it every minute. A global counter would add 100 ms or more to each request</td>
+</tr>
+<tr>
+<td>Prompt cache, open streams</td>
+<td>Not copied. A lost region means a new start for its open answers</td>
+</tr>
+<tr>
+<td>Batch jobs</td>
+<td>Stay in their region</td>
+</tr>
+</tbody>
+</table>
+<p>Users stay in one region for a whole conversation, because their cache is there.</p>
+</section><section class="xtra"><h2>19. Deep dive: abuse</h2>
+<div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Attack</th>
+<th>What it looks like</th>
+<th>Defence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Expensive requests on purpose</td>
+<td>Many 100,000-token prompts with 1-token answers</td>
+<td>Limits in tokens and in <em>running</em> requests, not in requests per minute</td>
+</tr>
+<tr>
+<td>Stolen key</td>
+<td>A quiet customer suddenly uses 50 times more, from new places</td>
+<td>Spending limit per key, alarm on sudden change, keys that can be replaced in seconds</td>
+</tr>
+<tr>
+<td>Copying the model through its answers</td>
+<td>Millions of varied prompts from many accounts</td>
+<td>Limits per account, detection across accounts, terms of use. It can be made expensive, not impossible</td>
+</tr>
+<tr>
+<td>Guessing other customers' prompts by timing</td>
+<td>Same prompt start, small variations, measuring the first token</td>
+<td>Cache per customer</td>
+</tr>
+<tr>
+<td>Making the engine crash</td>
+<td>Unusual inputs at the limits</td>
+<td>Check lengths and characters at the gateway, count crashes per request</td>
+</tr>
+</tbody>
+</table>
+</section><h2>20. Quality, safety and cost</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<p><strong>Is the output still right?</strong> A change in serving can make the answers worse without any error message. Examples are a new engine version, 8-bit weights or a wrong chat template. So before each release, run a fixed set of prompts on the old and the new version, and compare. In production, run a small set on every replica each hour. One faulty GPU can write nonsense, and this is how you find it.</p>
+<p><strong>Safety.</strong> Check the input while the request waits in the queue, so it costs no extra time. Check the output in small pieces before the user sees them. Do not log prompts by default, because they contain customer data. Keep a separate cache for each customer.</p>
+<p><strong>Dashboard.</strong> Four numbers show most problems:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Number</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>First-token p95, by prompt length</td>
+<td>What users feel</td>
+</tr>
+<tr>
+<td>Time per token p95</td>
+<td>Batch too large, or slow hardware</td>
+</tr>
+<tr>
+<td>Cached share</td>
+<td>A fall means a capacity loss</td>
+</tr>
+<tr>
+<td>Cost per million tokens</td>
+<td>The business view of everything above</td>
+</tr>
+</tbody>
+</table>
+<h2>21. Your turn: review this design</h2>
+<div class="lvl must">Must know<span>about 10 min to say</span></div>
+<p>Anthropic is reported to ask this format as well: you get a design written by a colleague, and you say what you would change. I wrote the one below for practice, and it has ten problems. Read it, write down what you find, sort your list by damage, and only then open the answers.</p>
+<pre data-lang="text" data-file="Design proposal: Inference service v1, by a junior colleague"><code> 1.  Goal: serve our 70B model to customers. Average latency under 2 seconds.
+ 2.  API servers put each request into one Redis list. GPU workers take from it.
+ 3.  A worker waits until it has 32 requests, then runs them until all 32 are finished.
+ 4.  Prompts are padded to the longest one in the batch.
+ 5.  Results go to PostgreSQL. API servers check every 500 ms whether theirs is ready.
+ 6.  Each customer may send 100 requests per minute.
+ 7.  If a worker crashes, the request is put back into the list and tried again.
+ 8.  Kubernetes adds workers when GPU utilization is above 80%.
+ 9.  Full prompts and answers are logged for debugging.
+10.  New model versions: replace the file and restart all workers at night.</code></pre>
+<details class="qa"><summary><span>Line 1: what is wrong with the goal?</span></summary><div><p>The average hides the users with bad luck. And one number is not enough for an answer that appears word by word. Ask for two times at p95, first token and time per token, for each prompt length. Also, an answer with 1,000 tokens can never be finished in 2 seconds here. So the goal is impossible from the first day.</p></div></details>
+<details class="qa"><summary><span>Line 2: what happens when a worker takes a request and dies?</span></summary><div><p>A simple list forgets a request as soon as a worker takes it. If the worker dies, the request is gone, and the user waits for nothing. Use a queue that gives requests out only for a limited time, or let the API server keep the request. Line 7 promises to try again, but with line 2 that is not possible.</p></div></details>
+<details class="qa"><summary><span>Line 3: find two separate problems.</span></summary><div><p>First, it waits for 32 requests. At 3 in the morning, that can take minutes. Second, it runs until all 32 are finished. One long answer keeps 31 places empty. Continuous batching solves both problems. <strong>This is the most expensive line</strong>, because it can waste two thirds of the GPU time.</p></div></details>
+<details class="qa"><summary><span>Line 4: why is padding a problem?</span></summary><div><p>Say one prompt has 16,000 tokens and 31 are short. Then all 31 are filled up to 16,000 with empty tokens, and these cost memory and time. Modern engines do not need this. So the author may be planning to write an own engine. Ask why.</p></div></details>
+<details class="qa"><summary><span>Line 5: what does polling cost?</span></summary><div><p>It adds 250 ms on average, and streaming is impossible, because the user sees nothing until the end. With 11,000 waiting requests, the database also gets 22,000 questions per second, and the answer is almost always "not yet". Send the tokens back over the open connection.</p></div></details>
+<details class="qa"><summary><span>Line 6: which customer gets around this limit?</span></summary><div><p>A customer who sends 100 requests with 100,000 tokens each. That is 10 million tokens in one minute. Another customer sends 100 short questions and reaches the same limit. So count tokens, not requests.</p></div></details>
+<details class="qa"><summary><span>Line 7: how can this line take down everything?</span></summary><div><p>One request crashes a worker. It goes back into the list, and the next worker takes it and crashes too. This continues until all are down. So count the tries, stop after two, and put the request aside. <strong>This is the most dangerous line</strong>, although it looks like good work.</p></div></details>
+<details class="qa"><summary><span>Line 8: why will this scaling not work?</span></summary><div><p>GPU utilization is almost always above 80%, even with few users. So the system adds workers until the maximum and never goes back. Look at the waiting tokens and the free KV memory instead. And a new worker needs minutes to start, so it does not help against a sudden peak.</p></div></details>
+<details class="qa"><summary><span>Line 9: who will object?</span></summary><div><p>Customers, and your legal team. Prompts contain personal data and company secrets. Log ids, lengths and times. Store text only with permission, for a short time, with limited access.</p></div></details>
+<details class="qa"><summary><span>Line 10: name three things that go wrong.</span></summary><div><p>First, all workers restart together, so nobody is served. Second, a bad version reaches everybody at once, without any test. Third, the old file is gone, so you cannot go back quickly. Release in small groups, and keep the old version on disk.</p></div></details>
+<h3>How to give the review</h3>
+<p>What you say first matters as much as what you find.</p>
+<div class="say"><h4>Say it in the interview</h4><p>"The structure is reasonable, and a queue in front of the GPUs is the right idea. Three things I would change before we build. First, line 7 can take down all servers with one bad request. Second, line 3 wastes most of our GPU time. Third, polling makes streaming impossible, and I think customers expect that. The limits, scaling and logging I would fix before launch, and I am happy to do them with you. One question: line 4 sounds as if we write our own engine. Is there a reason not to use an existing one?"</p></div>
+<p>This review begins with something good. It names the most dangerous problems first, not the first line first. It says what must change before building, and what can wait until the launch. And it asks a question before it judges, because the author may know something that you do not.</p>
+<h2>22. Decision log</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<p>Close the design with the choices, not with the boxes. This table is also the best thing to revise from.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choice</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Batching</td>
+<td>Continuous, with prompt chunks</td>
+<td>Answers differ in length, and long prompts must not freeze others</td>
+<td>Long prompts pass a third of the tokens</td>
+</tr>
+<tr>
+<td>Weights</td>
+<td>8-bit</td>
+<td>Half the memory to read, more room for users</td>
+<td>The evaluation set shows a real loss</td>
+</tr>
+<tr>
+<td>Replica size</td>
+<td>4 GPUs</td>
+<td>Fits, with room for 200+ users, and a failure is small</td>
+<td>Customers need faster tokens</td>
+</tr>
+<tr>
+<td>Routing</td>
+<td>Cached tokens minus waiting tokens</td>
+<td>Both are counted in tokens, so they can be compared</td>
+<td>The cached share is under 20%</td>
+</tr>
+<tr>
+<td>Limits</td>
+<td>Tokens per minute</td>
+<td>Requests differ 100 times in cost</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Overload</td>
+<td>Reject at 0.5 s of expected wait</td>
+<td>Late answers are wasted work</td>
+<td>Customers prefer waiting: offer a queue option</td>
+</tr>
+<tr>
+<td>Broken streams</td>
+<td>Continue on another replica</td>
+<td>The text is in the buffer already</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Engine</td>
+<td>Use an existing one</td>
+<td>Not our advantage</td>
+<td>We control a very large group of servers</td>
+</tr>
+</tbody>
+</table>
+<section class="xtra"><h2>23. Rolling it out</h2>
+<div class="lvl extra">Extra depth<span>about 1 min to say</span></div>
+<ol class="walk">
+<li><strong>First version.</strong> One region, one model, gateway, simple routing by waiting tokens, streaming, limits. Measure real prompt lengths. They will differ from the assumptions.</li>
+<li><strong>Then efficiency.</strong> Cache-aware routing, prompt chunks, the batch class. Measure each change alone.</li>
+<li><strong>Then reliability.</strong> Continuing broken streams, automatic replacement of slow GPUs, practice failures during working hours.</li>
+<li><strong>Then growth.</strong> Second region, more models, separate prefill GPUs if the numbers ask for them.</li>
+</ol>
+</section><h2>24. The 45 minutes on this question</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Minutes</th>
+<th>On the board</th>
+<th>Aloud</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 to 5</td>
+<td>Targets</td>
+<td>"I assume 2,000 tokens in and 300 out. Is that close?"</td>
+</tr>
+<tr>
+<td>5 to 10</td>
+<td>Tokens, replicas, GPUs</td>
+<td>"Time on the GPU is the limit, not memory"</td>
+</tr>
+<tr>
+<td>10 to 18</td>
+<td>Six boxes and one request through them</td>
+<td>"The router is where the difficult decisions are"</td>
+</tr>
+<tr>
+<td>18 to 35</td>
+<td>Long prompts, routing, overload</td>
+<td>Options, choice, what I give up</td>
+</tr>
+<tr>
+<td>35 to 40</td>
+<td>Dead GPU, slow GPU, bad release</td>
+<td>"The user sees a pause, not an error"</td>
+</tr>
+<tr>
+<td>40 to 45</td>
+<td>Decision log</td>
+<td>"With more time I would look at a second region"</td>
+</tr>
+</tbody>
+</table>
+<section class="xtra"><h2>25. Follow-up questions</h2>
+<div class="lvl extra">Extra depth<span>about 6 min to say</span></div>
+<details class="qa"><summary><span>A customer complains that answers are slower since yesterday. The dashboard looks normal. What now?</span></summary><div><p>The average of all customers hides one customer. So look only at this one. Split the time into queue, prefill and decode. Compare the prompt length and the cached share with last week. Often the reason is on their side: they changed the system prompt, so the cache no longer works, or their prompts became longer. If only some requests are slow, look for one slow replica. If all of them wait in the queue, check whether they reached their limit.</p></div></details>
+<details class="qa"><summary><span>Why not let Kubernetes balance and scale this like any other service?</span></summary><div><p>Kubernetes can run the containers. But it counts connections, and here one connection can cost 100 times more than another. It also scales by CPU use, which says nothing about a GPU. So we use Kubernetes to start and restart things. The router and the rule for scaling are our own.</p></div></details>
+<details class="qa"><summary><span>Can you guarantee the same output for the same input?</span></summary><div><p>Almost, but not completely. Set the temperature to 0 and do not change the version. Small differences can still appear, because the exact numbers depend on which other requests are in the batch. You can avoid this with special settings, but then everything is slower. Offer it only to customers who really need it.</p></div></details>
+<details class="qa"><summary><span>How would you handle a request with 100,000 input tokens?</span></summary><div><p>It needs 33 GB of KV memory. Reading it takes at least 4.4 seconds on a free replica, and closer to 9, because very long prompts also need much more work to <a href="#llm-basics">compare all tokens</a>. So read it in chunks, and allow only one or two such requests per replica. If there are many of them, give them their own small group. Tell the customer two things: the first word comes later for long prompts, and a second question on the same document is fast, because it is in the cache.</p></div></details>
+<details class="qa"><summary><span>How would you cut the cost by half?</span></summary><div><p>In this order. First, fix the order of the prompts, so that more comes from the cache. Second, move work that can wait into quiet hours. Third, send easy requests to a smaller model, if the customer agrees and the quality is measured. Fourth, try <button type="button" class="tm" data-n="speculative decoding" data-x="A small model guesses a few tokens ahead, and the large model checks all of them in one pass.">speculative decoding</button> when the load is low. Fifth, test newer GPUs and compare the cost per token, not the price per hour. Do one at a time, because each step changes the load for the next.</p></div></details>
+</section><section class="xtra"><h2>26. How answers differ by level</h2>
+<div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Topic</th>
+<th>Mid-level</th>
+<th>Senior</th>
+<th>Staff</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Batching</td>
+<td>Collects requests with a time window</td>
+<td>Continuous batching, and shows that the window does not help</td>
+<td>Links batch size to the token-speed target and to cost</td>
+</tr>
+<tr>
+<td>Capacity</td>
+<td>"Autoscale the GPUs"</td>
+<td>Tokens to replicas to GPUs, and names the limit</td>
+<td>Shows what each lever is worth in GPUs and in dollars</td>
+</tr>
+<tr>
+<td>Overload</td>
+<td>A bigger queue</td>
+<td>Token limits, fair queue, early rejection</td>
+<td>Agrees with product on what degrades first, and for whom</td>
+</tr>
+<tr>
+<td>Failures</td>
+<td>Retry on another server</td>
+<td>Continues the stream from the buffer</td>
+<td>Also stops poison prompts, plans regional loss, tests both</td>
+</tr>
+<tr>
+<td>Scope</td>
+<td>Builds everything</td>
+<td>Uses an existing engine</td>
+<td>Says what should not be built this year</td>
+</tr>
+</tbody>
+</table>
+<div class="keys"><h4>Remember these five</h4><ul>
+<li>Solve the simple batcher first, then say what an LLM changes.</li>
+<li>Work in tokens, never in requests.</li>
+<li>The router is where most of the design lives: cache, load and fairness.</li>
+<li>Reject early when you cannot meet the deadline.</li>
+<li>Starting a replica takes minutes, so spare capacity must already be warm.</li>
+</ul></div></section>

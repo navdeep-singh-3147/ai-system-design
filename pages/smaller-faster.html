@@ -1,0 +1,451 @@
+<header class="ph"><div class="eb">Concepts: serving</div><h1>Smaller and faster models</h1><p class="lead">Four ways to get more out of the same GPUs: fewer bits, a smaller KV cache, guessing ahead, and forcing the format. What each one gives, and what you pay for it.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>Your service needs 662 GPUs. The interviewer asks: "Can you do it with fewer, without a worse answer?" There are four well-known tricks. Each one helps with a different limit. If you use the wrong one, nothing gets faster, and sometimes it gets slower.</p>
+<div id="lvUI"></div>
+
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 550 256" style="width:550px" role="img" aria-label="First find the limit, then choose the trick. Click a box."><defs><marker id="mksmallerfaster1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M154.0 128.0C168.5 128.0 168.5 27.5 183.0 27.5" marker-end="url(#mksmallerfaster1)"/><path class="ed" d="M154.0 128.0C168.5 128.0 168.5 94.5 183.0 94.5" marker-end="url(#mksmallerfaster1)"/><path class="ed" d="M154.0 128.0C168.5 128.0 168.5 161.5 183.0 161.5" marker-end="url(#mksmallerfaster1)"/><path class="ed" d="M154.0 128.0C168.5 128.0 168.5 228.5 183.0 228.5" marker-end="url(#mksmallerfaster1)"/><path class="ed" d="M380.0 27.5H409.0" marker-end="url(#mksmallerfaster1)"/><path class="ed" d="M380.0 94.5H409.0" marker-end="url(#mksmallerfaster1)"/><path class="ed" d="M380.0 161.5H409.0" marker-end="url(#mksmallerfaster1)"/><path class="ed" d="M380.0 228.5H409.0" marker-end="url(#mksmallerfaster1)"/><g class="nd n-bx" data-t="What is the limit?" data-d="Measure where the time goes and how full the memory is. Never start with a trick."><rect x="2.0" y="102.5" width="150.0" height="51" rx="9"/><text class="nt" x="77.0" y="124.5" text-anchor="middle">What is the limit?</text><text class="ns" x="77.0" y="139.5" text-anchor="middle">look first</text></g><g class="nd n-b" data-t="Memory speed" data-d="Every step reads all weights and all notes."><rect x="186.0" y="2.0" width="192.0" height="51" rx="9"/><text class="nt" x="282.0" y="24.0" text-anchor="middle">Memory speed</text><text class="ns" x="282.0" y="39.0" text-anchor="middle">slow writing</text></g><g class="nd n-a" data-t="Memory size" data-d="The notes of all users do not fit."><rect x="186.0" y="69.0" width="192.0" height="51" rx="9"/><text class="nt" x="282.0" y="91.0" text-anchor="middle">Memory size</text><text class="ns" x="282.0" y="106.0" text-anchor="middle">too few users fit</text></g><g class="nd n-t" data-t="One user, half-empty GPU" data-d="The GPU has free calculating time."><rect x="186.0" y="136.0" width="192.0" height="51" rx="9"/><text class="nt" x="282.0" y="158.0" text-anchor="middle">One user, half-empty GPU</text><text class="ns" x="282.0" y="173.0" text-anchor="middle">low traffic</text></g><g class="nd n-r" data-t="Output cannot be used" data-d="The answer is fine for a person, but a program cannot read it."><rect x="186.0" y="203.0" width="192.0" height="51" rx="9"/><text class="nt" x="282.0" y="225.0" text-anchor="middle">Output cannot be used</text><text class="ns" x="282.0" y="240.0" text-anchor="middle">broken JSON</text></g><g class="nd n-b" data-t="Fewer bits" data-d="Store each weight in 8 bits and not 16. Half as much to read."><rect x="412.0" y="2.0" width="136.0" height="51" rx="9"/><text class="nt" x="480.0" y="24.0" text-anchor="middle">Fewer bits</text><text class="ns" x="480.0" y="39.0" text-anchor="middle">quantization</text></g><g class="nd n-a" data-t="Smaller KV cache" data-d="A model whose notes are smaller, or notes in 8 bits."><rect x="412.0" y="69.0" width="136.0" height="51" rx="9"/><text class="nt" x="480.0" y="91.0" text-anchor="middle">Smaller KV cache</text><text class="ns" x="480.0" y="106.0" text-anchor="middle">other attention</text></g><g class="nd n-t" data-t="Guess ahead" data-d="A small model guesses, the large one checks several words at once."><rect x="412.0" y="136.0" width="136.0" height="51" rx="9"/><text class="nt" x="480.0" y="158.0" text-anchor="middle">Guess ahead</text><text class="ns" x="480.0" y="173.0" text-anchor="middle">speculative decoding</text></g><g class="nd n-r" data-t="Force the format" data-d="Only words that fit the format can be chosen."><rect x="412.0" y="203.0" width="136.0" height="51" rx="9"/><text class="nt" x="480.0" y="225.0" text-anchor="middle">Force the format</text><text class="ns" x="480.0" y="240.0" text-anchor="middle">constrained decoding</text></g></svg></div><figcaption>First find the limit, then choose the trick. Click a box.</figcaption></figure>
+<h2>Trick 1: fewer bits</h2>
+<div class="lvl must">Must know</div>
+<p>A weight is a number, such as 0.8134. With 16 bits you can store it quite exactly. With 8 bits there are only 256 different values, so you store the closest one. This is called <strong><button type="button" class="tm" data-n="quantization" data-x="Storing the weights with fewer bits, such as 8 and not 16. Less memory to read, with a possible small quality loss.">quantization</button></strong>.</p>
+<pre data-lang="text" data-file="Four weights in 8 bits. The largest is 1.27, so one step = 1.27 / 127 = 0.01"><code>Weight                     0.8134    -0.2711     0.0042    -1.2700
+Stored as a whole number       81        -27          0       -127
+Read back                  0.81      -0.27       0.00      -1.27
+Error                      0.0034     0.0011     0.0042     0.0000</code></pre>
+<p>Each number is a little wrong, but never by more than half a step. The errors are small, some go up and some go down, and the model hardly notices.</p>
+<p><strong>One large number is the problem.</strong> If one weight in the group is 12.7, one step becomes 0.1. Then 0.8134 is stored as 0.8, and 0.0042 and 0.04 both become 0. That is why each small group of weights gets its own step size, and why good tools look for these large numbers first.</p>
+<h3>What it changes for our service</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Format</th>
+<th>Weights</th>
+<th>Reading, replicas</th>
+<th>Writing, replicas</th>
+<th>GPUs in total</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>16-bit</td>
+<td>140 GB</td>
+<td>106</td>
+<td>90</td>
+<td>1,122</td>
+</tr>
+<tr>
+<td><strong>8-bit, weights and calculation</strong></td>
+<td>70 GB</td>
+<td>53</td>
+<td>63</td>
+<td><strong>662</strong></td>
+</tr>
+<tr>
+<td>4-bit weights, 16-bit calculation</td>
+<td>35 GB</td>
+<td>106</td>
+<td>49</td>
+<td>888</td>
+</tr>
+</tbody>
+</table>
+<p>The last row surprises many people. <strong>4 bits are smaller, but here they need more GPUs than 8 bits.</strong> Why?</p>
+<ol class="walk">
+<li>Writing gets faster, because there is less to read from memory: 49 replicas and not 63.</li>
+<li>But the GPU cannot calculate with 4-bit weights here. It turns them back into 16-bit numbers first. So it calculates at 16-bit speed, which is half of the 8-bit speed.</li>
+<li>Reading prompts is limited by calculation. So reading needs 106 replicas again.</li>
+<li>Our traffic has long prompts and short answers. We lose more than we win.</li>
+</ol>
+<p>For one user on one small machine, 4 bits are often the best choice, because then only memory speed and memory size count. For a busy service with long prompts, take 8 bits. A large study found the same pattern, see reference 1.</p>
+<div class="live"><h4>The interviewer pushes on the bits</h4><div class="tn i"><b>Interviewer</b><p>If 8 bits are good, why not 4 for everything?</p></div><div class="tn y"><b>You</b><p>It depends on what limits us. 4 bits help with memory. Our reading is limited by calculation, and that does not get faster with 4-bit weights. For our traffic I get 888 GPUs and not 662.</p></div><div class="tn i"><b>Interviewer</b><p>And for a laptop?</p></div><div class="tn y"><b>You</b><p>There I would take 4 bits. One user, little memory, short prompts. The model fits, and each word needs less time.</p></div><div class="tn i"><b>Interviewer</b><p>How do you know that the answers are still good?</p></div><div class="tn y"><b>You</b><p>I do not know it from the number of bits. I test it with our own questions, and I look at the difficult groups separately: code, long calculations, small languages. They get worse first.</p></div><div class="tn n"><b>What just happened</b><p>The answer changed with the situation, and each time for the same reason: which limit do we have? Then the candidate raised the question of quality without being asked for a number they do not know.</p></div></div>
+<h2>How to test that the small model is still good</h2>
+<div class="lvl must">Must know</div>
+<p>"We tried it, and it looked fine" is not a test. Here is one that you can defend.</p>
+<ol class="walk">
+<li><strong>Take real questions</strong>, from every group of users that matters: languages, code, long documents, tool calls.</li>
+<li><strong>Ask both versions the same questions</strong>, with temperature 0.</li>
+<li><strong>Look only at the questions where the results are different.</strong> If both are right, or both are wrong, you learn nothing about the change.</li>
+<li><strong>Compare the losses with the wins.</strong> 30 lost and 28 won is chance. 60 lost and 20 won is real.</li>
+<li><strong>Decide per group, not in total.</strong> One group can break while the total looks fine.</li>
+<li><strong>Release to 1% of the users first</strong>, and watch how often they ask again or call a person.</li>
+</ol>
+<pre data-lang="text" data-file="Example result, invented: 2,000 questions"><code>Group                 Questions    16-bit right    8-bit right    Lost / won
+English support          1,000         91.0%          90.8%          21 / 19
+Hindi support              400         86.0%          85.5%          14 / 12
+Code                       300         74.0%          73.7%          11 / 10
+Long calculations          300         68.0%          62.0%          27 /  9      &lt;- a real loss
+Total                    2,000         84.0%          82.9%          73 / 50</code></pre>
+<p>In total you see one point, and somebody will say "that is nothing". But long calculations lose six points. The solution can be small: keep the 16-bit model for this group, and send everything else to the 8-bit model.</p>
+<p><strong>How many questions do you need?</strong> With 1,000 separate questions for each version, you can only trust differences of more than about 2.6 points. To see a difference of one point, you need about 7,000. That is why step 3 is so useful: comparing the <em>same</em> questions needs far fewer.</p>
+<h2>Trick 2: a smaller KV cache</h2>
+<div class="lvl must">Must know</div>
+<p>The notes of all users fill the memory. How large the notes are is decided when the model is <strong>built</strong>. You cannot change it later. But you can choose the model.</p>
+<p>In attention, each layer has many "heads". Each head looks for something different in the text. The question is: how many heads have their own notes?</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Design</th>
+<th>How it works</th>
+<th>Notes per token, 70B model</th>
+<th>Users in 208 GB</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Each head has its own notes</td>
+<td>64 heads, 64 sets of notes</td>
+<td>2.62 MB</td>
+<td>37</td>
+</tr>
+<tr>
+<td><strong>Groups share notes</strong> (<button type="button" class="tm" data-n="grouped-query attention" data-x="Several attention heads share one set of keys and values. The KV cache gets much smaller, with little loss of quality.">grouped-query attention</button>)</td>
+<td>64 heads, 8 sets</td>
+<td>0.33 MB</td>
+<td>295</td>
+</tr>
+<tr>
+<td>All heads share one set</td>
+<td>64 heads, 1 set</td>
+<td>0.04 MB</td>
+<td>2,360, but quality can suffer</td>
+</tr>
+<tr>
+<td>Store a short summary of the notes (<button type="button" class="tm" data-n="latent attention" data-x="The model stores a short summary and calculates the keys and values from it when they are needed.">latent attention</button>)</td>
+<td>The full notes are calculated from it when needed</td>
+<td>Small, depends on the model</td>
+<td>Many, and more calculation per step</td>
+</tr>
+</tbody>
+</table>
+<p>Llama 3.1 uses the second one. If it used the first, our 166 replicas would not have enough memory for their users, and we would plan with completely different numbers. So in an interview, always ask: "How many KV heads does the model have?" It changes the answer by a factor of eight.</p>
+<h3>Ways that work with a finished model</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>What you do</th>
+<th>You get</th>
+<th>You pay</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Store the notes in 8 bits</td>
+<td>Half the size</td>
+<td>A quality test. Long texts are the difficult case</td>
+</tr>
+<tr>
+<td>Keep only the last part of the text (sliding window)</td>
+<td>A fixed limit per user</td>
+<td>The model forgets the beginning</td>
+</tr>
+<tr>
+<td>Move the notes of waiting users to CPU memory</td>
+<td>Room for active users</td>
+<td>Time to bring them back, see <a href="#prompt-caching">Prompt caching</a></td>
+</tr>
+<tr>
+<td>Shorten old messages into a summary</td>
+<td>Less to store and to read</td>
+<td>Details are gone</td>
+</tr>
+</tbody>
+</table>
+<div class="live"><h4>The interviewer gives you two models</h4><div class="tn i"><b>Interviewer</b><p>Two models are equally good. Model A has 70 billion weights and 8 KV heads. Model B has 40 billion weights and 40 KV heads. Which one is cheaper for us?</p></div><div class="tn y"><b>You</b><p>I cannot say from the size. I need the layers and the size of each head. Let me assume 60 layers and 128 numbers per head for B.</p></div><div class="tn i"><b>Interviewer</b><p>Fine.</p></div><div class="tn y"><b>You</b><p>Then B needs 2 x 60 x 40 x 128 x 2 bytes, about 1.2 MB per token. That is almost four times more than A. With 96 users of 2,150 tokens, B holds about 250 GB of notes, and each step must read them. A holds 68.</p></div><div class="tn i"><b>Interviewer</b><p>So?</p></div><div class="tn y"><b>You</b><p>Per step, A reads 138 GB and B reads 294. B is the smaller model, but it writes about half as fast, and it does not fit into our 4 GPUs with 96 users. For long chats I take A. For very short prompts, B can win.</p></div><div class="tn n"><b>What just happened</b><p>"Smaller model" was the trap. The candidate asked for the missing numbers, calculated both parts, and said when the answer would change.</p></div></div>
+<h2>Trick 3: guess ahead</h2>
+<div class="lvl must">Must know</div>
+<p>Writing is slow because each token reads all the weights once. <strong><button type="button" class="tm" data-n="speculative decoding" data-x="A small model guesses a few tokens ahead, and the large model checks all of them in one pass.">Speculative decoding</button></strong> checks several tokens in one reading.</p>
+<ol class="walk">
+<li>A small, fast model, the <strong><button type="button" class="tm" data-n="draft model" data-x="The small model that guesses the next tokens in speculative decoding.">draft model</button></strong>, guesses the next 4 tokens.</li>
+<li>The large model reads all 4 guesses in <strong>one</strong> step. For each place, it says what it would have written.</li>
+<li>We accept the guesses from the left, until the first wrong one. There we take the word of the large model.</li>
+</ol>
+<pre data-lang="text" data-file="Three rounds of one sentence"><code>            Guess of the small model     Large model          New tokens
+Round 1     Your  order  is  on          all right, + "its"        5
+Round 2     way  and  will  be           3 right,   + "arrive"     4
+Round 3     in  ten  minutes  .          1 right,   + "25"         2
+
+11 tokens with 3 readings of the weights. Without guessing: 11 readings.</code></pre>
+<p>Is the text worse? No. The large model has the last word at every place. With temperature above 0 there is a special rule for accepting, and it gives exactly the same chances as the large model alone.</p>
+<p>Look at round 3. "In ten minutes" is easy to guess, but the <em>real</em> number comes from the order system. Easy words are guessed, and hard words come from the large model. This is why it works.</p>
+<h3>When it helps, and when it hurts</h3>
+<p>If each guess is right with 70%, four guesses give 2.8 tokens per round on average. Now compare a quiet night with a full evening:</p>
+<table class="stack">
+<thead>
+<tr>
+<th></th>
+<th>One user at night</th>
+<th>96 users at dinner</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Normal: time per token</td>
+<td>11.8 ms</td>
+<td>20 ms</td>
+</tr>
+<tr>
+<td>The draft model guesses 4 tokens</td>
+<td>8 ms</td>
+<td>22 ms</td>
+</tr>
+<tr>
+<td>The large model checks them</td>
+<td>12 ms</td>
+<td>41 ms</td>
+</tr>
+<tr>
+<td>Tokens per round and user</td>
+<td>2.8</td>
+<td>2.8</td>
+</tr>
+<tr>
+<td><strong>With guessing: time per token</strong></td>
+<td><strong>7 ms, much faster</strong></td>
+<td><strong>23 ms, slower</strong></td>
+</tr>
+</tbody>
+</table>
+<p>At night, the GPU mostly waits for its memory, so checking four more tokens costs almost nothing. At dinner, checking 96 x 5 tokens is real work, and the same calculating time is needed to read new prompts. So the trick that saves time at night costs time in the evening.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Right guesses</th>
+<th>Tokens per round</th>
+<th>One user</th>
+<th>96 users</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>50%</td>
+<td>1.9</td>
+<td>10 ms</td>
+<td>32 ms, much slower</td>
+</tr>
+<tr>
+<td>70%</td>
+<td>2.8</td>
+<td>7 ms</td>
+<td>23 ms, a little slower</td>
+</tr>
+<tr>
+<td>90%</td>
+<td>4.1</td>
+<td>5 ms</td>
+<td>15 ms, faster</td>
+</tr>
+</tbody>
+</table>
+<p>All times come from the simple formulas of this site, with an 8B draft model on the same four GPUs. Measure your own. <strong>What we do:</strong> switch it on when fewer than about 20 users are in the batch, and measure how many guesses are right for each kind of task. Code and copied text are easy to guess. Poems are not.</p>
+<div class="alt"><h4>What else you could do</h4><ul>
+<li><strong>Guess without a second model.</strong> Look in the prompt: if the last three words also appear there, guess what came after them. It costs nothing, and it is very good when the answer repeats parts of a document, such as editing code.</li>
+<li><strong>Extra outputs on the large model.</strong> The model is trained to guess several places at once. No second model to run, but it needs training for each model.</li>
+<li><strong>Just use the small model.</strong> If the draft model is right 90% of the time, maybe it is good enough for these questions alone.</li>
+</ul></div>
+<div class="live"><h4>The interviewer pushes on guessing</h4><div class="tn i"><b>Interviewer</b><p>The blog says it is three times faster. So we need a third of the GPUs?</p></div><div class="tn y"><b>You</b><p>No. That result is for text written for one user or a few users. Our number of GPUs is decided at dinner time, with full batches. There it helps little, or it hurts.</p></div><div class="tn i"><b>Interviewer</b><p>Then why build it at all?</p></div><div class="tn y"><b>You</b><p>For customers who pay for speed, for example live coding. I give them small batches on their own replicas, and there it works well.</p></div><div class="tn i"><b>Interviewer</b><p>How would you notice that it hurts?</p></div><div class="tn y"><b>You</b><p>Two numbers: right guesses per round, and tokens per second for the whole replica with it on and off. If the replica writes less in total, the engine switches it off by itself.</p></div><div class="tn n"><b>What just happened</b><p>"Faster for one user" and "cheaper for everybody" are two different things. This question tests only that.</p></div></div>
+<h2>Trick 4: force the format</h2>
+<div class="lvl must">Must know</div>
+<p>Programs need exact formats. You can ask the model nicely: "Answer only in JSON." It works most of the time. With 100,000 answers a day, "most of the time" means many broken ones.</p>
+<p><strong><button type="button" class="tm" data-n="constrained decoding" data-x="Before each token, only tokens that fit the required format are allowed. The form is then always correct.">Constrained decoding</button></strong> makes it certain. Before each token, the engine checks which tokens fit the format at this place. All others get the chance zero.</p>
+<pre data-lang="text" data-file="Two fields: status is late or on_time, and minutes is a whole number"><code>Written so far                 Allowed next         The model wanted    Written
+(nothing)                      {                    Sure                {
+{                              "status"             "status"            "status"
+{"status":                     "late", "on_time"    "delayed"           "late"
+{"status":"late","minutes":    a digit              25                  25
+{"status":"late","minutes":25  a digit or }         }                   }</code></pre>
+<pre data-lang="json" data-file="Before: only a friendly request in the prompt"><code>Sure! Here is the status of your order:
+{"status": "delayed", "minutes": "about 25"}</code></pre>
+<pre data-lang="json" data-file="After: the format is forced"><code>{"status": "late", "minutes": 25}</code></pre>
+<p>It is certain about the <strong>form</strong>. It is not certain about the <strong>content</strong>:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>It guarantees</th>
+<th>It does not guarantee</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The JSON can be read</td>
+<td>That 25 minutes is true</td>
+</tr>
+<tr>
+<td>All fields are there</td>
+<td>That the model knew the answer</td>
+</tr>
+<tr>
+<td>Only allowed values appear</td>
+<td>That "late" is the right one of the two</td>
+</tr>
+<tr>
+<td>-</td>
+<td>A complete answer, if the output limit cuts it off</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The trap: no way to say "I do not know".</strong> If only "late" and "on_time" are allowed, the model must choose one, even without any information. So always add a value such as "unknown". This one word prevents many wrong answers.</p>
+<p><strong>Let it think first.</strong> For difficult tasks, a strict format can make the answer worse, because the model must write the result before it has thought about it. Two solutions: put a free text field <em>before</em> the result, or let the model answer freely first and turn that into JSON in a second, cheap call.</p>
+<pre data-lang="json" data-file="The order of the fields matters"><code>{
+  "reason": "The rider left at 19:40 and the normal time is 20 minutes. It is now 20:25.",
+  "status": "late",
+  "minutes": 25
+}</code></pre>
+<p><strong>What does it cost?</strong> The check needs a little time for each token and user. Good engines prepare most of it before, while the GPU is working, so you do not feel it. But a new, very large format can take noticeable time to prepare for its first request. So keep prepared formats, and limit how large a customer's format may be.</p>
+<div class="live"><h4>The interviewer pushes on formats</h4><div class="tn i"><b>Interviewer</b><p>With forced JSON, we can remove all our checks behind the model.</p></div><div class="tn y"><b>You</b><p>The check "can I read it?", yes, except when the answer was cut off. The check "is it true?", no. If the model writes order number 4711 and that order does not exist, the format is perfect and the content is wrong.</p></div><div class="tn i"><b>Interviewer</b><p>So what do you still check?</p></div><div class="tn y"><b>You</b><p>Three things: that the answer is complete, that ids really exist, and that values make sense. A delay of 9,000 minutes is valid JSON.</p></div><div class="tn i"><b>Interviewer</b><p>And if a check fails?</p></div><div class="tn y"><b>You</b><p>I ask the model once more and tell it what was wrong. If it fails again, a person or a safe default takes over. Never more than one repeat, because each one costs time and money.</p></div><div class="tn n"><b>What just happened</b><p>Form and content are different promises. Candidates who mix them build systems that fail with perfect JSON.</p></div></div>
+<h2>Which trick first?</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Order</th>
+<th>Trick</th>
+<th>Work for you</th>
+<th>Typical gain in our service</th>
+<th>Risk</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>8-bit weights</td>
+<td>Small, tools exist</td>
+<td>1,122 GPUs become 662</td>
+<td>Test the quality</td>
+</tr>
+<tr>
+<td>2</td>
+<td>A model with few KV heads</td>
+<td>A new choice of model</td>
+<td>More users in the same memory</td>
+<td>Everything must be tested again</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Forced format</td>
+<td>Small</td>
+<td>No broken JSON, fewer repeats</td>
+<td>Add "unknown", let it think first</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Guess ahead</td>
+<td>Medium</td>
+<td>Faster text at low load</td>
+<td>Slower at full load</td>
+</tr>
+<tr>
+<td>5</td>
+<td>4-bit weights</td>
+<td>Small</td>
+<td>Good for single users and small machines</td>
+<td>More quality loss, slower reading</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"I first look at what limits us. For a busy service with long prompts, 8-bit weights help both reading and writing, so I start there and test the quality per group of users. I choose a model with few KV heads, because that decides how many users fit. Speculative decoding I only switch on when the batch is small. And for programs I force the format, but I still check the content."</p></div>
+<h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: cheaper, and nobody noticed</h4><p>A team changes from 16 to 4 bits. The total quality falls by only half a point, and the bill gets smaller. Everybody is happy. Six weeks later the finance team finds wrong totals in 3% of the invoices that the model reads.</p></div>
+<p>What had happened? Reading invoices was 2% of the traffic. It had its own line in no report. The numbers in long tables were a little more often wrong, and the format was forced, so every wrong invoice looked perfect.</p>
+<p>Three things would have shown it on the first day: a test group for each important task, a simple check that the lines add up to the total, and 1% of the traffic running on the old model to compare.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Total quality fine, one task worse</td>
+<td>The small model lost something rare</td>
+<td>Test per task, and keep the large format for this one</td>
+</tr>
+<tr>
+<td>Faster at night, slower in the evening</td>
+<td>Speculative decoding with full batches</td>
+<td>Switch it off above a limit</td>
+</tr>
+<tr>
+<td>Perfect JSON, wrong values</td>
+<td>The format has no "unknown"</td>
+<td>Add it, and check the values</td>
+</tr>
+<tr>
+<td>First answer of a new customer is slow</td>
+<td>Their format is prepared for the first time</td>
+<td>Prepare it when it is saved, not when it is used</td>
+</tr>
+<tr>
+<td>Quality falls after an engine update</td>
+<td>New rounding, or another way to store the notes</td>
+<td>Run the quality test for every engine version too</td>
+</tr>
+</tbody>
+</table>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Number format</td>
+<td>8 bits for weights and calculation</td>
+<td>Helps reading <em>and</em> writing</td>
+<td>One group fails the test</td>
+</tr>
+<tr>
+<td>Model</td>
+<td>Few KV heads</td>
+<td>Decides the number of users</td>
+<td>Chats are always short</td>
+</tr>
+<tr>
+<td>Guessing</td>
+<td>Only for small batches</td>
+<td>At full load it costs calculating time</td>
+<td>More than about 80% of guesses are right</td>
+</tr>
+<tr>
+<td>Format</td>
+<td>Forced, with "unknown" and a reason first</td>
+<td>Programs need certainty</td>
+<td>The task is free text</td>
+</tr>
+<tr>
+<td>Quality test</td>
+<td>Same questions, per group</td>
+<td>A total hides broken groups</td>
+<td>Never</td>
+</tr>
+</tbody>
+</table>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Kurtic et al., "Give Me BF16 or Give Me Death?", ACL 2025. The authors tested 8-bit and 4-bit versions of all Llama 3.1 sizes, with more than 500,000 single tests. 8-bit floating point showed practically no loss. 8-bit whole numbers lost about 1 to 3% when set up well, and 4-bit weights were better than expected. For speed, 4 bits were the cheapest when requests came one by one, and 8 bits were best for busy servers with <button type="button" class="tm" data-n="continuous batching" data-x="The batch is decided again after every token. A finished request leaves at once and a waiting one takes its place.">continuous batching</button>. What it means for you: the traffic decides the format, not only the quality. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2411.02355">Paper</a></li>
+<li>Ainslie et al., "GQA", EMNLP 2023. The authors took finished models with separate notes for each head and trained them a little more, so that groups of heads share their notes. This needed about 5% of the original training. Quality stayed close to the original, and speed came close to the version with one shared set. What it means for you: this is why many models today have few KV heads. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2305.13245">Paper</a></li>
+<li>DeepSeek-AI, "DeepSeek-V2", 2024. The authors store a short summary and calculate the notes from it. Compared with their earlier 67B model, the <button type="button" class="tm" data-n="KV cache" data-x="The stored keys and values of all earlier tokens. It saves reading them again at each step, and it grows with the text.">KV cache</button> became 93.3% smaller. Other parts of the model changed too, so not everything comes from this idea. What it means for you: the size of the notes can differ a lot between models of similar quality. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2405.04434">Paper</a></li>
+<li>Leviathan, Kalman and Matias, "Fast Inference from Transformers via Speculative Decoding", ICML 2023. The authors tested T5-XXL with much smaller draft models. Writing was 2 to 3 times faster, with the same output. What it means for you: free calculating time is real, and you can use it without new training. The gain at full batches is a different question. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2211.17192">Paper</a></li>
+<li>Dong et al., "XGrammar", 2024. The authors prepare most of the format check before writing starts, and do the rest while the GPU is working. Their check was up to 100 times faster than earlier tools, and the whole system had almost no extra delay. What it means for you: speed is no longer a reason against forced formats. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2411.15100">Paper</a></li>
+<li>Tam et al., "Let Me Speak Freely?", EMNLP 2024. The authors gave models the same tasks with free text and with strict formats. In tasks that need several steps of thinking, strict formats made the results clearly worse. The models are from 2024. What it means for you: let the model think in free text first. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2408.02442">Paper</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<p>Each statement sounds right, and is easy to say under pressure. Find the problem before you open it.</p>
+<details class="qa"><summary><span>&quot;4 bits are half of 8 bits, so we need half the GPUs.&quot;</span></summary><div><p>Only reading the weights from memory gets faster. The KV cache stays the same, and prompts are read at the slower 16-bit speed. In our service, the number of GPUs goes up from 662 to 888.</p></div></details>
+<details class="qa"><summary><span>&quot;Speculative decoding makes the text faster, so we switch it on for everybody.&quot;</span></summary><div><p>With full batches, checking the guesses takes calculating time away from other users. In our example the text becomes slower. Switch it on only for small batches.</p></div></details>
+<details class="qa"><summary><span>&quot;The output is valid JSON, so the data is correct.&quot;</span></summary><div><p>The form is correct. The content can still be invented. Check ids, sums and ranges.</p></div></details>
+<details class="qa"><summary><span>&quot;The new version loses only half a point in total, so we can release it.&quot;</span></summary><div><p>Look at each group. A task with 2% of the traffic can lose 20 points, and the total moves by less than half a point.</p></div></details>
+<details class="qa"><summary><span>&quot;The model with 40 billion weights is cheaper than the one with 70 billion.&quot;</span></summary><div><p>Not always. With many users and long chats, the KV cache is read in every step too. Count both parts.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>You have one GPU with 24 GB and one user. Which tricks do you use for a model with 30 billion weights?</span></summary><div><p>In 8 bits it needs 30 GB and does not fit. In 4 bits it needs about 15 GB, and there is room for the notes. With one user there is a lot of free calculating time, so guessing ahead helps too. This is the opposite of the busy service.</p></div></details>
+<details class="qa"><summary><span>Your draft model is right in 60% of the cases. How many tokens do you get per round with 4 guesses?</span></summary><div><p>1 + 0.6 + 0.36 + 0.22 + 0.13 = 2.3 tokens. The 1 is the token of the large model, which you always get. For each guess to count, all guesses before it must be right.</p></div></details>
+<details class="qa"><summary><span>A customer sends a JSON format with 5,000 lines for each request. What do you do?</span></summary><div><p>Set a limit for the size, and prepare each format once and keep it. If the format is different in every request, the preparation is repeated each time, and one customer can slow down the others. So count the preparation time in their limits as well.</p></div></details></section>

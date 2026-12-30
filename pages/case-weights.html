@@ -1,0 +1,839 @@
+<header class="ph"><div class="eb">Cases: serving · Rank 6</div><h1>Send model weights to many GPUs</h1><p class="lead">A new model, as large as 100 films, must reach a thousand machines in about a minute, without one wrong letter. Reported many times at Anthropic.</p><div class="meta"><span>45-minute design round</span></div></header>
+<h2>1. The question</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<blockquote>
+<p>"We release a new model of 500 GB. It must get onto 1,000 GPU servers. How fast can that be in theory, and how do you get close?"</p>
+</blockquote>
+<p>A smaller version asks for one machine:</p>
+<blockquote>
+<p>"Design a downloader for very large model files. It must be parallel, and it must continue after a crash."</p>
+</blockquote>
+<p><strong>What it really tests.</strong> Three things. Do you first work out the best possible time, the <strong>lower bound</strong>, before you design? Do you see that the servers can help each other? And do you also think about correct files and a safe release, not only about speed?</p>
+<p><strong>Read these first:</strong> <a href="#capacity">GPU and capacity math</a>. The rest is explained here.</p>
+<div id="lvUI"></div>
+
+<h2>Live interview</h2><p>Try this before you read the page, and again after it. The interviewer speaks, you answer aloud, and only then open the strong answer. The clock starts with your first answer.</p><div class="w"><header>Live interview<small>10 questions, 45 minutes</small></header><div class="wb" id="ivUI"></div></div><script type="application/json" id="ivData">[{"t": 0, "q": "We have a new model, 500 GB. It has to get onto 1,000 GPU servers. Design it.", "w": "I would put it in S3 with a CDN in front, and every server downloads it.", "s": "Two questions first. Is this a planned release, where an hour is fine, or do we need servers quickly during a spike? And do the servers answer users while they copy? I will assume both cases exist and that they are live. For the numbers: 100 gigabits per server, 25 racks of 40, a rack uplink of 125 gigabytes a second, and 100 gigabytes a second from storage.", "n": "Two questions, and both change the design. Then the numbers are on the board."}, {"t": 4, "q": "What is the best possible time?", "w": "With enough parallel downloads, maybe a few minutes?", "s": "Every server must receive 500 GB through its own link of 12.5 gigabytes a second. That is 40 seconds, and no design can beat it. Now the obvious design: 1,000 servers pull 500 terabytes from storage at 100 gigabytes a second. That is 83 minutes. So we are 125 times away from the limit, and the reason is the source, not the receivers.", "n": "This is the heart of the question. Without the 40 seconds, you cannot say whether any design is good."}, {"t": 8, "q": "Good. How do you get closer to 40?", "w": "I would add more cache servers.", "s": "The receivers have upload capacity that nobody uses: 1,000 times 12.5, which is 125 times more than storage. So servers should pass the data on. If each passes on the whole file, the number of copies doubles every 40 seconds, so ten rounds, about 7 minutes. If I cut the file into 64 MB pieces, a server can help after 5 milliseconds, and the total comes close to 45 seconds.", "n": "Each step is worked out from the one before. The interviewer can follow the thinking."}, {"t": 14, "q": "So a chain: each server passes pieces to the next. 45 seconds. Are we done?", "w": "Yes, that is close to optimal.", "s": "Only if all 1,000 servers are healthy. If server 300 is slow, 700 servers behind it are slow. If it dies, they are cut off. With 1,000 servers, something will be slow in every release. So I let each server trade pieces with about eight others. If one is slow, they ask someone else. On paper it is as fast as the chain, and it keeps its speed when things break.", "n": "\"Are we done?\" is a trap. It invites you to stop at a design that only works on paper."}, {"t": 19, "q": "Everyone starts at the same moment and asks for piece 1. What happens?", "w": "They get piece 1 and then piece 2.", "s": "Then all have the same pieces and nobody has anything to offer. The upload links are idle again. So each server asks for the piece that the fewest of its neighbours have. I have simulated this for 200 servers: in file order it takes 4.7 times the ideal, and with rarest first 1.05 times. Only the order changed.", "n": "If you quote a result, say where it comes from. If you have not simulated it, explain only the reason."}, {"t": 24, "q": "The network team calls. Your copy fills the links between racks, and other services suffer.", "w": "I would limit the speed of each server.", "s": "A limit helps, but the cause is the choice of partners. With random partners, 96% of the traffic leaves the rack: 19 terabytes for each rack through a 125 gigabyte uplink, which takes 154 seconds. If the tracker offers mostly partners in the same rack, each piece enters the rack once or twice, so about 1 terabyte, 8 seconds. Then I also set a limit, because the servers are answering users.", "n": "The weak answer treats the symptom. The strong one finds the cause and then still adds the safety limit."}, {"t": 29, "q": "A server crashes at 80%. What happens when it comes back?", "w": "It starts the download again.", "s": "The file on disk is the truth. The server compares the hash of each piece with the signed list, keeps those that match and fetches the other 20%. Pieces are checked before they are written. At the end the file gets its final name in one step, so no program can ever open a half-finished model. To avoid reading 400 gigabytes again after a restart, I keep a small journal of finished pieces and check again only the last few.", "n": "Continue, verify, publish in one step. These are the three things on the interviewer's list."}, {"t": 34, "q": "All 1,000 servers have the model. You switch them on. Twenty minutes later, users complain about strange answers.", "w": "I would roll back.", "s": "I would not be in that position, because having the model and using it are separate. First 10 servers use it for 30 minutes, and I compare answers with the old version. Then 100, then groups of 50. If it still happens, the old version is on every disk. Going back means loading it from the local disk. That takes about two minutes per group. I would do several groups at once, because a wrong answer is worse than a slow one.", "n": "The best answer prevents the scene, and still knows what to do if it happens."}, {"t": 38, "q": "Your tracker knows which server has which chunk. How many messages is that?", "w": "Not many, they are small.", "s": "If each server reports each chunk, it is 1,000 times 7,800 in about 45 seconds, 170,000 messages a second. That would be the new bottleneck. So servers tell their own eight partners about each new chunk directly, and send the tracker only a summary every five seconds: one bit per chunk, about one kilobyte. That is 200 messages a second.", "n": "Check your own helper parts with the same calculation as the main path. Few candidates do."}, {"t": 42, "q": "We also have a test cluster with 20 servers. Same system?", "w": "Yes, for consistency.", "s": "No. 20 times 500 gigabytes is 10 terabytes, which storage delivers in 100 seconds. A direct download with hashes and retries is enough, and it is much easier to run. I would use the same manifest and the same way to switch, so both clusters are equally safe. The swarm is worth the effort from roughly 100 servers.", "n": "Knowing when <em>not<\/em> to use your own design is a staff-level signal."}]</script>
+<h2>2. The answer in one minute</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<div class="say"><h4>Say it in the interview</h4><p>"Each server must receive 500 GB over a 100-gigabit connection. So nothing can be faster than 40 seconds. If all servers download from storage, it takes 83 minutes, because the storage is too slow for all of them. So I cut the model into chunks of 64 MB, and the servers copy chunks from each other, mostly inside the same rack. That comes close to 40 seconds. Every chunk is checked by its hash, and the list of hashes is signed. Copying and switching are two separate steps. I copy to all servers first. Then I switch in small groups, and keep the old version on disk, so that I can go back."</p></div>
+<h2>3. Requirements</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<h3>What to ask</h3>
+<ol>
+<li>How big is the model, and in how many files?</li>
+<li>How many servers, and how fast is each network link, also between racks?</li>
+<li>Is this a planned release, or must new servers join quickly during a spike?</li>
+<li>Do the servers answer users while they copy?</li>
+<li>How fast must we be able to go back?</li>
+</ol>
+<h3>Targets, and what each one decides</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Target</th>
+<th>Why this number</th>
+<th>What it decides</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Size</td>
+<td>500 GB to 1,000 servers, 25 racks of 40</td>
+<td>Given or assumed</td>
+<td>Storage alone cannot do it</td>
+</tr>
+<tr>
+<td>Network</td>
+<td>100 Gb/s per server, 125 GB/s per rack uplink, 100 GB/s from storage</td>
+<td>Given or assumed</td>
+<td>The lower bound, and who talks to whom</td>
+</tr>
+<tr>
+<td>Copy, urgent</td>
+<td>p95 of servers under 2 minutes</td>
+<td>New capacity is needed now</td>
+<td>Swarm with chunks</td>
+</tr>
+<tr>
+<td>Copy, planned release</td>
+<td>Under 1 hour</td>
+<td>Nobody waits for it</td>
+<td>A speed limit that protects users</td>
+</tr>
+<tr>
+<td>Correctness</td>
+<td>No server ever runs a damaged model</td>
+<td>Wrong answers without an error message</td>
+<td>A hash per chunk, a test after loading</td>
+</tr>
+<tr>
+<td>Going back</td>
+<td>Under 10 minutes for all servers</td>
+<td>A bad model harms users every minute</td>
+<td>Keep the old version on disk</td>
+</tr>
+<tr>
+<td>Live traffic</td>
+<td>First-token p95 rises by under 5%</td>
+<td>The old model is still serving</td>
+<td>Bandwidth limit, network priority</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Out of scope:</strong> training and the details of the file format.</p>
+<h2>4. The lower bound</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p>No design can beat the slowest thing that every server must do for itself.</p>
+<pre data-lang="text" data-file="Per server: 500 GB must pass through each of these"><code>Network in       500 GB / 12.5 GB/s   = 40 s    &lt;- the floor for copying
+Disk write       500 GB / 10 GB/s     = 50 s    (several fast disks together, assumed)
+Into GPU memory  500 GB / 200 GB/s    = 2.5 s   (8 GPUs in parallel, assumed 25 GB/s each)</code></pre>
+<p>Two useful conclusions:</p>
+<ul>
+<li>The copy cannot finish in under <strong>40 seconds</strong>, whatever the design.</li>
+<li>The disk is slower than the network. So put the data into memory first, and write it to the disk afterwards. For this, the server needs enough memory. With 1 to 2 TB, 500 GB is possible.</li>
+</ul>
+<p>Now compare with the simple design, where every server downloads from storage:</p>
+<pre data-lang="text" data-file="All servers download from storage"><code>1,000 x 500 GB = 500 TB in total
+500 TB / 100 GB/s = 5,000 s = 83 minutes, or 125 times the floor</code></pre>
+<p><strong>So what?</strong> The storage is the problem, not the servers. Together, the servers can <em>send</em> 12,500 GB per second. That is 125 times more than the storage. So let them send to each other.</p>
+<h2>5. Four ways to copy</h2>
+<div class="lvl must">Must know<span>about 6 min to say</span></div>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 275 256" style="width:275px" role="img" aria-label="Four shapes for the copy, with the time for 500 GB to 1,000 servers. Click a box."><defs><marker id="mkcaseweights1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M84.0 128.0C98.5 128.0 98.5 27.5 113.0 27.5" marker-end="url(#mkcaseweights1)"/><path class="ed" d="M84.0 128.0C98.5 128.0 98.5 94.5 113.0 94.5" marker-end="url(#mkcaseweights1)"/><path class="ed" d="M84.0 128.0C98.5 128.0 98.5 161.5 113.0 161.5" marker-end="url(#mkcaseweights1)"/><path class="ed" d="M84.0 128.0C98.5 128.0 98.5 228.5 113.0 228.5" marker-end="url(#mkcaseweights1)"/><g class="nd n-bx" data-t="Original" data-d="One copy in object storage."><rect x="2.0" y="102.5" width="80.0" height="51" rx="9"/><text class="nt" x="42.0" y="124.5" text-anchor="middle">Original</text><text class="ns" x="42.0" y="139.5" text-anchor="middle">500 GB</text></g><g class="nd n-r" data-t="Star" data-d="Everyone downloads from storage. Simple, and limited by the source."><rect x="116.0" y="2.0" width="157.0" height="51" rx="9"/><text class="nt" x="194.5" y="24.0" text-anchor="middle">Star</text><text class="ns" x="194.5" y="39.0" text-anchor="middle">83 minutes</text></g><g class="nd n-a" data-t="Tree of whole files" data-d="Each server that has the file sends it to another. The number of copies doubles every 40 s: 2, 4, 8 up to 1,024 needs 10 rounds."><rect x="116.0" y="69.0" width="157.0" height="51" rx="9"/><text class="nt" x="194.5" y="91.0" text-anchor="middle">Tree of whole files</text><text class="ns" x="194.5" y="106.0" text-anchor="middle">about 7 minutes</text></g><g class="nd n-b" data-t="Chain of chunks" data-d="Servers stand in a line. Each passes a chunk on while it receives the next."><rect x="116.0" y="136.0" width="157.0" height="51" rx="9"/><text class="nt" x="194.5" y="158.0" text-anchor="middle">Chain of chunks</text><text class="ns" x="194.5" y="173.0" text-anchor="middle">about 45 seconds</text></g><g class="nd n-t" data-t="Swarm of chunks" data-d="Every server trades chunks with several others. No fixed shape."><rect x="116.0" y="203.0" width="157.0" height="51" rx="9"/><text class="nt" x="194.5" y="225.0" text-anchor="middle">Swarm of chunks</text><text class="ns" x="194.5" y="240.0" text-anchor="middle">about 45 seconds</text></g></svg></div><figcaption>Four shapes for the copy, with the time for 500 GB to 1,000 servers. Click a box.</figcaption></figure>
+<h3>A picture you already know</h3>
+<div class="story"><h4>One film, forty students</h4><p>In a college hostel, one student has a 40 GB film on a laptop, and forty want it.</p>
+<p><strong>Star:</strong> all forty copy from that laptop. It is slow, and the laptop is blocked for hours. <strong>Whole files:</strong> the first copies it to a second, then both to two more. Better, but nobody can help until they have the entire film. <strong>Pieces:</strong> the owner gives part 1 to one friend, part 2 to another, part 3 to a third. A minute later they trade with each other, and the owner can go to sleep.</p></div>
+<p>The third way is a swarm. Two things from the hostel are also true in a data center. It works best with friends on the same floor. Here, that is the same rack. And if everybody first asks for part 1, only one person can help.</p>
+<h3>Why chunks change everything</h3>
+<p>In the tree, a server must hold the <em>whole</em> file before it can help. With chunks it can help after the first 5 milliseconds.</p>
+<pre data-lang="text" data-file="Example: the chain, with 64 MB chunks"><code>One chunk takes 64 MB / 12.5 GB/s        = 5.1 ms
+The last server gets its first chunk after 999 hops x 5.1 ms = 5.1 s
+Then the rest arrives at full speed                          = 40 s
+Total                                                        = 45 s</code></pre>
+<p>On paper, a chain is almost perfect. In reality, one slow server makes all servers behind it slow. And if one crashes, the chain is cut.</p>
+<table class="stack">
+<thead>
+<tr>
+<th></th>
+<th>Speed</th>
+<th>One server fails</th>
+<th>Slow server</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Star</td>
+<td>Bad</td>
+<td>No effect on others</td>
+<td>No effect on others</td>
+</tr>
+<tr>
+<td>Tree</td>
+<td>Medium</td>
+<td>Its branch must be moved</td>
+<td>Its branch is slow</td>
+</tr>
+<tr>
+<td>Chain</td>
+<td>Near the best</td>
+<td>Line is cut</td>
+<td>Everyone behind is slow</td>
+</tr>
+<tr>
+<td><strong>Swarm</strong></td>
+<td>Near the best</td>
+<td>Others take over</td>
+<td>Others avoid it</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Choice:</strong> the swarm. BitTorrent works the same way. <strong>What we give up:</strong> it is harder to predict how long it takes, and harder to find errors, than with a fixed tree.</p>
+<div class="why"><h4>Why this choice</h4><p>With 1,000 servers, at least one will almost certainly be slow or fail during the copy. A chain or a tree is only fast when all servers are healthy. A swarm stays fast when some are not. Plan for that case.</p></div>
+<h3>The chain and the swarm on a bad day</h3>
+<p>I simulated 200 servers and 200 chunks. The table shows how many rounds a <em>healthy</em> server needs until it has everything. The best possible result is 200.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Situation</th>
+<th>Chain: half are done</th>
+<th>Chain: 95%</th>
+<th>Swarm: half</th>
+<th>Swarm: 95%</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>All healthy</td>
+<td>300</td>
+<td>390</td>
+<td>209</td>
+<td>209</td>
+</tr>
+<tr>
+<td>10 servers four times slower</td>
+<td><strong>913</strong></td>
+<td><strong>1,015</strong></td>
+<td>209</td>
+<td>210</td>
+</tr>
+<tr>
+<td>4 servers die</td>
+<td>307</td>
+<td>397</td>
+<td>209</td>
+<td>209</td>
+</tr>
+</tbody>
+</table>
+<p>With ten slow servers, the chain is three times slower for almost everybody, although 95% of the servers are fine. The swarm does not notice them. Slow servers are worse than dead ones: a dead server is found and skipped, but a slow one looks healthy. You will see this again in many designs.</p>
+<p>(In this small test, the chain is slow even when all servers are healthy, because it has as many servers as chunks. With 7,800 chunks and 1,000 servers, this effect is only about 13%.)</p>
+<h3>Build or reuse?</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Option</th>
+<th>Good at</th>
+<th>Choose it when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Direct download with retries</td>
+<td>Simple</td>
+<td>Total size / storage speed is a few minutes</td>
+</tr>
+<tr>
+<td>Cache servers in each rack</td>
+<td>Easy to understand, protects storage</td>
+<td>Up to about 100 servers</td>
+</tr>
+<tr>
+<td>Dragonfly or Kraken</td>
+<td>Ready-made swarm for container images and files</td>
+<td><strong>Start here for 1,000 servers</strong></td>
+</tr>
+<tr>
+<td>Own agent</td>
+<td>Loads straight into GPU memory, knows your racks</td>
+<td>Seconds are worth money, as in fast scaling</td>
+</tr>
+</tbody>
+</table>
+<h2>6. Architecture</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 612 122" style="width:612px" role="img" aria-label="The parts of the system. Click a box."><defs><marker id="mkcaseweights2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M126.6 61.0C141.1 61.0 141.1 27.5 155.6 27.5" marker-end="url(#mkcaseweights2)"/><path class="ed" d="M126.6 61.0C141.1 61.0 141.1 94.5 155.6 94.5" marker-end="url(#mkcaseweights2)"/><path class="ed" d="M282.6 27.5H354.0" marker-end="url(#mkcaseweights2)"/><path class="ed" d="M282.6 94.5H354.0" marker-end="url(#mkcaseweights2)"/><path class="ed" d="M409.8 53.0V66.0" marker-end="url(#mkcaseweights2)"/><path class="ed" d="M464.5 94.5C489.0 94.5 489.0 61.0 513.5 61.0" marker-end="url(#mkcaseweights2)"/><g class="nd n-b" data-t="Registry" data-d="Says which versions exist, who may use them, and lists every chunk with its hash. Signed when the model is published." data-w="Everyone must agree on what version 42 is, byte for byte." data-o="Use file names and dates. Sooner or later two servers run different files with the same name." data-x="If an attacker can change the manifest, correct hashes prove nothing. So it is signed."><rect x="2.0" y="35.5" width="122.6" height="51" rx="9"/><text class="nt" x="63.3" y="57.5" text-anchor="middle">Registry</text><text class="ns" x="63.3" y="72.5" text-anchor="middle">versions, manifest</text></g><g class="nd n-a" data-t="Object storage" data-d="Holds the chunks. Only a few seeds read from it." data-w="The durable original, and the fallback if the swarm has problems." data-o="A shared network disk for all servers. Fine for a small group, a bottleneck for a large one." data-x="If all agents fall back to it at the same time, it is overloaded. Limit the fallback."><rect x="158.6" y="2.0" width="122.0" height="51" rx="9"/><text class="nt" x="219.6" y="24.0" text-anchor="middle">Object storage</text><text class="ns" x="219.6" y="39.0" text-anchor="middle">the original</text></g><g class="nd n-t" data-t="Tracker" data-d="Tells an agent which peers have the chunks it needs, preferring its own rack. Carries no file data." data-w="A peer list that knows the racks keeps traffic off the uplinks." data-o="Peers find each other without a tracker. No central part, but no knowledge of racks and harder to debug." data-x="It can be down. Agents then continue with the peers they already know."><rect x="158.6" y="69.0" width="122.0" height="51" rx="9"/><text class="nt" x="219.6" y="91.0" text-anchor="middle">Tracker</text><text class="ns" x="219.6" y="106.0" text-anchor="middle">who has what</text></g><g class="nd n-r" data-t="Seed agents" data-d="One or two servers per rack download different parts from storage." data-w="The first full copy must enter the swarm quickly." data-o="Let every agent read a little from storage. Simple, but harder to keep within the storage limit." data-x="Seeds that all fetch the same part first. Then the swarm has nothing to trade."><rect x="357.0" y="2.0" width="105.5" height="51" rx="9"/><text class="nt" x="409.8" y="24.0" text-anchor="middle">Seed agents</text><text class="ns" x="409.8" y="39.0" text-anchor="middle">first copies</text></g><g class="nd n-r" data-t="Agents" data-d="Ask the tracker for peers, trade chunks, check each hash, store the result." data-w="1,000 upload links together are 125 times faster than storage." data-o="A fixed tree or chain. Easy to predict, but one slow server delays all below it." data-x="An agent that takes the full network and slows live answers. It needs a limit."><rect x="357.0" y="69.0" width="105.5" height="51" rx="9"/><text class="nt" x="409.8" y="91.0" text-anchor="middle">Agents</text><text class="ns" x="409.8" y="106.0" text-anchor="middle">on every server</text></g><g class="nd n-bx" data-t="Controller" data-d="Decides which servers fetch, load and switch, and in which order. Watches quality and goes back if needed." data-w="Copying is mechanical. Switching needs judgement and a way back." data-o="Restart all servers when the copy is complete. Fast, and a bad model then reaches every user at once." data-x="Switching too many servers together, so the rest are overloaded."><rect x="516.5" y="35.5" width="94.0" height="51" rx="9"/><text class="nt" x="563.5" y="57.5" text-anchor="middle">Controller</text><text class="ns" x="563.5" y="72.5" text-anchor="middle">the rollout</text></g><text class="el" x="318.3" y="21.5" text-anchor="middle">chunks</text><text class="el" x="318.3" y="88.5" text-anchor="middle">peer list</text><text class="el" x="430.6" y="64.0" text-anchor="middle">chunks</text><text class="el" x="489.0" y="80.8" text-anchor="middle">ready</text></svg></div><figcaption>The parts of the system. Click a box.</figcaption></figure>
+<p>In words:</p>
+<ol class="walk">
+<li>A release job cuts the model into 64 MB chunks, hashes each one and stores a signed <strong>manifest</strong>.</li>
+<li>The controller tells all agents: "fetch version 42". Nothing is switched yet.</li>
+<li>Seed agents read from storage, each a different part, so the swarm quickly holds a full copy.</li>
+<li>Agents ask the tracker for peers and trade chunks. Each chunk is checked before it is passed on.</li>
+<li>An agent that has everything reports "ready".</li>
+<li>The controller switches servers to the new version in small groups.</li>
+</ol>
+<p><strong>Copying and switching are two separate steps.</strong> After chunks, this is the most important decision. You can copy slowly, stop and try again, and nothing can go wrong. Switching is short, and you do it carefully.</p>
+<section class="xtra"><h2>7. The manifest</h2>
+<div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
+<pre data-lang="json" data-file="manifest for version 42 (shortened)"><code>{
+  "model": "assistant-large", "version": 42,
+  "total_bytes": 500000000000, "chunk_bytes": 64000000,
+  "files": [
+    {
+      "path": "model-00001-of-00100.safetensors",
+      "bytes": 5000000000,
+      "chunks": [
+        {"i": 0, "sha256": "9b1c40e2..."},
+        {"i": 1, "sha256": "e77a03bd..."}
+      ]
+    }
+  ],
+  "signature": {"key_id": "release-2026", "value": "MEUCIQDx..."}
+}</code></pre>
+<h3>Why 64 MB?</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Chunk size</th>
+<th>Number</th>
+<th>Problem</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 MB</td>
+<td>500,000</td>
+<td>Much bookkeeping, many small requests</td>
+</tr>
+<tr>
+<td><strong>64 MB</strong></td>
+<td>about 7,800</td>
+<td>Good balance: 5 ms each, cheap to repeat</td>
+</tr>
+<tr>
+<td>5 GB</td>
+<td>100</td>
+<td>A server helps late, and one error repeats 5 GB</td>
+</tr>
+</tbody>
+</table>
+</section><h2>8. One server, start to finish</h2>
+<div class="lvl must">Must know<span>about 3 min to say</span></div>
+<ol class="walk">
+<li>The agent checks free disk space: 500 GB needed, 900 GB free. If it is too little, it deletes the oldest version that is not in use.</li>
+<li>It checks the signature of the manifest, then the chunks it already has.</li>
+<li>It asks the tracker for peers and receives the list below.</li>
+<li>It opens connections to about 8 peers and asks for <strong>the rarest chunks first</strong>.</li>
+<li>Each chunk is checked with its hash. If the hash is wrong, the agent throws the chunk away, remembers that this peer sent bad data, and asks another one.</li>
+<li>After the last chunk it reports "ready".</li>
+<li>When the controller says "switch", the server takes no new requests and finishes the open ones. It loads the new weights and runs a test prompt. Then it takes traffic again.</li>
+</ol>
+<pre data-lang="json" data-file="GET /v1/peers?version=42&amp;server=rack07-s13"><code>{
+  "version": 42,
+  "peers": [
+    {"server": "rack07-s02", "same_rack": true,  "chunks_have": 5120},
+    {"server": "rack07-s31", "same_rack": true,  "chunks_have": 4470},
+    {"server": "rack19-s08", "same_rack": false, "chunks_have": 7813}
+  ],
+  "ask_again_after_s": 5
+}</code></pre>
+<h3>Who tells whom which chunks exist?</h3>
+<p>A detail that breaks many first designs. If every agent reports every finished chunk to the tracker:</p>
+<pre data-lang="text" data-file="The tracker drowns"><code>1,000 servers x 7,800 chunks = 7.8 million messages in about 45 seconds = 170,000 per second</code></pre>
+<p>Instead, each agent keeps a <strong>bitmap</strong>: one bit per chunk, 1 if it has it. That is 7,800 bits, about 1 KB.</p>
+<ul>
+<li><strong>To the tracker:</strong> the whole bitmap every 5 seconds. 200 small messages per second, which is nothing.</li>
+<li><strong>To its 8 partners:</strong> each new chunk immediately, over the open connection. They need fresh news, the tracker does not.</li>
+</ul>
+<p>The tracker only introduces servers to each other. What they trade, they settle between themselves.</p>
+<h2>9. Deep dive: which chunk first?</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p><strong>The problem.</strong> Suppose all servers start with piece 1, then piece 2, then piece 3. Soon they all have the same pieces, and they all need the same next one. Nobody has something that the others want.</p>
+<p><strong><button type="button" class="tm" data-n="rarest first" data-x="Each server asks first for the piece that the fewest others have, so everybody always has something to share.">Rarest first</button></strong>: ask for the chunk that the fewest peers have. Copies spread evenly, so everybody always has something to trade.</p>
+<p>A simulation with 200 servers and 200 chunks shows the difference. In each round a server receives one chunk and sends one.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Method</th>
+<th>Rounds</th>
+<th>Compared with perfect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Everything from one source</td>
+<td>40,000</td>
+<td>200 times</td>
+</tr>
+<tr>
+<td>Swarm, chunks in file order</td>
+<td>935</td>
+<td>4.7 times</td>
+</tr>
+<tr>
+<td><strong>Swarm, rarest first</strong></td>
+<td><strong>210</strong></td>
+<td><strong>1.05 times</strong></td>
+</tr>
+<tr>
+<td>Perfect</td>
+<td>200</td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
+<p>Here is why, with four servers and four chunks:</p>
+<pre data-lang="text" data-file="In file order"><code>Round 1    the source gives chunk 1 to A
+Round 2    source: 1 to B.    A: 1 to C.          D gets nothing useful
+Round 3    source: 2 to A.    everyone else still trades chunk 1
+           after 3 rounds the servers together know only chunks 1 and 2</code></pre>
+<pre data-lang="text" data-file="Rarest first"><code>Round 1    source: 1 to A
+Round 2    source: 2 to B.    A: 1 to C
+Round 3    source: 3 to A.    B: 2 to C.    C: 1 to B      three transfers at once
+Round 4    source: 4 to B.    A: 3 to D.    ...            all chunks exist, everybody can trade</code></pre>
+<p>In file order the source keeps repeating what others could already do. Rarest first makes it hand out something new each time.</p>
+<p>Rarest first needs only 5% more than the best possible time. In file order it takes more than four times longer, on the same network. Only the order is different.</p>
+<p>Without a global view, an agent estimates rarity from its own peers. That is good enough in practice.</p>
+<p><strong>Be careful at the end.</strong> The last few chunks may come from one slow peer. So for the last chunks, ask two peers for the same one, and cancel the slower one.</p>
+<h2>10. Deep dive: the network between racks</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p><strong>The problem.</strong> There are 25 racks with 40 servers each. The network is fast inside a rack and slow between racks. If each server copies from random others, 96% of the data must go between racks.</p>
+<pre data-lang="text" data-file="Example: one rack of 40 servers, uplink 125 GB/s"><code>Random peers      40 x 500 GB x 96% = 19.2 TB through the uplink   -&gt; 154 s
+Rack-aware        about 2 copies = 1 TB through the uplink         -&gt;   8 s</code></pre>
+<p>With random peers the uplink becomes the new floor, almost four times above the 40 seconds.</p>
+<div class="live"><h4>The interviewer pushes on racks</h4><div class="tn i"><b>Interviewer</b><p>Why does an agent need any partner outside the rack?</p></div><div class="tn y"><b>You</b><p>Because every chunk must come into the rack from outside at least once. If all partners were inside, a chunk that nobody in the rack has would never arrive.</p></div><div class="tn i"><b>Interviewer</b><p>So one partner outside is enough?</p></div><div class="tn y"><b>You</b><p>For the rack as a whole, yes. I let each of the 40 servers have a different partner outside. Then each needs only a few connections, and it does not matter if one fails. There is one more rule: before a server gets a chunk from outside, it asks if somebody in the rack is already getting it. If not, forty servers may bring in the same chunk at the same time.</p></div><div class="tn i"><b>Interviewer</b><p>What does that save?</p></div><div class="tn y"><b>You</b><p>In the worst case it is the difference between 1 and 40 copies of a chunk over the uplink.</p></div><div class="tn n"><b>What just happened</b><p>The second answer has a detail that you only see when you imagine the real system: many servers do the same right thing at the same moment.</p></div></div>
+<p><strong>Choice:</strong> the tracker gives each agent mostly peers from its own rack, and one or two from outside. So each chunk comes into the rack once or twice, and then spreads inside.</p>
+<p><strong>Protect the users.</strong> The servers are still answering requests. So let the copy use only a part of the network, for example 60%. Then it takes about 70 seconds and not 40. For a planned release this does not matter. If you need new servers quickly, it does. So choose the limit for each case.</p>
+<h2>11. Deep dive: a downloader that survives crashes</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<p>This is the single-machine version of the question. The rules:</p>
+<ol class="walk">
+<li>Reserve the full file size first, so a full disk is found at the start and not at 99%.</li>
+<li>Fetch chunks in parallel with HTTP range requests.</li>
+<li>Check the hash <strong>before</strong> writing.</li>
+<li>After a crash, check what is on disk and fetch only what is missing.</li>
+<li>Rename the finished file in one step. Readers see the whole file or none.</li>
+</ol>
+<pre data-lang="text" data-file="What to write on the board"><code>missing = chunks whose hash on disk does not match the manifest
+fetch the missing chunks, 8 at a time:
+    wrong hash?  throw away, try again, at most 3 times
+    right hash?  write it at its place in the file
+all correct: flush to disk, then rename the file in one step</code></pre>
+<pre data-lang="text" data-file="Example: a crash in the middle"><code>First start     16 chunks missing, the process dies after 10
+Second start     6 chunks missing. Chunk 12 arrives damaged, is fetched again. Complete.</code></pre>
+<p>This version is also asked in coding rounds. The full program is on <a href="#coding-practice">Coding round practice</a>.</p>
+<h3>Where can it crash?</h3>
+<p>Interviewers like to move the crash. Go through the positions before they do.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>The process dies</th>
+<th>What is on disk</th>
+<th>What the next start does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>While receiving a chunk</td>
+<td>Nothing of that chunk</td>
+<td>Fetches it</td>
+</tr>
+<tr>
+<td>In the middle of writing a chunk</td>
+<td>A chunk that is half old, half new</td>
+<td>Its hash is wrong, so it is fetched again</td>
+</tr>
+<tr>
+<td>After the last chunk, before the rename</td>
+<td>A complete file with the temporary name</td>
+<td>All hashes match. Only the rename is left</td>
+</tr>
+<tr>
+<td>During the rename</td>
+<td>Either the old or the new name</td>
+<td>The file system does it in one step, there is no half state</td>
+</tr>
+<tr>
+<td>Power fails just after the rename</td>
+<td>Possibly a file with the right name and <em>missing data</em></td>
+<td>The dangerous case. Avoid it by flushing the data to disk <strong>before</strong> the rename</td>
+</tr>
+</tbody>
+</table>
+<p>The last line is the one that people forget, and the only one in which a wrong model could be used.</p>
+<p><strong>Improvements to mention.</strong> After each restart, checking all 500 GB takes minutes. So keep a small list of finished chunks, and check again only the last ones before the crash. And write everything to the disk <em>before</em> you rename the file. If the power fails at the wrong moment, you could otherwise have a file with the right name and missing data.</p>
+<p><strong>How many downloads at the same time?</strong> One connection to storage gives only a few hundred MB per second. Start with 8. Add more as long as the total speed grows, and stop when it does not. If the storage answers "slow down" (503), use half as many and wait for a random time.</p>
+<section class="xtra"><h2>12. Deep dive: from disk to a working model</h2>
+<div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
+<p>Copying is only the first half. A server is useful when the weights are in GPU memory.</p>
+<pre data-lang="text" data-file="Loading 500 GB from local disk"><code>Read from disk           500 GB / 20 GB/s (several disks, assumed)  = 25 s
+Copy to the GPUs         in parallel with reading                   = +0 s
+Start engine, warm up    first runs are slow                        = 20 to 60 s</code></pre>
+<p>Ways to make it faster:</p>
+<ul>
+<li><strong>Use a format that can be read directly</strong>, such as safetensors. Older formats rebuild each tensor on the CPU first.</li>
+<li><strong>Let each GPU read only its part.</strong> With the model split over 8 GPUs, each needs 62.5 GB, not 500.</li>
+<li><strong>Stream from memory.</strong> If the chunks are still in RAM after the copy, skip the disk.</li>
+<li><strong>Copy from a server that is already running.</strong> Its GPUs hold the weights in exactly the right form. Over a fast network, this can be quicker than the local disk.</li>
+</ul>
+</section><h2>13. Deep dive: capacity in two minutes</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p>The same question from the other side: "Traffic is rising. How fast can 50 empty servers help?" The copy is only one part.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Step</th>
+<th>First idea</th>
+<th>Better</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Get a server</td>
+<td>minutes</td>
+<td>0 s</td>
+<td>Keep spare servers running</td>
+</tr>
+<tr>
+<td>Copy 500 GB</td>
+<td>45 s</td>
+<td>0 s</td>
+<td>The current version is already on the disks of all spares</td>
+</tr>
+<tr>
+<td>Load into the GPUs</td>
+<td>25 s</td>
+<td>10 s</td>
+<td>Read from RAM, or from a neighbour's GPUs over the fast network</td>
+</tr>
+<tr>
+<td>Start and warm up</td>
+<td>60 s</td>
+<td>15 s</td>
+<td>Save the prepared engine state and reuse it</td>
+</tr>
+<tr>
+<td>Test prompt, join the router</td>
+<td>5 s</td>
+<td>5 s</td>
+<td>Never skip this one</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td><strong>over 2 minutes</strong></td>
+<td><strong>about 30 s</strong></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>The better times are goals that you must test. They are not promises. But the order is important: first remove whole steps, then make the others faster. A faster swarm would not help here at all. The best copy is the one that was made yesterday.</p>
+<div class="live"><h4>The interviewer pushes on the spares</h4><div class="tn i"><b>Interviewer</b><p>Spare GPU servers that do nothing? That is very expensive.</p></div><div class="tn y"><b>You</b><p>They are not idle. They do batch work or training that can stop within seconds. Only 500 GB on the disk is reserved. Compared with the GPUs, that costs almost nothing.</p></div><div class="tn i"><b>Interviewer</b><p>And if I have 10 models?</p></div><div class="tn y"><b>You</b><p>Then each spare server needs 5 TB to be ready for all of them. Normal server disks have that. If not, I would put the 3 models with the most sudden traffic on all spare servers, and the others on only a few.</p></div><div class="tn n"><b>What just happened</b><p>The first objection was about money, and the answer changed what "spare" means.</p></div></div>
+<h2>14. Deep dive: switching safely</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<p><strong>The problem.</strong> A perfect copy of a bad model is still a disaster, and now it is on 1,000 servers.</p>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 661 87" style="width:661px" role="img" aria-label="The rollout. Click a box."><defs><marker id="mkcaseweights3" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M154.0 27.5H183.0" marker-end="url(#mkcaseweights3)"/><path class="ed" d="M265.0 27.5H294.0" marker-end="url(#mkcaseweights3)"/><path class="ed" d="M381.7 27.5H410.7" marker-end="url(#mkcaseweights3)"/><path class="ed" d="M521.2 27.5H550.2" marker-end="url(#mkcaseweights3)"/><path class="ed" d="M224.5 53.0V71.0H77.0V56.0" marker-end="url(#mkcaseweights3)"/><g class="nd n-bx" data-t="Everywhere, unused" data-d="All servers have version 42 on disk. All still serve 41."><rect x="2.0" y="2.0" width="150.0" height="51" rx="9"/><text class="nt" x="77.0" y="24.0" text-anchor="middle">Everywhere, unused</text><text class="ns" x="77.0" y="39.0" text-anchor="middle">fetched, checked</text></g><g class="nd n-b" data-t="1%" data-d="Real traffic, for 30 minutes. Compare errors, speed, and answers to a fixed set of prompts with version 41."><rect x="186.0" y="2.0" width="77.0" height="51" rx="9"/><text class="nt" x="224.5" y="24.0" text-anchor="middle">1%</text><text class="ns" x="224.5" y="39.0" text-anchor="middle">10 servers</text></g><g class="nd n-a" data-t="10%" data-d="Long enough to see the busy hour."><rect x="297.0" y="2.0" width="82.7" height="51" rx="9"/><text class="nt" x="338.4" y="24.0" text-anchor="middle">10%</text><text class="ns" x="338.4" y="39.0" text-anchor="middle">100 servers</text></g><g class="nd n-t" data-t="100%" data-d="Each group finishes its open requests before switching, so capacity falls by 5% at most."><rect x="413.7" y="2.0" width="105.5" height="51" rx="9"/><text class="nt" x="466.4" y="24.0" text-anchor="middle">100%</text><text class="ns" x="466.4" y="39.0" text-anchor="middle">in groups of 5%</text></g><g class="nd n-r" data-t="Keep 41" data-d="Going back means loading from the local disk, about two minutes per group, with no copying."><rect x="553.2" y="2.0" width="105.5" height="51" rx="9"/><text class="nt" x="606.0" y="24.0" text-anchor="middle">Keep 41</text><text class="ns" x="606.0" y="39.0" text-anchor="middle">on disk, 7 days</text></g><text class="el" x="150.8" y="74.5" text-anchor="middle">any check fails, return to 41</text></svg></div><figcaption>The rollout. Click a box.</figcaption></figure>
+<h3>A release that went wrong, and what each protection did</h3>
+<div class="story"><h4>Version 42 answers in the wrong language</h4><p>The new model is better in all English tests. In production it sometimes answers Hindi questions in English.</p></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Time</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>09:00</td>
+<td>All 1,000 servers have version 42 on disk. All of them still use 41</td>
+</tr>
+<tr>
+<td>10:00</td>
+<td>10 servers switch. Speed and error rate are normal</td>
+</tr>
+<tr>
+<td>10:20</td>
+<td>The fixed test prompts look fine. They are all in English, which is the real mistake</td>
+</tr>
+<tr>
+<td>10:30</td>
+<td>100 servers switch</td>
+</tr>
+<tr>
+<td>11:15</td>
+<td>An online measure moves: users repeat their question 3 times more often, but only in Hindi</td>
+</tr>
+<tr>
+<td>11:20</td>
+<td>The controller stops the release and sends these 110 servers back to 41</td>
+</tr>
+<tr>
+<td>11:26</td>
+<td>All servers use 41 again. About 11% of the users saw the problem, for less than an hour</td>
+</tr>
+</tbody>
+</table>
+<p>Three lessons. The slow release kept the damage small. The measure <em>per language</em> showed the problem, because the total average hardly changed. And now the test prompts get a Hindi part, so this mistake cannot pass again.</p>
+<h3>How long does a switch of all servers take?</h3>
+<pre data-lang="text" data-file="Groups of 5%, 50 servers each"><code>Finish open requests    up to 60 s       (long answers are still being written)
+Load from disk          25 s
+Warm up, test prompt    40 s
+One group               about 2 minutes
+20 groups, one by one   about 40 minutes</code></pre>
+<p>During the switch, 5% of the capacity is missing. So do it when there is less traffic. In an emergency, go back in groups of 20%. That takes about 10 minutes and costs more capacity. But when the answers are wrong, that is acceptable.</p>
+<ul>
+<li><strong>Never change the meaning of a name.</strong> Version 42 always means the same bytes. "Latest" is only a pointer.</li>
+<li><strong>Keep conversations on one version.</strong> A user who changes version in the middle of a chat may notice a change in style. The router sends a conversation to one version until it ends.</li>
+<li><strong>Plan the disk.</strong> Two versions are 1 TB. Delete a version only when no server uses it and the time to go back has passed.</li>
+</ul>
+<p><strong>Can we send only the changes?</strong> After a new training run, no. Almost every number is different. For a <button type="button" class="tm" data-n="LoRA" data-x="A small set of extra weights that changes a model&#x27;s behaviour. Many of them can share one base model.">LoRA adapter</button>, yes: you send only the adapter, often under 1 GB, and you do not need any of this. For a small change in the settings, most chunks stay the same. They have the same hash, so they are skipped automatically.</p>
+<section class="xtra"><h2>15. Failures and security</h2>
+<div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>What fails</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A server crashes in the middle</td>
+<td>Others take over. After the restart it continues with the missing chunks</td>
+</tr>
+<tr>
+<td>The tracker is down</td>
+<td>Agents keep the peers they know. New agents fall back to storage, with a limit so that they do not overload it</td>
+</tr>
+<tr>
+<td>A peer sends damaged data</td>
+<td>The hash finds it. After 3 bad chunks the peer is avoided and reported</td>
+</tr>
+<tr>
+<td>5% of the servers are very slow</td>
+<td>Switch the other 95%. Do not wait for the last server</td>
+</tr>
+<tr>
+<td>Storage is down</td>
+<td>The swarm continues if one full copy exists among the servers. So let seeds finish first</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The weights are among the most valuable files of an AI lab.</strong> Encrypt the traffic between servers. Only servers that can prove who they are may join the swarm. Sign the manifest, and check the signature on every server. Hashes alone are not enough, because an attacker could change the manifest too. Record who reads which version, and raise an alarm if an unknown machine asks for chunks.</p>
+</section><section class="xtra"><h2>16. Deep dive: small changes and many versions</h2>
+<div class="lvl extra">Extra depth<span>about 3 min to say</span></div>
+<p>Not every release is 500 new gigabytes.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What changed</th>
+<th>What to send</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>New training run</td>
+<td>Everything</td>
+<td>Almost every number differs, so comparing helps nothing</td>
+</tr>
+<tr>
+<td>A fine-tuned add-on (LoRA adapter)</td>
+<td>The adapter, often under 1 GB</td>
+<td>Direct download, no swarm. Load it beside the running model</td>
+</tr>
+<tr>
+<td>Tokenizer or settings</td>
+<td>A few MB</td>
+<td>New manifest. All old chunks have the same hash and are kept</td>
+</tr>
+<tr>
+<td>Same model in 8 bits</td>
+<td>250 GB</td>
+<td>It is a new model for this system, with its own version and its own quality test</td>
+</tr>
+</tbody>
+</table>
+<p><strong>When the disk is full.</strong> A server holds the current version, the last one, and maybe the next one. That is 1.5 TB. Before a new copy, the agent deletes versions that nobody needs: not running, not the last good one, not planned. If there is nothing to delete, it does not copy, and says why. It must never delete the last good version to make room.</p>
+</section><section class="xtra"><h2>17. Deep dive: protecting the weights</h2>
+<div class="lvl extra">Extra depth<span>about 3 min to say</span></div>
+<p>For a lab, this file is worth more than the building it sits in. Think like a thief:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Attack</th>
+<th>Defence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Join the swarm with a foreign machine and collect chunks</td>
+<td>Each agent proves its identity with a short-lived certificate. Partners reject everyone else</td>
+</tr>
+<tr>
+<td>Listen on the network</td>
+<td>Encrypt between servers. It costs some CPU time, so check it at full speed</td>
+</tr>
+<tr>
+<td>Take a disk out of a server</td>
+<td>Encrypt the disk. The key comes from a central service after the start and is not on the machine</td>
+</tr>
+<tr>
+<td>An employee copies the model from storage</td>
+<td>Reading needs a reason and a second person. Every read is recorded, and an unusual amount raises an alarm</td>
+</tr>
+<tr>
+<td>Change the model</td>
+<td>Signed manifest. The signing key is in special hardware, and only the release job may use it</td>
+</tr>
+<tr>
+<td>Send it out slowly</td>
+<td>GPU servers have no way to the internet. Outgoing traffic is limited and watched</td>
+</tr>
+</tbody>
+</table>
+<p>Mention one disadvantage. In a swarm, 1,000 machines can give away the weights, not just one. So the servers must check each other's identity from the first day. You cannot add this later.</p>
+</section><h2>18. Your turn: review this design</h2>
+<div class="lvl must">Must know<span>about 10 min to say</span></div>
+<p>I wrote the proposal below for practice, with eight problems in it. Find them, sort them by damage, then open the answers.</p>
+<pre data-lang="text" data-file="Design proposal: model distribution v1"><code> 1.  The new model is uploaded to  s3://models/assistant/latest/ .
+ 2.  All 1,000 servers check this path every minute and download when it changes.
+ 3.  Each server downloads the 100 files one after another.
+ 4.  If a download fails, the server deletes the file and starts again.
+ 5.  After the download, the size of each file is checked.
+ 6.  Files are written directly to the folder from which the engine loads.
+ 7.  When a server is finished, it restarts its engine with the new model.
+ 8.  The old model is deleted first, to make room.</code></pre>
+<details class="qa"><summary><span>Line 1: what is wrong with &quot;latest&quot;?</span></summary><div><p>The same name means different files on different days. Two servers that download one minute apart can have different models. If an answer is strange, nobody can say which model wrote it. And during the upload, a server may even get a mixture of old and new files. Use a version number that never changes its meaning, and a signed list of the files.</p></div></details>
+<details class="qa"><summary><span>Line 2: what happens in the first minute?</span></summary><div><p>All 1,000 servers start at the same time and want 500 TB. The storage gives 100 GB per second. So it takes at least 83 minutes. There is a second problem: nobody <em>decided</em> to release this model. Everybody who can write to this path controls all servers.</p></div></details>
+<details class="qa"><summary><span>Line 3: why is this slow even with free storage?</span></summary><div><p>A single connection gives perhaps a few hundred MB per second, far below the 12.5 GB/s of the network card. Fetch many parts in parallel.</p></div></details>
+<details class="qa"><summary><span>Line 4: how likely is it that 500 GB arrive without one error?</span></summary><div><p>Not likely. If one connection breaks, a file of 5 GB starts again from the beginning. On a bad network it may never finish. Continue from the last good chunk.</p></div></details>
+<details class="qa"><summary><span>Line 5: what does the size not tell you?</span></summary><div><p>If the content is right. A damaged file can have the correct size. Then the model loads and writes nonsense, or worse, answers that are almost right. Compare hashes.</p></div></details>
+<details class="qa"><summary><span>Line 6: when does the engine load half a model?</span></summary><div><p>When it restarts for any other reason during the download. Write to a temporary name, flush to disk, and rename at the end.</p></div></details>
+<details class="qa"><summary><span>Line 7: what do the users see?</span></summary><div><p>All servers finish at about the same time, so most of them restart together. Then almost nobody is left to answer. And all users get the new model without any test. <strong>This is the worst line.</strong> Copy first, and switch later in small groups.</p></div></details>
+<details class="qa"><summary><span>Line 8: when will you regret this?</span></summary><div><p>When the new model is bad. To go back, you must download again, and that takes another 83 minutes. Keep the old version until you are sure about the new one.</p></div></details>
+<div class="say"><h4>How to give this review</h4><p>"For a few servers, a download from storage is a good first version. Before we use it for all servers, I would change three things. Line 7 restarts all servers at once with a model that nobody has tested. Line 8 deletes the old model, so we cannot go back. And line 5 does not find a damaged file. After that, we can talk about speed. With 1,000 servers, line 2 needs at least 83 minutes. The servers could help each other."</p></div>
+<h2>19. Decision log</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choice</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Way to copy</td>
+<td>Swarm of chunks</td>
+<td>Uses the servers' own upload speed, survives failures</td>
+<td>Under about 100 servers: rack caches</td>
+</tr>
+<tr>
+<td>Chunk size</td>
+<td>64 MB</td>
+<td>Helps others after 5 ms, few enough to track</td>
+<td>Very small or very slow networks</td>
+</tr>
+<tr>
+<td>Order</td>
+<td>Rarest first, last chunks asked twice</td>
+<td>Every server always has something to offer</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Peers</td>
+<td>Mostly the same rack</td>
+<td>The uplink would add almost 2 minutes</td>
+<td>A network without weak uplinks</td>
+</tr>
+<tr>
+<td>Checks</td>
+<td>Hash per chunk, signed manifest, test after loading</td>
+<td>Finds damage, attack and wrong settings</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Release</td>
+<td>Copy everywhere, then switch in groups of 5%</td>
+<td>Risk only in the short step</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Going back</td>
+<td>Old version stays 7 days</td>
+<td>About two minutes per group, no copying</td>
+<td>Disks too small for two versions</td>
+</tr>
+</tbody>
+</table>
+<section class="xtra"><h2>20. Rolling it out</h2>
+<div class="lvl extra">Extra depth<span>about 1 min to say</span></div>
+<ol class="walk">
+<li><strong>Correct first.</strong> Signed manifest, hashes, continue after a crash, direct download. This is already useful.</li>
+<li><strong>Then the controlled switch</strong>, with going back tested every month.</li>
+<li><strong>Then the swarm</strong>, first on 40 servers in one rack, with a speed limit.</li>
+<li><strong>Then speed.</strong> Rack-aware peers, loading from memory, weights ready on spare servers.</li>
+</ol>
+<p>The order is on purpose. A slow correct release is an inconvenience. A fast wrong one is an incident.</p>
+</section><h2>21. The 45 minutes on this question</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Minutes</th>
+<th>On the board</th>
+<th>Aloud</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 to 5</td>
+<td>Sizes and speeds</td>
+<td>"Is this a planned release or a spike?"</td>
+</tr>
+<tr>
+<td>5 to 10</td>
+<td>40 s, 83 min</td>
+<td>"The source is the problem, and the receivers have spare upload"</td>
+</tr>
+<tr>
+<td>10 to 18</td>
+<td>Star, tree, chain, swarm with times</td>
+<td>"Chunks let a server help after 5 milliseconds"</td>
+</tr>
+<tr>
+<td>18 to 33</td>
+<td>Chunk order, racks, crash recovery</td>
+<td>Numbers for the rack uplink</td>
+</tr>
+<tr>
+<td>33 to 40</td>
+<td>Copy, 1%, 10%, all, back</td>
+<td>"Copying is not releasing"</td>
+</tr>
+<tr>
+<td>40 to 45</td>
+<td>Decision log</td>
+<td>"For 20 servers I would build none of this"</td>
+</tr>
+</tbody>
+</table>
+<section class="xtra"><h2>22. Follow-up questions</h2>
+<div class="lvl extra">Extra depth<span>about 6 min to say</span></div>
+<details class="qa"><summary><span>500 GB in 40 seconds needs a full 100 Gb/s. What if you measure only 40?</span></summary><div><p>Test each step alone to find the slow one: the network between two servers, writing to disk, and hashing. Hashing is often a surprise. One CPU core can hash about 1 to 2 GB per second, so for 12.5 GB per second you need about 10 cores. Then check the number of connections. One TCP connection rarely fills a 100-gigabit network.</p></div></details>
+<details class="qa"><summary><span>Would you use this for a 5 GB model and 20 servers?</span></summary><div><p>No. That is only 100 GB in total. The storage needs one second for it, or 20 seconds if it is much slower. A direct download with a second try is enough. The swarm is only worth the effort when the total is very large, here from tens of terabytes.</p></div></details>
+<details class="qa"><summary><span>Why not a shared network disk that all servers mount?</span></summary><div><p>It only moves the problem. Now 1,000 servers read 500 TB from one system. And if this system fails, all servers fail. For a small group it is a good and simple choice. For a large one, use local disks and let the servers share.</p></div></details>
+<details class="qa"><summary><span>New servers join all day during automatic scaling. Does the design still work?</span></summary><div><p>Yes, and this case is easier. A new server finds many others in its rack that already have everything. So it copies at full speed, in about 40 seconds. Even better: keep the current version on the disks of all spare servers. Then a new one only has to load it.</p></div></details>
+<details class="qa"><summary><span>How do you know that all 1,000 servers run the right version?</span></summary><div><p>Each server reports which version it has really <em>loaded</em>, not only downloaded. The controller compares this with the plan every minute. Also, every hour each server answers a few fixed prompts at temperature 0, and we compare the answers. This finds broken memory and wrong settings. A file hash cannot find those.</p></div></details>
+<details class="qa"><summary><span>Servers are in three regions, with slow links between them. What changes?</span></summary><div><p>Treat each region like one very large rack. Send each chunk to a region once or twice, and copy it there from server to server. Copy to all regions first. Then switch one region after the other. So a bad version never reaches all users at once.</p></div></details>
+</section><section class="xtra"><h2>23. How answers differ by level</h2>
+<div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Topic</th>
+<th>Mid-level</th>
+<th>Senior</th>
+<th>Staff</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Start</td>
+<td>Goes straight to a design</td>
+<td>Works out 40 s first and measures every idea against it</td>
+<td>Also finds the disk and the uplink as next limits</td>
+</tr>
+<tr>
+<td>Copying</td>
+<td>A cache in front of storage, or a tree</td>
+<td>Swarm with chunks, rarest first</td>
+<td>Rack-aware, protects live traffic, knows when it is too much</td>
+</tr>
+<tr>
+<td>Correctness</td>
+<td>A hash at the end</td>
+<td>A hash per chunk, continue after a crash, atomic rename</td>
+<td>Signed manifest, checks on the loaded model</td>
+</tr>
+<tr>
+<td>Rollout</td>
+<td>Restart all servers</td>
+<td>Fetch apart from switch, small groups</td>
+<td>Going back in minutes, conversations stay on one version</td>
+</tr>
+</tbody>
+</table>
+<div class="keys"><h4>Remember these five</h4><ul>
+<li>State the lower bound first: file size divided by one server's network speed.</li>
+<li>Chunks let a server help others after milliseconds, not after the whole file.</li>
+<li>Rarest first keeps everyone useful to everyone.</li>
+<li>Fetch early and everywhere. Switch late and slowly.</li>
+<li>A copy is finished when the <em>loaded</em> model gives the right answers.</li>
+</ul></div>
+<ol class="refs">
+<li>Uber, "Kraken", an open-source system that shares container images between servers in the same way as BitTorrent. In production since 2018, Uber reports a peak of 20,000 files of 100 MB to 1 GB distributed in under 30 seconds. The lesson: swarms work inside data centers and not only for home users. <a target="_blank" rel="noopener" href="https://github.com/uber/kraken">Repository</a></li>
+<li>Fu et al., "ServerlessLLM", OSDI 2024. The authors studied how to start a model quickly from local storage. They designed a file format that is read in order, in large chunks, straight into GPU memory. For a 70B model, loading was 8.2 times faster than PyTorch and 4.7 times faster than safetensors as normally used. The lesson: loading speed depends on the reading method, not only on the disk. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2401.14351">Paper</a></li>
+</ol></section>

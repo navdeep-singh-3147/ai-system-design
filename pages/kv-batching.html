@@ -1,0 +1,297 @@
+<header class="ph"><div class="eb">Concepts: serving</div><h1>KV cache and batching</h1><p class="lead">How one machine can serve almost a hundred people at the same time, and what happens when it runs out of space.</p><div class="meta"><span>1 simulator</span></div></header>
+<h2>The question behind this page</h2>
+<p>Imagine one user has a whole machine with four GPUs. The answer comes fast, about 85 tokens per second. But the machine costs $10 an hour, for one person. Nobody can pay for that. So many users must share the same machine. This page explains how that works, and where it stops working.</p>
+<div id="lvUI"></div>
+
+<h2>Why sharing is almost free</h2>
+<div class="lvl must">Must know</div>
+<p>To write the next word, the GPU must read the whole model from its memory. The good news is that it does this only <strong>once per step</strong>, for everybody together. With one user or with fifty, the model is read once. Each extra user adds only a small amount: their own <button type="button" class="tm" data-n="KV cache" data-x="The stored keys and values of all earlier tokens. It saves reading them again at each step, and it grows with the text.">KV cache</button>, which holds the notes about their text.</p>
+<pre data-lang="text" data-file="Example: one decode step, 2,000 tokens held per user"><code>Users    Weights    KV read    Step time    Each user gets    Replica total
+1        70 GB      0.7 GB     11.8 ms      85 tokens/s          85 tokens/s
+32       70 GB       21 GB     14.3 ms      70 tokens/s       2,235 tokens/s
+96       70 GB       63 GB     19.5 ms      51 tokens/s       4,915 tokens/s</code></pre>
+<p>Compare the first and the last row. With 96 users, each person gets their words 40% slower. But the machine produces 58 times more words in total. That is a very good deal.</p>
+<div class="w"><header>Batch size simulator<small>70B model, 8-bit weights, 4 × H100</small></header><div class="wb" id="batchSim"></div></div>
+
+<h2>Static and continuous batching</h2>
+<div class="lvl must">Must know</div>
+<p>The simple way is called <strong>static batching</strong>. You collect 16 requests, start them together, and wait until all 16 are finished. The problem: some answers are short and some are long. If one answer has 400 tokens, the other 15 places stay empty until it is done.</p>
+<p><strong><button type="button" class="tm" data-n="continuous batching" data-x="The batch is decided again after every token. A finished request leaves at once and a waiting one takes its place.">Continuous batching</button></strong> is better. After <em>every</em> word, the system looks again. Is somebody finished? Then the place is free, and the next person in the queue takes it immediately.</p>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 607 87" style="width:607px" role="img" aria-label="The loop that runs before every decode step. Click a box."><defs><marker id="mkkvbatching1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M103.8 27.5H132.8" marker-end="url(#mkkvbatching1)"/><path class="ed" d="M266.8 27.5H295.8" marker-end="url(#mkkvbatching1)"/><path class="ed" d="M415.8 27.5H444.8" marker-end="url(#mkkvbatching1)"/><path class="ed" d="M526.2 53.0V71.0H51.9V56.0" marker-end="url(#mkkvbatching1)"/><g class="nd n-b" data-t="Step ends" data-d="Every active stream has one new token. This happens about 50 times a second."><rect x="2.0" y="2.0" width="99.8" height="51" rx="9"/><text class="nt" x="51.9" y="24.0" text-anchor="middle">Step ends</text><text class="ns" x="51.9" y="39.0" text-anchor="middle">one token each</text></g><g class="nd n-t" data-t="Remove finished" data-d="End token, length limit, or the user disconnected. Their memory is free immediately."><rect x="135.8" y="2.0" width="129.0" height="51" rx="9"/><text class="nt" x="200.3" y="24.0" text-anchor="middle">Remove finished</text><text class="ns" x="200.3" y="39.0" text-anchor="middle">free their KV</text></g><g class="nd n-a" data-t="Admit waiting" data-d="Take the next request from the queue only if its prompt fits in free KV memory, with some reserve for growth."><rect x="298.8" y="2.0" width="115.0" height="51" rx="9"/><text class="nt" x="356.3" y="24.0" text-anchor="middle">Admit waiting</text><text class="ns" x="356.3" y="39.0" text-anchor="middle">if memory allows</text></g><g class="nd n-r" data-t="Run a mixed step" data-d="All active streams decode one token. Any spare time in the step is used to read part of a new prompt."><rect x="447.8" y="2.0" width="156.8" height="51" rx="9"/><text class="nt" x="526.2" y="24.0" text-anchor="middle">Run a mixed step</text><text class="ns" x="526.2" y="39.0" text-anchor="middle">decode + a prefill chunk</text></g><text class="el" x="289.1" y="74.5" text-anchor="middle">repeat</text></svg></div><figcaption>The loop that runs before every decode step. Click a box.</figcaption></figure>
+<p>A simulation with 400 requests and 16 slots, where answers are 20 to 400 tokens long:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Method</th>
+<th>Steps needed</th>
+<th>Slots doing useful work</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Static</td>
+<td>10,000</td>
+<td>32%</td>
+</tr>
+<tr>
+<td>Continuous</td>
+<td>3,420</td>
+<td>93%</td>
+</tr>
+</tbody>
+</table>
+<p>In this example continuous batching finishes the same work in a third of the steps. The gain grows when answer lengths vary more.</p>
+<h3>Follow four users through the batch</h3>
+<p>A tiny replica with 3 slots. Each cell is one <button type="button" class="tm" data-n="decode" data-x="The model writes the output, one token per step. Each step reads all the weights, so it is limited by memory speed.">decode</button> step, about 20 ms.</p>
+<pre data-lang="text" data-file="Continuous batching, step by step"><code>Step        1    2    3    4    5    6    7    8
+Slot 1    Asha Asha Asha Dev  Dev  Dev  Dev  Dev   Asha: 3 tokens. Then Dev
+Slot 2    Ravi Ravi Ravi Ravi Ravi Ravi Ravi Ravi   a long recipe
+Slot 3    Tara Tara   .    .    .                  2 tokens, then empty
+
+Dev arrives in step 3.
+Continuous batching: Dev starts at step 4, less than 20 ms after he arrives.
+Static batching: Dev starts at step 9, after Ravi's recipe. With a real recipe that is 10 seconds.</code></pre>
+<p>Between two steps the engine has only a few milliseconds to do all of this:</p>
+<ol class="walk">
+<li>Read the chosen token of each stream. If it is the end token, mark the stream as finished.</li>
+<li>Send the tokens to the stream buffer. Never wait for a client here.</li>
+<li>Free the pages of finished and cancelled streams.</li>
+<li>Look at the waiting line: does the next request fit in the free pages, with the reserve?</li>
+<li>If yes, give it pages and plan its first prompt chunk.</li>
+<li>Start the next step.</li>
+</ol>
+<p>If step 4 is slow, all 96 streams wait. That is why routing, fairness and limits belong in front of the engine, and only this small decision belongs inside.</p>
+<div class="live"><h4>The interviewer pushes on batching</h4><div class="tn i"><b>Interviewer</b><p>You say a request joins within 20 ms. But it has not been read yet. How can it join a decode step?</p></div><div class="tn y"><b>You</b><p>It does not decode yet. It joins as a <button type="button" class="tm" data-n="prefill" data-x="The model reads the whole prompt in one pass, before the first output token. Limited by calculation speed.">prefill</button> chunk. The step then does two things: one token for each active stream, and up to 512 prompt tokens for the new one. After its last chunk it produces its first token and becomes an ordinary stream.</p></div><div class="tn i"><b>Interviewer</b><p>Then the step takes longer. Who pays?</p></div><div class="tn y"><b>You</b><p>Everyone who is active. About 20 ms becomes 43 while a chunk is read. That is inside our 50 ms target, and the target is what sets the chunk size.</p></div><div class="tn i"><b>Interviewer</b><p>What if ten long prompts arrive together?</p></div><div class="tn y"><b>You</b><p>They share the chunk budget, 512 tokens per step in total, not each. Active users are protected, and the ten newcomers wait longer. If that happens often, we have too little prefill capacity, and no chunk size will fix it.</p></div><div class="tn n"><b>What just happened</b><p>Each answer says who benefits and who pays. The last one also says when the trick stops working.</p></div></div>
+<h3>How many users are too many?</h3>
+<p>There are two limits. Work out both, and the smaller one wins.</p>
+<pre data-lang="text" data-file="Our replica, 2,150 tokens per user, target 50 ms per token"><code>Limit 1: memory
+  208 GB / 0.705 GB per user                                   = 295 users
+
+Limit 2: speed, while long prompts are being read
+  50 ms - 23 ms for one prompt chunk - 3 ms overhead           = 24 ms for reading memory
+  24 ms x 8 GB per ms = 193 GB, minus 70 GB of weights         = 123 GB of KV cache
+  123 GB / 0.705 GB per user                                   = 174 users</code></pre>
+<p>So the speed limit comes first: about 170 users. We planned with 96, because real chats have different lengths and the GPUs never reach the paper values. Do this calculation in the interview, and then say: "I would start at 96 and raise it step by step, as long as the time per token stays below 50 ms."</p>
+<div class="live"><h4>The interviewer pushes on the batch size</h4><div class="tn i"><b>Interviewer</b><p>You have room for 295 users in memory, and you use 96. That is a waste.</p></div><div class="tn y"><b>You</b><p>Memory is only one of two limits. With 174 users, each step takes 50 ms when a prompt is read at the same time. With 295 users we would miss our target.</p></div><div class="tn i"><b>Interviewer</b><p>And if the customer does not care about speed? A batch job, for example.</p></div><div class="tn y"><b>You</b><p>Then only the memory limit is left. I would fill it almost completely, with a small reserve. Nobody is waiting, so 80 ms per token is fine, and we get more tokens for the same money.</p></div><div class="tn i"><b>Interviewer</b><p>Can both run on the same replica?</p></div><div class="tn y"><b>You</b><p>Yes. The engine takes live users first and fills the free places with batch work. But I would stop the batch work as soon as the time per token comes close to 50 ms.</p></div><div class="tn n"><b>What just happened</b><p>The same machine has different limits for different customers. The candidate asked "who is waiting?" before choosing a number.</p></div></div>
+<h2>Long prompts stop everyone</h2>
+<div class="lvl must">Must know</div>
+<p>Now a new user sends a very long prompt, 16,000 tokens. The GPU needs about 0.7 seconds to read it. If it reads everything in one go, it cannot do anything else in that time. So the other 96 users see their text stop.</p>
+<p>The solution is to cut the long prompt into small pieces, for example 512 tokens each. In every step the GPU reads one piece, <em>and</em> writes one word for everybody else. This is called <strong><button type="button" class="tm" data-n="chunked prefill" data-x="A long prompt is read in pieces, one piece per step, so that other users keep getting their tokens.">chunked prefill</button></strong>. (Prefill means reading the prompt.)</p>
+<pre data-lang="text" data-file="Example: a 16,000-token prompt arrives while 96 users are reading"><code>All at once     every stream freezes for 707 ms, then continues
+Chunks of 512   32 steps, each about 23 ms longer: 20 ms becomes 43 ms per token
+                nobody sees a freeze, and the new user waits about 1.4 s for a first token</code></pre>
+<p>You choose the size of the pieces. Small pieces are good for the people who are already reading their answers. Large pieces are good for the new user, who gets the first word sooner.</p>
+<h3>Which chunk size?</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Chunk</th>
+<th>Extra time per step</th>
+<th>Time per token for the others</th>
+<th>First word of a 16,000-token prompt</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>128 tokens</td>
+<td>6 ms</td>
+<td>26 ms</td>
+<td>3.2 s</td>
+</tr>
+<tr>
+<td><strong>512 tokens</strong></td>
+<td>23 ms</td>
+<td>43 ms</td>
+<td>1.4 s</td>
+</tr>
+<tr>
+<td>2,048 tokens</td>
+<td>91 ms</td>
+<td>111 ms</td>
+<td>0.9 s</td>
+</tr>
+<tr>
+<td>No chunks</td>
+<td>708 ms once</td>
+<td>all others stop</td>
+<td>0.7 s</td>
+</tr>
+</tbody>
+</table>
+<p>We take 512, because it is the largest size here that keeps the others below 50 ms. With a target of 30 ms we would need a smaller chunk, and long prompts would wait longer.</p>
+<div class="alt"><h4>What else you could do</h4><ul>
+<li><strong>Separate GPUs for reading.</strong> The other users are never disturbed, but you need a second group of servers. See <a href="#multi-gpu">Models across many GPUs</a>.</li>
+<li><strong>Change the chunk size with the load.</strong> Few active users: large chunks. Many active users: small ones. This is a good second step, but it is harder to test.</li>
+<li><strong>A limit for the prompt length.</strong> The simplest one. It is honest if your product does not need long texts.</li>
+</ul></div>
+<h2>Where the KV cache lives: pages</h2>
+<div class="lvl must">Must know</div>
+<p>Each user needs some memory for the KV cache. Early systems did not know how long an answer would be. So they kept enough space for the longest possible one. Most of that space was never used.</p>
+<pre data-lang="text" data-file="Example: 208 GB of KV memory, limit 8,192 tokens, real use 2,150 tokens"><code>Reserve the maximum    2.7 GB each     77 users, 26% of the memory really used
+Pages of 16 tokens     0.7 GB each    295 users, almost all of it used</code></pre>
+<p>The better way is to give out memory in small pieces, called pages. A user gets one page, and later one more when the text grows. A table remembers which pages belong to whom. This is called <strong><button type="button" class="tm" data-n="PagedAttention" data-x="The KV cache is stored in small pages, given out as the text grows. This avoids reserved but unused memory.">PagedAttention</button></strong>. It has a second advantage: if two prompts start with the same text, both users can use the same pages. That is the idea behind <a href="#prompt-caching">prompt caching</a>.</p>
+<h3>Follow the pages of two users</h3>
+<p>One page holds 16 tokens, which is 5.2 MB on this model. Asha and Ravi use the same assistant, with 1,500 tokens of instructions.</p>
+<pre data-lang="text" data-file="Page table, after both have asked a question"><code>Pages 1 to 93       instructions             used by Asha and Ravi     count = 2
+Pages 94 to 98      rest + Asha's question   used by Asha              count = 1
+Pages 99 to 103     rest + Ravi's question   used by Ravi              count = 1
+
+Together: 103 pages, 540 MB.   Without sharing: 196 pages, 1,028 MB.</code></pre>
+<ul>
+<li><strong>Asha's answer grows.</strong> Every 16 tokens she gets one new page. The pages need not be neighbours, because the table remembers the order.</li>
+<li><strong>Asha finishes.</strong> Her count on pages 1 to 93 falls from 2 to 1. The pages stay, because Ravi uses them. Pages 94 to 98 have count 0. They are kept as cache for her next question, and are the first to go when memory is needed.</li>
+<li><strong>Someone needs to change a shared page.</strong> This happens when one request produces several answers. The page is copied first, then changed. This is called <button type="button" class="tm" data-n="copy-on-write" data-x="Two requests share a memory page until one of them changes it. Only then is the page copied.">copy-on-write</button>.</li>
+</ul>
+<h2>When memory runs out in the middle</h2>
+<div class="lvl must">Must know</div>
+<p>Every answer gets longer with each word, so each user needs more and more memory. At some moment the memory can be full, in the middle of the work. Then one user must pause and give the memory back.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Choice</th>
+<th>What happens</th>
+<th>Use it when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Recompute</td>
+<td>Drop the KV cache, put the request back in the queue, read prompt and partial answer again later</td>
+<td>Pauses are rare, or the start is still in the prompt cache. Simple, with nothing to manage</td>
+</tr>
+<tr>
+<td>Swap</td>
+<td>Copy the KV cache to CPU memory and bring it back</td>
+<td>Contexts are long, or pauses happen often</td>
+</tr>
+</tbody>
+</table>
+<p>Either way one user sees a pause. If it happens often, admit fewer requests: keep a reserve, for example 10% of the pages.</p>
+<div class="story"><h4>A bad afternoon with a good-looking dashboard</h4><p>A team raises the limit from 96 to 200 streams, because memory was only a third full. Throughput rises for an hour. Then a customer starts to send long contracts. Memory fills, and the engine removes streams to make room. Each removed stream is read again from the start, which creates more work, which keeps memory full. The GPUs are 100% busy and answers per second fall by half.</p></div>
+<p>This is called <strong><button type="button" class="tm" data-n="thrashing" data-x="The system is busy repeating work that it had to throw away, so little gets finished.">thrashing</button></strong>: the machine is busy repeating work. You see it as <em>many prompt tokens read, few answers finished</em>. Stop it by admitting fewer requests, not more. Then set the limit in pages, so that contracts and short questions are counted by what they really hold.</p>
+<h3>Read again, or copy away?</h3>
+<pre data-lang="text" data-file="One paused user, on our replica"><code>Context             Read it again      Copy to CPU memory and back, at 50 GB/s
+   500 tokens          22 ms               7 ms
+ 2,150 tokens          95 ms              28 ms
+16,000 tokens         708 ms             210 ms</code></pre>
+<p>On paper, copying is always faster. Still, many systems read again, for three reasons. The start of the prompt is often still in the cache, so less must be read. Copying needs free CPU memory and must happen on all four GPUs together. And if pauses are rare, the simple way is good enough. If you see pauses every minute, first admit fewer users. Only then think about copying.</p>
+<p><strong>Who has to pause?</strong> The user who came last. That one has the least finished work, and everybody else can continue. Batch work always pauses before live users.</p>
+<h2>Admission: count memory, not requests</h2>
+<div class="lvl must">Must know</div>
+<p>"At most 100 requests per GPU" is a poor rule, because one request can hold 500 tokens and another 100,000.</p>
+<pre data-lang="python" data-file="admission.py (the rule, simplified)"><code>def can_admit(req, free_pages, total_pages, page=16):
+    need    = (req.prompt_tokens - req.cached_tokens) / page     # shared pages cost nothing
+    growth  = req.expected_output / page                         # from past traffic of this customer
+    reserve = 0.10 * total_pages                                 # room for active answers to grow
+    return need + growth &lt;= free_pages - reserve</code></pre>
+<div class="live"><h4>The interviewer pushes on admission</h4><div class="tn i"><b>Interviewer</b><p>Your rule uses the expected length of the answer. You told me nobody knows it.</p></div><div class="tn y"><b>You</b><p>Right, nobody knows it for one request. But I know the past of this customer. If their answers usually have 200 to 400 tokens, I plan with 400 and keep 10% of the pages free.</p></div><div class="tn i"><b>Interviewer</b><p>And when many answers are longer than expected?</p></div><div class="tn y"><b>You</b><p>Then the reserve gets used up, and the newest user has to pause. That is the price of not planning with the maximum. With the maximum I would never pause anybody, but I would serve about a quarter of the users.</p></div><div class="tn i"><b>Interviewer</b><p>So what do you watch?</p></div><div class="tn y"><b>You</b><p>The number of pauses per minute. Zero for days means that I am too careful. More than a few per minute means that I admit too many.</p></div><div class="tn n"><b>What just happened</b><p>A wrong guess is planned for. The candidate knows who pays when it is wrong, and has one number that shows it.</p></div></div>
+<h2>What to measure, and what goes wrong</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>What it means</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Users in the batch far below the limit, and a queue</td>
+<td>Memory is full, or the limit is too low</td>
+<td>Look at the free pages. If many are free, raise the limit</td>
+</tr>
+<tr>
+<td>Time per token rises slowly over the day</td>
+<td>Chats get longer, so more KV cache is read</td>
+<td>Limit or shorten old chats</td>
+</tr>
+<tr>
+<td>Time per token jumps up and down</td>
+<td>Long prompts are read in pieces that are too large</td>
+<td>Use smaller chunks</td>
+</tr>
+<tr>
+<td>Many pauses, few finished answers</td>
+<td>Too many users admitted (thrashing)</td>
+<td>Admit fewer, and keep a larger reserve</td>
+</tr>
+<tr>
+<td>Free pages go down all day and never come back</td>
+<td>A leak: cancelled requests keep their pages</td>
+<td>Restart that replica, then fix the cancel path</td>
+</tr>
+</tbody>
+</table>
+<div class="story"><h4>An invented incident: the replica that forgot to clean up</h4><p>Every evening the replicas become slow, and a restart helps. The team thinks that the traffic is the reason. Then somebody draws the free pages and the active users in one picture. The users go down after dinner. The free pages do not.</p></div>
+<p>The reason: when a user closed the app, the gateway closed the connection but told the engine nothing. The engine wrote until the length limit, and in some cases never freed the pages. The picture that shows it is simple: <strong>pages in use, divided by active users</strong>. This number should stay almost the same all day. Put it on the dashboard before you need it.</p>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Batching</td>
+<td>Continuous</td>
+<td>Places never stay empty</td>
+<td>Almost never</td>
+</tr>
+<tr>
+<td>Long prompts</td>
+<td>Chunks of 512</td>
+<td>Largest size that keeps 50 ms</td>
+<td>The target or the GPU changes</td>
+</tr>
+<tr>
+<td>Memory</td>
+<td>Pages of 16 tokens</td>
+<td>Little waste, and shared starts</td>
+<td>Your engine offers something better</td>
+</tr>
+<tr>
+<td>Admission</td>
+<td>By pages, with a 10% reserve</td>
+<td>Requests have very different sizes</td>
+<td>Many pauses, or none for days</td>
+</tr>
+<tr>
+<td>Memory is full</td>
+<td>The newest user pauses and is read again</td>
+<td>Simple and rare</td>
+<td>Pauses are common, or contexts very long</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"I would use continuous batching, so slots are refilled after every step and short answers never wait for long ones. The KV cache is stored in small pages, so memory is not wasted. Long prompts are read in chunks next to decode, to protect the token speed of active users. I admit requests by free KV memory, not by count."</p></div>
+<div class="warn"><h4>Traps</h4><ul>
+<li><strong>"Bigger batch, always better."</strong> It is, until <button type="button" class="tm" data-n="ITL" data-x="Inter-token latency: the time between two output tokens.">ITL</button> breaks your target or the KV cache is full.</li>
+<li><strong>Confusing the KV cache with a response cache.</strong> The KV cache holds the model's internal state for a prompt. It never returns an old answer.</li>
+<li><strong>Waiting to fill a batch.</strong> With continuous batching there is nothing to wait for. A request joins at the next step, within about 20 ms.</li>
+</ul></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Yu et al., "Orca", OSDI 2022. The authors built a serving system that schedules after each step, not after each batch, and compared it with NVIDIA FasterTransformer on a 175B-parameter model. At the same latency it reached 36.9 times the throughput. The lesson: the scheduling rule matters more than faster calculation. <a target="_blank" rel="noopener" href="https://www.usenix.org/conference/osdi22/presentation/yu">Paper</a></li>
+<li>Kwon et al., "Efficient Memory Management for LLM Serving with PagedAttention", SOSP 2023. This is the paper behind vLLM. The authors stored the KV cache in pages and compared with FasterTransformer and Orca. Throughput was 2 to 4 times higher at the same latency, with more gain for long sequences and large models. The lesson: wasted memory was limiting the batch size. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2309.06180">Paper</a></li>
+<li>Agrawal et al., "Sarathi-Serve", OSDI 2024. The authors split prompts into chunks so that active streams never stop, and measured how much load a system can carry within its latency targets. On Falcon-180B split over several GPUs, capacity rose up to 5.6 times. The lesson: the freeze caused by long prompts is a real capacity limit. <a target="_blank" rel="noopener" href="https://www.usenix.org/conference/osdi24/presentation/agrawal">Paper</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<p>Each statement sounds right, and is easy to say under pressure. Find the problem before you open it.</p>
+<details class="qa"><summary><span>&quot;The KV cache is only 40% full, so we can admit twice as many users.&quot;</span></summary><div><p>Memory is one limit, token speed is the other. With twice the users each step reads more, and the time per token may pass its target long before the memory is full.</p></div></details>
+<details class="qa"><summary><span>&quot;Continuous batching makes each request faster.&quot;</span></summary><div><p>It makes <em>waiting</em> shorter and the GPU fuller. A single request that is already running usually gets slightly slower, because it shares the step.</p></div></details>
+<details class="qa"><summary><span>&quot;If memory runs out, we return an error to the user.&quot;</span></summary><div><p>The engine can pause a stream and read it again later, or move its cache to CPU memory. The user sees a short pause. An error is the last resort.</p></div></details>
+<details class="qa"><summary><span>&quot;We set the maximum to 100 users per GPU, as in the blog post.&quot;</span></summary><div><p>The blog used other prompts. 100 users with 500 tokens hold 16 GB, 100 users with 20,000 hold 655. Limit by pages.</p></div></details>
+<details class="qa"><summary><span>&quot;Copying the KV cache to CPU memory is faster than reading the prompt again, so we always copy.&quot;</span></summary><div><p>Faster for one user, yes. But it needs memory, more code and all GPUs at the same time. If a pause happens once an hour, nobody will notice the difference. First count the pauses.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>What is the KV size per token for an 8B model with 32 layers and 8 KV heads of size 128?</span></summary><div><p>2 x 32 x 8 x 128 x 2 bytes = 131,072 bytes, or 0.13 MB. That is 40% of the 70B model's size, although the model is 9 times smaller. KV size follows layers and heads, not the parameter count.</p></div></details>
+<details class="qa"><summary><span>Throughput is low, but the KV cache is only 30% full. What do you check?</span></summary><div><p>Whether enough requests arrive to fill the slots, whether a "maximum streams" setting is too low, and whether prefill takes most of the time. If prefill takes most of the time, the problem is long prompts that are not in the cache. It is not memory.</p></div></details>
+<details class="qa"><summary><span>&quot;Why not give every user a private GPU at night, when traffic is low?&quot;</span></summary><div><p>At night the batch becomes small by itself, and each user gets faster tokens: 85 per second alone against about 50 in a full batch. But you pay the same for the replica. The better move is to switch off replicas, or fill the empty slots with batch work, and keep the remaining ones reasonably full.</p></div></details>
+<details class="qa"><summary><span>&quot;KV memory is my limit. Give me four ways to fix it, from cheap to expensive.&quot;</span></summary><div><p>First, share more: a stable prompt start costs memory once. Second, shorten what is kept: smaller contexts and output limits. Third, store the KV cache in 8 bits instead of 16, which halves it, after a quality check. Fourth, GPUs with more memory, or a model with fewer KV heads. Say the first two before the hardware.</p></div></details></section>

@@ -1,0 +1,191 @@
+<header class="ph"><div class="eb">Start here</div><h1>Study plan</h1><p class="lead">Four weeks for the pages that are ready now, about one hour a day. Each day ends with something you do, not something you read.</p><div class="meta"></div></header>
+<h2>How to read a page</h2>
+<ol class="walk">
+<li><strong>First time:</strong> press "Must know only". Answer the interviewer's questions before you read the blue answers.</li>
+<li><strong>Same day:</strong> close the page and write down the three things you would say about it.</li>
+<li><strong>Three days later:</strong> do only the exercise, "Spot the mistake" or the live interview.</li>
+<li><strong>"Everything"</strong> comes when the rest is easy.</li>
+</ol>
+<h2>Weeks 1 and 2: concepts</h2>
+<table class="stack">
+<thead>
+<tr>
+<th>Day</th>
+<th>Read</th>
+<th>Then do this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="#answer-method">How to answer</a></td>
+<td>Say the 45-minute plan from memory</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="#llm-basics">How LLMs generate text</a></td>
+<td>Explain <button type="button" class="tm" data-n="prefill" data-x="The model reads the whole prompt in one pass, before the first output token. Limited by calculation speed.">prefill</button> and <button type="button" class="tm" data-n="decode" data-x="The model writes the output, one token per step. Each step reads all the weights, so it is limited by memory speed.">decode</button> aloud in one minute</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="#capacity">GPU and capacity math</a>, up to "How wrong can the answer be?"</td>
+<td>Size a service for 200 requests per second, 4,000 tokens in, 500 out</td>
+</tr>
+<tr>
+<td>4</td>
+<td>GPU and capacity math, the rest</td>
+<td>Compare H100 and H200 for a service with 500 tokens in and 1,000 out</td>
+</tr>
+<tr>
+<td>5</td>
+<td><a href="#kv-batching">KV cache and batching</a></td>
+<td>Work out both limits for 6,000 tokens per user</td>
+</tr>
+<tr>
+<td>6</td>
+<td><a href="#latency-cost">Latency and cost</a></td>
+<td>Tell the story of the growing queue, with numbers</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Nothing new</td>
+<td>"Spot the mistake" on the first five pages</td>
+</tr>
+<tr>
+<td>8</td>
+<td><a href="#prompt-caching">Prompt caching</a>, up to "Keeping more than fits"</td>
+<td>Take a prompt from your own work and put it in the best order</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Prompt caching, the rest</td>
+<td>Calculate how long the cache remembers with half the traffic</td>
+</tr>
+<tr>
+<td>10</td>
+<td><a href="#multi-gpu">Models across many GPUs</a></td>
+<td>Do the 405B example again with 100 requests per second</td>
+</tr>
+<tr>
+<td>11</td>
+<td><a href="#streaming">Streaming</a></td>
+<td>Draw the way of a token and the way of a stop</td>
+</tr>
+<tr>
+<td>12</td>
+<td><a href="#smaller-faster">Smaller and faster models</a>, tricks 1 and 2</td>
+<td>Explain why 4 bits can need more GPUs than 8</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Smaller and faster models, tricks 3 and 4</td>
+<td>Write a format for one of your own tasks, with "unknown" in it</td>
+</tr>
+<tr>
+<td>14</td>
+<td>Nothing new</td>
+<td>"Spot the mistake" on the last four pages</td>
+</tr>
+</tbody>
+</table>
+<h2>Week 3: the inference API, then GPU scheduling</h2>
+<table class="stack">
+<thead>
+<tr>
+<th>Day</th>
+<th>Read</th>
+<th>Then do this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>15</td>
+<td><a href="#case-inference">Case 1</a>, only the live interview</td>
+<td>Mark honestly what you missed</td>
+</tr>
+<tr>
+<td>16</td>
+<td>Case 1, up to "One request, start to finish"</td>
+<td>Draw the architecture from memory</td>
+</tr>
+<tr>
+<td>17</td>
+<td>Case 1, the deep dives</td>
+<td>Tell the cricket evening minute by minute</td>
+</tr>
+<tr>
+<td>18</td>
+<td>Case 1, the design review</td>
+<td>Give the review aloud in two minutes</td>
+</tr>
+<tr>
+<td>19</td>
+<td><a href="#case-gpu-scheduler">Case 4</a>, live interview, then up to "All or nothing"</td>
+<td>Explain who pays for a reservation</td>
+</tr>
+<tr>
+<td>20</td>
+<td>Case 4, the rest</td>
+<td>Its design review</td>
+</tr>
+<tr>
+<td>21</td>
+<td>Nothing new</td>
+<td>Case 1 in 45 minutes with a timer. Record yourself</td>
+</tr>
+</tbody>
+</table>
+<h2>Week 4: model weights, then full rounds</h2>
+<table class="stack">
+<thead>
+<tr>
+<th>Day</th>
+<th>Read</th>
+<th>Then do this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>22</td>
+<td><a href="#case-weights">Case 6</a>, live interview, then up to "Architecture"</td>
+<td>Work out the 40 seconds, and the 83 minutes</td>
+</tr>
+<tr>
+<td>23</td>
+<td>Case 6, the rest</td>
+<td>Its design review</td>
+</tr>
+<tr>
+<td>24</td>
+<td><a href="#coding-practice">Coding round practice</a>, only if you have a coding round</td>
+<td>Write the batcher in 35 minutes</td>
+</tr>
+<tr>
+<td>25</td>
+<td>Extra depth in your weakest case</td>
+<td>The follow-up questions of that case</td>
+</tr>
+<tr>
+<td>26</td>
+<td>-</td>
+<td>Case 4 in 45 minutes</td>
+</tr>
+<tr>
+<td>27</td>
+<td>-</td>
+<td>Case 6 in 45 minutes</td>
+</tr>
+<tr>
+<td>28</td>
+<td>-</td>
+<td>All three: ten minutes each, only the math and the hardest deep dive</td>
+</tr>
+</tbody>
+</table>
+<h2>How to know that you are ready</h2>
+<ul>
+<li>You can start any of the three cases without notes and reach the first deep dive within 18 minutes.</li>
+<li>For each choice you can say what you gave up.</li>
+<li>You can answer "why?" three times in a row on batching, routing and failure.</li>
+<li>When you do not know a number, you say how you would measure it.</li>
+</ul>
