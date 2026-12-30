@@ -241,7 +241,7 @@ Three rules keep judges honest:
 
 ### How a judge gets its card
 @steps
-1. **Collect 200 answers** from real runs, half of them bad. Bad ones are rare, so search for them: old complaints, weak versions.
+1. **Collect 200 answers** from real runs, at least 40 of them bad. Bad ones are rare, so search for them: old complaints, weak versions.
 2. **Two people judge each,** without seeing each other. Where they differ, they talk, and the instruction gets a new sentence.
 3. **Write the judge** with this instruction, and three examples: clearly good, clearly bad, and one at the border.
 4. **Run it on the 200.** Look at every difference. In a third of them, the *people* were wrong.

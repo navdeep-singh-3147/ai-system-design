@@ -176,7 +176,7 @@ With 0.98 in each step                                                     = 90%
 </tr>
 <tr>
 <td>"Last week" on a Monday</td>
-<td>The rule of the company: Monday to Sunday. Shown in the answer: "22 to 28 December"</td>
+<td>The rule of the company: Monday to Sunday. Shown in the answer: "21 to 27 December"</td>
 </tr>
 <tr>
 <td>"Bangalore", but the data says "Bengaluru"</td>
@@ -288,7 +288,7 @@ not_the_same_as: gross_revenue (with tax)</code></pre>
 </tr>
 <tr>
 <td>Wrong time</td>
-<td>UTC and not India: 5.5 hours of 30 November are missing</td>
+<td>UTC and not India: the first 5.5 hours of 1 November are missing, and 5.5 hours of 1 December are counted</td>
 <td>Rule: every day filter must name the time zone</td>
 </tr>
 <tr>
@@ -559,8 +559,8 @@ An intern                   "You have no access to sales numbers. Ask Meera K."<
 </tr>
 </tbody>
 </table>
-<p>The third row is a cheap trick. If a query forgets the filter <code>status = 'paid'</code>, and there is no unpaid order in the copy, the result is still right. In a second copy with some unpaid orders, the mistake becomes visible.</p>
-<pre data-lang="text" data-file="One release, by part"><code>Right table under the first 8            95%
+<p>The third row is a cheap trick. If a query forgets the filter <code>status = 'paid'</code>, and there is no returned order in the copy, the result is still right. In a second copy with some returned orders, the mistake becomes visible.</p>
+<pre data-lang="text" data-file="An early release, by part"><code>Right table under the first 8            95%
 Model chooses the right tables           91%
 Join is right                            93%
 Filters are right                        88%      &lt;- work here

@@ -236,8 +236,8 @@ Threat 94%     Spam 97%     Hate 71%  <- the policy is not clear here
 **71% for hate is not a problem of the people.** Look at the pairs, and you find a real question: is an insult against a *company* hate? The policy did not say. One sentence was added, and the agreement rose to 86%. No model can be better than the agreement of the people who teach it.
 
 @flow From a new trick to protection in three days. Click a box.
-col: a|Hour 0|first report|bx|A person sees that "gr@pe" means something else now.|-|-|-
-col: b|Hour 1|rule by hand|r|A pattern, only for new accounts, sends to the large model and blocks nothing by itself.|Quick, with little damage.|Block the word at once.|Everybody who buys fruit is blocked.
+col: a|Hour 0|first report|bx|A person sees that "paint" now means something else in some chats.|-|-|-
+col: b|Hour 1|rule by hand|r|A pattern, only for new accounts, sends to the large model and blocks nothing by itself.|Quick, with little damage.|Block the word at once.|Everybody who paints a wall is blocked.
 col: c|Day 1|300 examples|a|Search for similar messages, people judge them. Plus 300 harmless ones with the same words.|-|-|-
 col: d|Day 2|train, test|t|The small model learns. Test: finds the new one, forgets nothing old, harmless half still passes.|-|-|-
 col: e|Day 3|1%, then all|b|The rule by hand is removed.|-|Keep all rules.|After a year, 900 rules that nobody understands.
@@ -398,7 +398,7 @@ A new small model finds 2 points more threats. It passes all tests. On Friday at
 
 ```text file="What was changed"
 1. Compare on real traffic     The new model runs beside the old one for a day, without any effect.
-                               Look only at messages where they differ: 14,000 of 200 million
+                               Look only at messages with another FINAL decision: 14,000 of 200 million
 2. Group them by topic         "photography: 3,100 new blocks" stands out in one minute
 3. 1% for a day, then 10%      The queue problem of 11:00 would have been small
 4. Alarm for each group        Not only the total

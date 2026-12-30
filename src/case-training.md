@@ -150,7 +150,7 @@ Nobody was woken up. In the morning, the report says: "2 failures, 13 minutes lo
 | The spare server is broken too | It was tested an hour ago, but it happens. The next one is taken. 40 are there |
 | The neighbor with the copy fails at the same time | All go back to the save in storage, up to 30 minutes old |
 | The failure comes during a save | This save has no "complete" mark. The one before is used |
-| A network switch fails: 64 servers at once | More than the spare ones? No, 40 are not enough. The training continues with fewer copies: 1,012 and not 1,024. A little slower, but it continues |
+| A network switch fails: 64 servers at once | The 40 spare servers are not enough. The training continues with fewer copies: 1,012 and not 1,024. A little slower, but it continues |
 | A server fails three times in a week | It does not come back, although each test says "fine" |
 | The time limit is too short | A slow save looks like a failure. All stop for nothing. Limit = 5 times the slowest normal step |
 
@@ -275,7 +275,7 @@ N: Calculated when it pays, and a limit so that the rule does not run forever.
 
 @flow One save, from the GPU to the storage. Click a box.
 col: g|GPU|35 GB|r|Weights, training memory, position in the text, random numbers.|All that is needed to continue exactly.|Only the weights.|The error jumps after a restart.
-col: m|Own server|memory|b|Copied in 2 to 3 seconds. The GPUs continue as soon as it is done.|280 GB for each server, it has 1 to 2 TB.|-|-
+col: m|Own server|memory|b|The improved version: copied in 2 to 3 seconds, while the next step already calculates.|280 GB for each server, it has 1 to 2 TB.|-|-
 col: n|Neighbor|in another rack|t|In the background, over the network: 280 GB at 400 GB per second, about 1 second. In practice slowly, so that it does not disturb.|If the server dies, its part is not lost.|Same rack.|A power cut takes both.
 col: s|Storage|every 30 minutes|a|Each fourth save. 840 GB from all together. At the end, "complete".|Fire, power, two failures.|-|-
 edge: g>m, m>n, m>s
@@ -286,7 +286,7 @@ One GPU or server is gone          all others: own memory.  The new one: from th
 Two servers, one is the neighbor  storage                                                        3 minutes, up to 30 lost
 Our program has a mistake          an older one from storage, before the mistake                  hours lost
 ```
-**Which old saves do we keep?** The last three, one from each day, and one for each trillion tokens. The last ones are for research: "How did the model get better at mathematics?" 15 files of 840 GB cost almost nothing against the $16 million that made them.
+**Which old saves do we keep?** The last three, one from each day, and one for each trillion tokens. The last ones are for research: "How did the model get better at mathematics?" Together about 35 files of 840 GB, 30 TB. That costs almost nothing against the $16 million that made them.
 
 **Test the way back.** On the first day, and then every week: load a save on *other* servers, do 10 steps, and compare the error with the original run. It must be the same to the last digits. If not, something is missing in the save. The most frequent missing thing is the position in the text.
 

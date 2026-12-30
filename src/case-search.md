@@ -36,7 +36,7 @@ N: The budget decides the design. "No place for a second search" is a decision t
 T: 16
 Q: What does it cost?
 W: "LLM calls are cheap."
-S: "8,000 tokens in at $0.18 per million is 0.14 cents. 400 out at 0.83 is 0.03 cents. The bought search is about half a cent, for three queries maybe one cent. So search costs more than the model, about six times. The first saving is a cache for search results, and the second is one query and not three for simple questions."
+S: "8,000 tokens in at $0.18 per million is 0.14 cents. 400 out at 0.83 is 0.03 cents. The bought search is half a cent for each query, so about one cent for two queries. So search costs more than the model, about six times. The first saving is a cache for search results, and the second is one query and not three for simple questions."
 N: Most people think that the model is the expensive part. Here it is not, and that changes what you optimize.
 ---
 T: 21
@@ -106,7 +106,7 @@ With a cache that answers 40% of the searches    0.8 cent
 @flow One question. Click a box for the reason, the alternative and the trap.
 col: q|Understand|small model|b|Kind of question, need for fresh data, one to three queries.|"and in Delhi?" needs the question before it.|Search with the user's words.|Bad results for follow-up questions.
 col: s|Search|own index, bought search|t|All queries at the same time. Together about 60 pages.|Two sources find more.|Only one provider.|Its failure is our failure. ;; l|Live data|sport, weather, prices|a|Exact data from an API.|Better than any page.|Read it from pages.|An old result as "today".
-col: p|Pages|clean text, store|bx|80% are in the store already. The others are loaded with a limit of 400 ms.|Reading pages live is slow.|Always load live.|One slow site stops everything.
+col: p|Pages|clean text, store|bx|80% are in the store already. The others are loaded with a limit of 200 ms.|Reading pages live is slow.|Always load live.|One slow site stops everything.
 col: r|Choose|15 paragraphs|a|Ranks by meaning, trust and age. Counts copies once.|Fewer tokens, better answers.|Give 10 complete pages.|Four times the GPUs, worse answers.
 col: a|Answer|with numbers|r|Writes only from the paragraphs.|-|-|- ;; c|Check|each sentence|t|Does paragraph 4 say this?|Runs while the next sentence is written.|Trust the model.|Nice sources that say something else.
 edge: q>s, q>l, s>p, l>r, p>r, r>a, a>c
@@ -200,10 +200,10 @@ More text is not better. With 28,000 tokens, the answer gets slower *and* worse.
 
 @live The interviewer pushes on hard questions
 I: "Compare the battery of the five best phones of this year." One search is not enough.
-Y: Right. The small model marks it as "several steps". Then we make a plan: first find the five phones, then one search for each. That takes 6 to 8 seconds, and the user sees the plan and each step. About 10% of the questions go this way. The other 90% keep the fast way.
+Y: Right. The small model marks it as "several steps". Then we make a plan: first find the five phones, then one search for each. The first words come after about 3 seconds, and the complete answer after 6 to 8. The user sees the plan and each step. About 3% of the questions go this way. The others keep the fast way.
 I: How does the small model know? It makes mistakes.
 Y: If it chooses fast by mistake, the ranking model gives low values for all paragraphs. That is the second signal: under a limit, we do one more search with other words. And the user has a button "search deeper".
-N: Two ways, a signal to change between them, and control for the user. The long way is the research agent, case 19.
+N: Two ways, a signal to change between them, and control for the user. The long way is the [research agent](#case-research).
 @end
 
 ### One ranking, with names
@@ -251,15 +251,15 @@ N: Knowing that a design has a part that is not technical, and naming it calmly,
 1  "The bridge opened in January 2024 [3]."                     [3] says "opened on 12 January 2024"         yes
 2  "It is 21.8 km long, the longest sea bridge in India [3]."   [3] says both                                yes
 3  "The toll for a car is 250 rupees [1]."                      [1] says "250 for a single trip"             partly -> "for a single trip"
-4  "Motorbikes are allowed [2]."                                [2] says "not allowed for motorbikes"        NO, the opposite!
-5  "The view is beautiful at sunset."                           no number                                    opinion, no source needed? -> removed
+4  "Motorbikes are allowed [2]."                                [2] says "not allowed for motorbikes"        NO, the opposite! -> removed
+5  "The view is beautiful at sunset."                           no number                                    no -> stays, with the mark "not found in the sources"
 ```
 Sentence 4 is the worst kind: the right source, the right topic, and the opposite meaning. A search for similar words would say "supported", because the sentence and the source share almost all words. That is why the check must be a model that *reads*, and not a measure of similarity.
 
 ```text file="How good must the check be? 1,000 sentences, 100 of them wrong"
 Finds 90 of the 100 wrong ones. Complains about 27 of the 900 right ones
-Shown to users:  873 right + 10 wrong        -> 98.9% supported
-Lost:            27 right sentences          -> the answer is a little shorter. Nobody is harmed
+Shown as supported:   873 right + 10 wrong   -> 98.9% of them are really supported
+Marked or removed:    90 wrong + 27 right    -> 27 times too careful. Nobody is harmed
 ```
 
 ## Deep dive: fresh facts and old caches {must|4}
@@ -379,7 +379,7 @@ N: The candidate checks a new idea against the numbers that were promised at the
 | What fails | How you notice | What happens | What we do |
 |---|---|---|---|
 | Search provider | Errors or empty results over 1% | No results | A second provider, then our own store with a note |
-| One slow website | Time for each site, on a list | Would block the answer | 400 ms limit, continue without it |
+| One slow website | Time for each site, on a list | Would block the answer | 200 ms limit, continue without it |
 | Nothing good found | Best value of the ranking model under 0.5 | The model wants to answer from memory | Say "I found nothing reliable" and show the nearest pages |
 | Peak after big news | One name is asked 10 times more than usual | Many same questions about fresh facts | Share one answer for 60 seconds |
 

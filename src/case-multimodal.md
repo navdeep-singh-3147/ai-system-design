@@ -82,7 +82,7 @@ N: The last group is the most valuable one. An invented number from a dark photo
 |---|---|---|---|
 | Load | 5 million messages with files a day, 145 per second at the peak | Every tenth message has a file | About 150 GPUs |
 | Photo: first word | Under 2 seconds after sending | A photo in a chat should feel like a text | Work begins at the upload |
-| PDF of 200 pages | Ready for questions after 20 seconds, first pages after 3 | People need about 15 seconds to type a question | Many pages at the same time |
+| PDF of 200 pages | Ready for questions after 20 seconds, first pages after 5 | People need about 15 seconds to type a question | Many pages at the same time |
 | Numbers | 98% right on bills and tables | A person who types makes about 1 mistake in 100 | Text and picture together |
 | Limits | 20 MB for a picture, 500 pages, 100 MB for a file | Covers over 99% of the files that people have | Checked before opening |
 | Privacy | Files are deleted with the conversation | Files are more private than questions | One list of all parts of a file |
@@ -227,7 +227,7 @@ More pixels help until the letters are clear. After that, they only cost. The ru
 I: Why not simply always use the largest size? 4,500 tokens cost 0.08 cents.
 Y: For one picture, fine. But 5 million messages a day with 1.5 pictures: 1,300 tokens keep 13 replicas busy with reading, 4,500 would be 43. With 70% use, that is about 175 GPUs more. And the user waits longer. So large only where it helps.
 I: How does the small model know the size of the letters?
-Y: It sees a small version, 300 by 400 pixels, and finds the areas with text. From the height of the lines there and the original size, code calculates: letters are 9 pixels high in the original, and would be 4 in the normal size. That is not readable, so take the larger one. If they are 9 pixels in the *original*, no size helps, and the user must take a better photo.
+Y: It sees a small version, 300 by 400 pixels, and finds the areas with text. From the height of the lines there and the original size, code calculates: letters are 20 pixels high in the original, and would be 8 in the normal size. That is not readable, so take the larger one. If they are only 8 pixels high in the *original*, no size helps, and the user must take a better photo.
 I: A whole newspaper page.
 Y: Cut it into columns by the white space between them, not into equal squares. A cut through the middle of a column destroys every line. And each part gets a note: "column 3 of 5, page 1".
 N: The answer to "why not always large" was a number of GPUs. And "cut where the content allows it" is the same idea as cutting documents at headings.
@@ -241,7 +241,7 @@ N: The answer to "why not always large" was a number of GPUs. And "cut where the
   "file": "sales.xlsx", "sheets": ["2025", "2026", "notes"],
   "sheet": "2026", "rows": 50112,
   "columns": [
-    {"name": "Datum", "type": "text", "examples": ["01.12.2026", "3.12.26"], "empty": 0},
+    {"name": "Date", "type": "text", "examples": ["01.12.2026", "3.12.26"], "empty": 0},
     {"name": "City", "type": "text", "different": 14, "examples": ["Mumbai", "mumbai ", "Pune"]},
     {"name": "Amount", "type": "text", "examples": ["1,250.00", "980"], "empty": 212}
   ],
@@ -280,7 +280,7 @@ I: 5,000 employees upload the same handbook. Do you prepare it 5,000 times?
 Y: Within one company, I can find the same file by its hash and prepare it once. Rights still count: the parts are found only through *your* upload. Between different companies, I do not share, not even by speed. If an upload is suddenly very fast, you learn that somebody else already has this file. That can be a secret.
 I: The user deletes the conversation.
 Y: Then everything made from the file must go: file, pages, pictures, index, numbers, caches. That is why there is one list per file with all its parts. If other uploads of the same company use the same parts, only the link is deleted, and the parts go with the last link.
-N: The leak by speed is a very fine point. It is the same idea as in the prompt cache of case 1.
+N: The leak by speed is a very fine point. It is the same idea as in the prompt cache of [case 1](#case-inference).
 @end
 
 ```text file="Five questions about one report with 200 pages. What is really read?"

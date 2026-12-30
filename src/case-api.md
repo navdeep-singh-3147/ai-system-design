@@ -58,7 +58,7 @@ S: "Our rule: they pay for the tokens that were made until the stop. If *they* c
 N: The candidate turns a technical question into a clear product rule.
 ---
 T: 40
-Q: Someone stole a customer's key and spends $50,000 in one night.
+Q: Someone stole a customer's key and spends $10,000 in one night.
 W: "The customer must keep it safe."
 S: "That is true, but we both lose. Keys have limits: per key, per day, and which models. We search public code for our key format and block found keys. And a sudden change, ten times the normal use from a new country, sends a message and slows down this key. After that, support can also decide about the money."
 N: Three protections, and a human end. Good.
@@ -283,7 +283,7 @@ That is $3 a second for doing nothing. So we sell it for half the price: the **b
 
 ```text file="How it works for the customer"
 POST /batches   {file with 200,000 requests}      -> "b-551, ready within 24 hours, half the price"
-GET  /batches/b-551                               -> 142,000 ready, 58,000 waiting, 31 with errors
+GET  /batches/b-551                               -> 142,000 ready, 57,969 waiting, 31 with errors
 result          one file, each line with the customer's own id
 ```
 
@@ -301,7 +301,7 @@ Step 4 is a nice detail: with normal traffic, we must take what comes. With a ba
 I: A batch request is stopped five times, because normal ones come. It never finishes.
 Y: What was written so far is kept: the prompt plus 180 tokens. The next time, it continues there. The reading must be done again, but not the writing. And after three stops, it gets a place that is not taken away.
 I: All customers send batches at 23:00, more than one night can do.
-Y: The promise of 24 hours gives me two nights at the most. I count the accepted tokens. When the sum is higher than what is free in 20 hours, a new batch gets the honest answer: "ready within 48 hours, or tomorrow". Accepting everything and then breaking the promise is worse.
+Y: The promise of 24 hours gives me one complete night and parts of a second one. I count the accepted tokens. When the sum is higher than what is free in 20 hours, a new batch gets the honest answer: "ready within 48 hours, or tomorrow". Accepting everything and then breaking the promise is worse.
 N: The promise is protected at the entrance, not at the end.
 @end
 
@@ -321,6 +321,8 @@ Tokens written, by the model servers' own meters         10,812,440,120
 Tokens written, in the events                            10,811,902,003
 Difference                                                   0.005%      fine (alarm above 0.1%)
 ```
+The target for the whole month is stricter, 0.01%. In a single hour, some requests are still running, so the alarm allows a little more.
+
 **Limits and bills are separate.** Limits must be fast and may be a little wrong. Bills must be exact and may be ten minutes late. If you use one system for both, you get either slow limits or wrong bills.
 
 @live The interviewer pushes on prepaid money
@@ -404,16 +406,16 @@ Look at 9:08. The first protection was gone, and the second one held. **That is 
 
 ### A stolen key
 ```text file="From the theft to the stop"
-02:10   The key of "Arun Travel" is by accident in a public repository
+02:10   The key of "ShopNow" (400 requests per second) is by accident in a public repository
 02:14   A program of an attacker finds it. (They search all the time. Four minutes is normal)
 02:14   Our own search finds it too: we know the form of our keys, and look at the same public places
-02:15   The key is blocked. A message to Arun: "Key 9f2 was public. We stopped it. Make a new one here"
-        Damage: one minute, about $4
+02:15   The key is blocked. A message to ShopNow: "Key 71c was public. We stopped it. Make a new one here"
+        Damage: one minute, about $25
 Without the search:
-02:14   Requests from 30 countries, up to Arun's limit
-09:00   Arun sees the bill: $11,000
+02:14   Requests from 30 countries, up to the limit of 400 per second
+09:00   ShopNow sees the bill: 6.75 hours x $1,500 an hour = $10,000
 ```
-Two more protections help if our search is too late: a limit in *money* per key and day that Arun can set, and an alarm for a new country together with ten times the normal use.
+Two more protections help if our search is too late: a limit in *money* per key and day that the customer can set, and an alarm for a new country together with ten times the normal use.
 
 ## How do you know that it works? {must|2}
 | Number | Target | Why this one |

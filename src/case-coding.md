@@ -24,7 +24,7 @@ N: The whole answer is in the first sentence. Whoever designs one system for all
 T: 5
 Q: Start with completion. 300 milliseconds. How?
 W: "A fast model on good GPUs."
-S: "First, I send fewer requests. While somebody types quickly, nothing is sent. Only after a pause of about 75 ms. If a new letter comes, the old request is cancelled. Then a small model of about 7 billion weights, 1,500 tokens around the cursor, of which 85% are cached because only a few letters changed, and at most 30 tokens as an answer. That is 40 ms for the network, 20 ms for reading, 30 tokens at 5 ms, together about 250 ms with a short queue."
+S: "First, I send fewer requests. While somebody types quickly, nothing is sent. Only after a pause of about 75 ms. If a new letter comes, the old request is cancelled. Then a small model of about 7 billion weights, 1,500 tokens around the cursor, of which 85% are cached because only a few letters changed, and at most 30 tokens as an answer. That is 40 ms for the network, 20 ms for reading, 30 tokens at 3.7 ms. With the pause and a short queue, that is about 280 ms."
 N: Half of the answer is about not sending. That is the insight of people who have built it.
 ---
 T: 11
@@ -360,7 +360,7 @@ The decision is clear: no more comments about style. A formatter does that for f
 
 ## One bad week {must|3}
 @story The very successful agent
-A team of 200 developers uses the agent for a month. The number of merged changes rises by 60%. Everybody is happy. Then the number of problems in production doubles. Invented, but the pattern is reported by many teams.
+A team of 200 developers uses the agent for a month. The number of merged changes rises by 60%. Everybody is happy. Then the number of problems in production doubles. Invented for practice.
 @end
 
 | Day | What they found |

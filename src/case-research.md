@@ -25,7 +25,7 @@ T: 6
 Q: Time and cost?
 W: "It may take as long as it needs."
 S: "Ten minutes at most, or people come back never. Per report: 40 searches, 60 pages. The models read 400,000 tokens and write 15,000. That is 8 cents for tokens and 20 cents for search. With 20,000 reports a day, about $5,700. And at the same time 250 reports are running at the peak. So this is a small system. The quality is the difficulty."
-N: As in case 10, search costs more than tokens. The candidate sees where the difficulty is not.
+N: As in [case 10](#case-search), search costs more than tokens. The candidate sees where the difficulty is not.
 ---
 T: 12
 Q: How does it plan?
@@ -121,7 +121,7 @@ edge: q>p, p>h, h>f, f>l, l>h_:new questions, l>w, w>c
 ## One report, start to finish {must|4}
 "Should our company in Pune put solar power on the roof? 200 kilowatts."
 
-```json file="The plan, after 6 seconds"
+```json file="The plan, after 5 seconds"
 {
   "questions": [
     {"id": 1, "ask": "What does 200 kW cost, with installation?", "done_when": "2 sources from the last 12 months"},
@@ -141,7 +141,7 @@ edge: q>p, p>h, h>f, f>l, l>h_:new questions, l>w, w>c
 ]
 ```
 ```text file="What happens in time"
-0:06   Plan is shown. The user adds: "and what about insurance?" -> question 6
+0:05   Plan is shown. The user adds: "and what about insurance?" -> question 6
 0:40   Five helpers work. The page shows: "reading 4 pages about rules in Maharashtra"
 3:10   31 facts. Leader: question 1 has a conflict, question 4 has no official source
 3:15   Two new searches, more exact
@@ -198,7 +198,7 @@ The calculation is done by code and not by the writer. And the report shows the 
 I: The plan is wrong from the beginning. Do you notice it only after ten minutes?
 Y: After the first round, about two minutes, the leader looks at the plan again with the first facts: "Is there something that we did not think of?" In 30% of the reports, one question is added. In the café example: "The city plans a metro building site in front for two years." Nobody asks for that, but it stood in two articles.
 I: How do you test plans?
-Y: Separately from reports. 100 questions with a list of what an expert would ask. That is cheap, because a plan takes six seconds. I improved the reports most by improving the plans, and could test 20 versions in an hour.
+Y: Separately from reports. 100 questions with a list of what an expert would ask. That is cheap, because a plan takes five seconds. I improved the reports most by improving the plans, and could test 20 versions in an hour.
 N: Testing one part alone is an engineer's idea. It makes the slow system fast to improve.
 @end
 

@@ -310,7 +310,7 @@ From the stock               --       --                  about 20 ms</code></pr
 <thead>
 <tr>
 <th>VM waits for the next question</th>
-<th>VMs at the peak</th>
+<th>VMs at the peak (each run counted alone)</th>
 <th>Machines</th>
 <th>How often is the table still loaded?</th>
 </tr>
@@ -382,7 +382,7 @@ From the stock               --       --                  about 20 ms</code></pr
 <p>The last row is a favorite of interviewers. "We block the internet, but DNS still works" is an open door: the attacker's name server receives every question, and the secret is in the name.</p>
 <div class="live"><h4>The interviewer pushes on real needs</h4><div class="tn i"><b>Interviewer</b><p>A business customer wants the code to read their database.</p></div><div class="tn y"><b>You</b><p>The VM never gets the password. The code calls a small function, <code>query("select ...")</code>. It goes through one fixed channel to our gateway outside. The gateway knows the user, uses their rights, allows only reading, and limits the rows. The VM still has no network.</p></div><div class="tn i"><b>Interviewer</b><p>And they want to send the result by email.</p></div><div class="tn y"><b>You</b><p>Then the model does this with a separate tool and a yes from the user, not the code. If code can read private data <em>and</em> send, any hidden instruction in a file can steal it. I keep these two apart, even if it is less comfortable.</p></div><div class="tn n"><b>What just happened</b><p>Same principle, applied two times. The candidate accepts less comfort and says so.</p></div></div>
 <h3>How a file comes out</h3>
-<pre data-lang="text" data-file="/out has three files after the run. What happens to each?"><code>sales.png       says PNG, is PNG (first bytes)                   48 KB     shown in the chat
+<pre data-lang="text" data-file="/out has four files after the run. What happens to each?"><code>sales.png       says PNG, is PNG (first bytes)                   48 KB     shown in the chat
 report.html     HTML with a script                               12 KB     shown on usercontent.example, in a closed frame
 data.csv        a cell begins with "=HYPERLINK(...)"              2 MB     a formula! -&gt; a ' is put in front, then download
 invoice.pdf     says PDF, but begins with "MZ" (a Windows program)         refused, the model is told</code></pre>

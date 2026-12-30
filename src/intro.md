@@ -80,7 +80,7 @@ The order follows how often each design appears in public interview reports. Ran
 | 13 | [Multimodal assistant](#case-multimodal) | The right digit from the right row |
 | 14 | [Harmful content detection and guardrails](#case-moderation) | Harm is rare, so most alarms are wrong |
 | 15 | [Customer support agent](#case-support) | Solved, and not only answered |
-| 16 | [Document processing pipeline](#case-documents) | To find the 3% that are wrong, without reading everything |
+| 16 | [Document processing pipeline](#case-documents) | To find the 1% that are wrong, without reading everything |
 | 17 | [Post-training pipeline](#case-posttraining) | Better points can mean a worse model |
 | 18 | [Large-scale LLM training](#case-training) | Something breaks every three hours |
 | 19 | [Research agent with citations](#case-research) | To notice what is missing |

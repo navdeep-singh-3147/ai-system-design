@@ -249,7 +249,7 @@ Summary once, with cache                        0.06 million, and the context st
 I: The user says "as I told you at the beginning", and the summary does not have it.
 Y: The full history is in the database. So the model has a tool: search in this conversation. It uses it when the user refers to something that it does not see. That is slower, but rare.
 I: Who writes the facts, such as the allergy?
-Y: A small model looks at each message in the background. It writes only things that stay true. The user can see and delete each fact.
+Y: A small model looks at the conversation in the background, when nobody has written for ten minutes. It writes only things that stay true. The user can see and delete each fact.
 I: The user says: "I am not allergic any more."
 Y: Then the old fact is replaced, not kept beside the new one. For health facts, I would ask once: "Shall I remove the nut allergy?"
 N: Three levels: summary, facts, search. Each one catches what the one before it loses.
@@ -296,8 +296,8 @@ N: The candidate corrected an own number when the interviewer found the weak poi
 @end
 
 ### The sorting model at work
-```text file="Six messages, and what is decided"
-"Thanks!"                                                   small   nothing to think about
+```text file="The first message of six conversations, and what is decided"
+"Hi, how are you?"                                          small   nothing to think about
 "What is the capital of Kenya?"                             small   short fact
 "Write a birthday poem for my mother"                       small   taste, not difficulty
 "Why does my React component render twice?"                 large   code
@@ -366,7 +366,7 @@ N: The cache comes back in the first answer. The candidate keeps the most expens
 | Two messages quickly | The second waits, or it stops the first answer. One running answer for each branch |
 | The app sends twice | Same id: the server returns the same answer stream |
 | Try again | A new child of the same question. Arrows let the user go between answers |
-| Connection lost | The answer continues for 30 seconds. The app comes back with the last number |
+| Connection lost | The model finishes the answer anyway, and it stays in the buffer for 5 minutes. The app comes back with the last number |
 | Two devices write at the same time | Both become children of the same message. The user sees two branches. Nothing is lost |
 
 The last row is the interesting one. With a list, one message would overwrite the other. With a tree, the conflict solves itself.
@@ -375,7 +375,7 @@ The last row is the interesting one. With a list, one message would overwrite th
 ```text file="Priya's phone is in a tunnel, the laptop is open"
 10:00:00   phone     sends "And if it rains?" (id 9f3e)          the server stores it, the answer starts
 10:00:02   phone     loses the connection after token 40
-10:00:03   laptop    opens the conversation: "an answer is running" -> reads tokens 1 to 55, then live
+10:00:03   laptop    opens the conversation: "an answer is running" -> reads tokens 1 to 75, then live
 10:00:07   server    the answer is complete, 211 tokens, stored
 10:00:20   phone     is back. It does not know if its message arrived, so it sends it again (id 9f3e)
 10:00:20   server    knows 9f3e -> does not store it, gives back the finished answer from token 41
@@ -395,7 +395,7 @@ N: The candidate compares both ways with one concrete action. That convinces mor
 ## Failures {must|2}
 | What fails | How you notice | Users see | What we do |
 |---|---|---|---|
-| One replica | No answer to the health check for 3 seconds | A pause of two seconds | Continue on another one, with the text from the buffer |
+| One replica | No answer to the health check for 3 seconds | A pause of about four seconds | Continue on another one, with the text from the buffer |
 | The buffer store | Errors when writing, tokens without numbers | No continue after a break | Send directly, store at the end |
 | Database for one group of users | Reads fail for one part of the users | History does not open | A copy takes over. New messages wait in a queue |
 | The large model | Waiting time over 300 ms | A smaller model, with a note | Steps from the interview above |
@@ -417,7 +417,8 @@ At 20:00, something happens that everybody talks about. The normal peak is 11,60
 
 ```text file="Where does the small model get its GPUs?"
 30% of 17,400 = 5,200 messages per second. A 9 times cheaper model needs about 350 GPUs for them
-These GPUs normally do the background work. It was stopped at 20:04, so they are free at 20:08
+These GPUs normally do work that can wait: background jobs of the chat and batch work of other teams
+It was stopped at 20:04, so they are free at 20:08
 ```
 This is the point to make in the interview: **the reserve is not empty, it does work that can wait.**
 

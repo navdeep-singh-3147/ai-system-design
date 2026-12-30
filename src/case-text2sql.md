@@ -165,7 +165,7 @@ Arun reads "City = place of delivery" and says: "I need the city of the shop." I
 | Case | What happens |
 |---|---|
 | "And in Pune?" | The last question is repeated with another filter. The stored form of the last query helps, not the text |
-| "Last week" on a Monday | The rule of the company: Monday to Sunday. Shown in the answer: "22 to 28 December" |
+| "Last week" on a Monday | The rule of the company: Monday to Sunday. Shown in the answer: "21 to 27 December" |
 | "Bangalore", but the data says "Bengaluru" | Look up the real values of the column *before* writing the SQL |
 | The result has 40,000 rows | Show the first 20 and the sum, offer a file |
 | No rows | Never "0". Say: "No orders found for Kochi. In the data, there is no city with this name" |
@@ -250,7 +250,7 @@ N: The last sentence is what a data leader with experience would say.
 |---|---|---|
 | Counted twice | An order with 3 products joined, amount × 3 | Compare the total with and without the join |
 | Wrong table | `orders_raw` with double rows | Card says "do not use". Warn if the table is rarely used |
-| Wrong time | UTC and not India: 5.5 hours of 30 November are missing | Rule: every day filter must name the time zone |
+| Wrong time | UTC and not India: the first 5.5 hours of 1 November are missing, and 5.5 hours of 1 December are counted | Rule: every day filter must name the time zone |
 | Filter with no hits | `city = 'Bombay'`, in the data it is "Mumbai" | Look up the real values of the column before |
 | Empty as zero | No data for yesterday yet: "revenue is 0" | How new is the table? Show it |
 | Another question | "Best customers" by number, not by money | Only the sentence for the user |
@@ -417,9 +417,9 @@ Point 1 is the lesson: **a "no" is better than a second truth.**
 | The result, on a frozen copy of the data | Exact | Sometimes right by chance |
 | The result, on *two* different copies | Finds "right by chance" | A little more work |
 
-The third row is a cheap trick. If a query forgets the filter `status = 'paid'`, and there is no unpaid order in the copy, the result is still right. In a second copy with some unpaid orders, the mistake becomes visible.
+The third row is a cheap trick. If a query forgets the filter `status = 'paid'`, and there is no returned order in the copy, the result is still right. In a second copy with some returned orders, the mistake becomes visible.
 
-```text file="One release, by part"
+```text file="An early release, by part"
 Right table under the first 8            95%
 Model chooses the right tables           91%
 Join is right                            93%

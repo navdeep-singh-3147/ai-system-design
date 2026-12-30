@@ -54,7 +54,7 @@ N: The jump is a warning and not a success. The alarm is a program, not a person
 T: 37
 Q: When is the new model ready for users?
 W: "When the benchmarks are better."
-S: "Four gates. Own tests by kind, no kind worse by more than one point. Safety tests, both halves: dangerous, and only dangerous-sounding. People compare 1,000 answers with the old model, blind. Then 1% of the users for a week. The third is important, because the model has learned to please the judge model, but not the people."
+S: "Five gates. Own tests by kind, no kind worse by more than one point. Safety tests, both halves: dangerous, and only dangerous-sounding. People compare 1,000 answers with the old model, blind. Then 1% of the users for a week. And the answers may not become much longer, because that costs GPUs. The third is important, because the model has learned to please the judge model, but not the people."
 N: "It learned to please the judge" is why step three must be people.
 ---
 T: 42
@@ -403,7 +403,7 @@ N: Layers with a calculation, and a clear line between what engineers decide and
 
 ## One bad weekend, hour by hour {must|4}
 @story Round 180
-A run has worked for three days. On Friday evening, everybody goes home. Invented for practice.
+A run has worked well for more than a day. On Friday evening, everybody goes home. Invented for practice.
 @end
 
 | Time | Points | Tests every 25 rounds | What really happens |

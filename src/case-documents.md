@@ -18,13 +18,13 @@ meta: 45-minute design round
 T: 0
 Q: Design a system that reads 2 million pages per day.
 W: "OCR, then an LLM extracts the fields."
-S: "That is the core. What happens with the data after that? ... Invoices are paid automatically. Then a wrong amount is real money, and the question is not 'how good is the model', but 'how do we find the 2% that are wrong'. So I design from the end: which results may go through without a person?"
+S: "That is the core. What happens with the data after that? ... Invoices are paid automatically. Then a wrong amount is real money, and the question is not 'how good is the model', but 'how do we find the 1% that are wrong'. So I design from the end: which results may go through without a person?"
 N: The candidate asks what the data is used for. That makes the checks the center, not the extraction.
 ---
 T: 6
 Q: Numbers.
 W: "2 million pages, so many GPUs."
-S: "23 per second on average. If all come during ten hours, 56 per second. A page has about 1,500 tokens in and 400 out with my prompt. So about $1,200 a day for the model. Now people: if 8% of the pages need a person for one minute, that is 2,670 hours a day, more than 330 people. So one point fewer for people is worth $4,000 or more each day, three times the complete model cost. I would use the better model at once."
+S: "23 per second on average. If all come during ten hours, 56 per second. A page has about 1,500 tokens in and 400 out with my prompt. So about $1,200 a day for the model. Now people: if 8% of the pages need a person for one minute, that is 2,670 hours a day, more than 330 people. So two points fewer for people are worth $2,670 each day, more than twice the complete model cost. I would use the better model at once."
 N: The best use of numbers in this case: the model is cheap, the check is expensive.
 ---
 T: 13
@@ -180,8 +180,8 @@ A small model looks at *pairs* of pages: "Does page 15 belong to page 14?" That 
 **And then a check that costs nothing:** in each document that was found, does the sum of the lines equal the total? If page 15 was cut off, the lines are missing and the sum does not fit. So the later check also proves the earlier step.
 
 ```text file="How good must it be?"
-23 borders, each right in 99%        0.99^23 = 79%      -> every fifth pile has a mistake
-each right in 99.8%                  0.998^23 = 95%
+25 borders, each right in 99%        0.99^25 = 78%      -> every fifth pile has a mistake
+each right in 99.8%                  0.998^25 = 95%
 ```
 99% sounds good, and is not good enough here, because one pile needs all borders.
 
@@ -194,7 +194,7 @@ N: "Try both and let the sum decide" is a strong idea. It uses a cheap check in 
 @end
 
 ## Deep dive: how sure are we? {must|5}
-**The problem.** 2 million results, and about 3% have a mistake. Which ones?
+**The problem.** 2 million results, and about 1% have a mistake. Which ones?
 
 | Sign | How strong is it? |
 |---|---|
@@ -308,7 +308,7 @@ N: A known date for the peak, and a fair order. Calm and practical.
 | Free text | One key for "right", or type the value |
 | 60 seconds | 8 seconds |
 
-A good screen saves more than a good model: from 60 to 20 seconds on average is a third of the people.
+A good screen saves more than a good model: from 60 to 20 seconds on average means that a third of the people is enough.
 
 **Corrections are gold.** Each one is a page where the machine was wrong. Every week, they are sorted by supplier and field. "Supplier Mehta: date wrong in 40%." Then one example of Mehta's layout goes into the prompt for this supplier, and the mistake is gone the next day, without training.
 

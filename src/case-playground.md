@@ -178,7 +178,7 @@ The second row looks small, but it is a security question. If the filled text we
 ## Deep dive: versions {must|5}
 **The problem.** Priya says: "Last Tuesday I had a perfect answer. How do I get it back?"
 
-```text file="The three tables"
+```text file="The four tables"
 prompt    id, name, owner, team
 version   id, prompt_id, number, content (never changes), author, note, created
 run       id, version_id, exact_model, inputs, answer, tokens, time, cost, created
@@ -212,7 +212,7 @@ N: Each answer is concrete. The comparison with Git shows that the candidate kno
 | The model was changed | `exact_model` is different | "Updated on Monday: medium-2026-10 to medium-2026-11" |
 | An input was changed | Other hash of the input | "The file rules.pdf is different since 12 December" |
 | The settings | Stored with the version | "Temperature was 0.2, now 1.0" |
-| The provider changed something without a name | Nothing in our data | A weekly test shows it, see below |
+| The provider changed something without a name | Nothing in our data | A weekly test with 20 fixed prompts shows it, and the page says: "This model behaves differently since Tuesday" |
 
 ```json file="Two runs, and what the button 'Why different?' compares"
 {

@@ -30,7 +30,7 @@ N: Again, the calculation says where *not* to spend the time.
 T: 10
 Q: An agent wants to refund 40,000 rupees. Follow this call through your system.
 W: "The agent calls the refund API with its key."
-S: "The agent has no key. It sends the wish to the tool gateway: 'refund order 20931'. The gateway knows who started the task, which agent it is, and what was read before. It checks: may this agent use this tool? May this *user* refund? Is the amount under the limit? It is over 10,000, so the task stops and a manager is asked. After the yes, the gateway checks the order again, takes the key from the safe, makes the call with an id, and writes everything down. The agent only gets the result."
+S: "The agent has no key. It sends the wish to the tool gateway: 'refund order 20931'. The gateway knows who started the task, which agent it is, and what was read before. It checks: may this agent use this tool? May this *user* refund? Is the amount under the limit? It is over 2,000, so the task stops and a manager is asked. After the yes, the gateway checks the order again, takes the key from the safe, makes the call with an id, and writes everything down. The agent only gets the result."
 N: "The agent has no key" is the most important sentence of this design.
 ---
 T: 17
@@ -54,7 +54,7 @@ N: Short, complete, and with the detail that the model could decide differently 
 T: 34
 Q: Teams complain: "Your platform asks for approval all the time."
 W: "Security is important."
-S: "They are right, and too many questions are also dangerous, because people stop reading. I look at the numbers: which questions get a yes in 99.9% of the cases? For those, a rule can decide: refunds under 2,000 rupees, at most five per customer and month. And I show per team: 40 questions a day, 38 always yes. Then we change the rule together."
+S: "They are right, and too many questions are also dangerous, because people stop reading. I look at the numbers: which questions get a yes in 99.9% of the cases? For those, a rule can decide: refunds under 2,000 rupees, at most three per customer and month. And I show per team: 40 questions a day, 38 always yes. Then we change the rule together."
 N: The candidate sees that "ask always" and "ask never" fail in the same way.
 ---
 T: 39
@@ -178,7 +178,8 @@ without_question:
   max_amount: 2000
   max_per_customer_per_month: 3
   max_per_agent_per_day: 200000        # stops an agent that has gone wild
-with_question_to: team_leader
+with_question:
+  to: team_leader
   max_amount: 50000
 never_above: 50000                     # a person must do this in the finance system
 after_untrusted_text: ask              # even for small amounts, if the receiver is new
@@ -220,7 +221,7 @@ Line 7 has a trap: two calls at the same moment both read 161,000 and both say y
 {
   "for_user": "arun@company.in",
   "agent": "support-agent v12",
-  "task": "t-88", "step": 4,
+  "task": "t-95", "step": 2,
   "may": ["refund_order"],
   "until": "10:20:00"
 }
@@ -235,7 +236,7 @@ Line 7 has a trap: two calls at the same moment both read 161,000 and both say y
 The smaller of the first two wins:
 
 ```text file="Three calls"
-Arun may refund up to 50,000.   The support agent may use refund_order up to 10,000   -> 10,000
+Arun may refund up to 20,000.   The support agent may use refund_order up to 50,000   -> 20,000
 An intern may not refund.       The support agent may                                  -> no
 Arun may read salaries.         The support agent has no such tool                     -> no
 ```
@@ -327,9 +328,9 @@ N: "A person presses the button" is a good way out of the conflict between speed
 **Tools change, and agents do not notice.** A normal program breaks loudly if a field is renamed. An agent reads the new answer and does its best, often wrongly.
 
 ```text file="What happened when a field got a new unit (invented)"
-before    {"amount": 40000}                   rupees
-after     {"amount": 4000000}                 paise, 1/100 rupee, "to be exact"
-Agent     "Your refund is 4,000,000 rupees"   and the rule "ask over 10,000" asks for every refund
+before    {"amount": 1500}                    rupees
+after     {"amount": 150000}                  paise, 1/100 rupee, "to be exact"
+Agent     "Your refund is 150,000 rupees"     and the rule "ask over 2,000" now asks for every refund
 ```
 So a tool has a version, as an API. Each version has a small set of tests with agents: ten typical tasks, run before the release of the *tool*, not only of the agent. And the gateway knows which agents use which tool, so the owner can see: "This change touches 34 agents of 12 teams."
 
@@ -363,7 +364,7 @@ An agent for returns has worked well for two months. On Friday, the help page ab
 | Fri 18:00 to 22:00 | 600 refunds of about 900 rupees. Normal: 150 | Each single one is under the limit of 2,000 |
 | Fri 22:10 | The sum for the day reaches 80% of 200,000? No: it is at 540,000 | **The rule for the sum was missing for this tool** |
 | Sat 02:00 | 1,100 refunds, 1 million rupees | A weekly report would show it on Monday |
-| Sat 02:05 | The alarm "refunds per hour over 3 times the normal" | The person on duty |
+| Sat 02:05 | The nightly report: "7 times more refunds than on a normal day" | The person on duty |
 | Sat 02:09 | The switch: agent "returns" is stopped. 40 running tasks wait | - |
 | Sat 02:30 | Cause found: other text from the help page in the step log | The log shows what the model has read |
 
@@ -377,7 +378,7 @@ Money                   690 x 900 rupees                                     621
 @steps
 1. **Every tool with money has a sum limit.** The platform refuses to register one without it.
 2. **A document that an agent reads is part of the agent.** If the help page changes, the test tasks run again, exactly as after a change of the prompt.
-3. **Alarms compare with normal.** "More than three times the usual" finds what nobody thought of.
+3. **Alarms compare with normal, every hour and not every night.** "More than three times the usual" would have called somebody at 19:00.
 4. **The switch was tested before.** It took four minutes from the alarm to the stop. In the first drill, it had been 50.
 @end
 

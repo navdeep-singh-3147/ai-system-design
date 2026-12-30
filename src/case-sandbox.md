@@ -222,7 +222,7 @@ For $18 a day, every user saves a quarter of a second, and 2.6 seconds compared 
 ### How long does a VM stay after an answer?
 This decides the number of machines more than anything else.
 
-| VM waits for the next question | VMs at the peak | Machines | How often is the table still loaded? |
+| VM waits for the next question | VMs at the peak (each run counted alone) | Machines | How often is the table still loaded? |
 |---|---|---|---|
 | 0 seconds | 58 × 10 s = 580 | 4 | Never |
 | **30 seconds** | 58 × 40 s = 2,300 | **15** | In about half of the cases |
@@ -267,7 +267,7 @@ N: Same principle, applied two times. The candidate accepts less comfort and say
 @end
 
 ### How a file comes out
-```text file="/out has three files after the run. What happens to each?"
+```text file="/out has four files after the run. What happens to each?"
 sales.png       says PNG, is PNG (first bytes)                   48 KB     shown in the chat
 report.html     HTML with a script                               12 KB     shown on usercontent.example, in a closed frame
 data.csv        a cell begins with "=HYPERLINK(...)"              2 MB     a formula! -> a ' is put in front, then download

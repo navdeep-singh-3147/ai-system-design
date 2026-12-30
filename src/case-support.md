@@ -134,14 +134,14 @@ Priya   yes
 Agent   Please send a photo of the damage. Then I can start the refund.
 Priya   [photo]
         [the photo shows a broken screen, tool: start_refund(20931, photo)]
-        [amount over 10,000 -> a person must agree. Average wait: 20 minutes]
+        [amount over 2,000 -> a person must agree. Average wait: 20 minutes]
 Agent   Thank you. A colleague confirms this, usually within 20 minutes. You will get a message here.
         If they agree, 40,000 rupees go back to your card within 5 days.
 ```
 ```json file="What the rules say. This is code, not a model"
 {
   "order": "20931", "allowed": "yes, with a person",
-  "reason": "Day 3 of 7. Damage. Amount 40,000 is over 10,000",
+  "reason": "Day 3 of 7. Damage. Amount 40,000 is over 2,000",
   "needs": ["photo"],
   "may_be_promised": {"amount": 40000, "days": 5, "only_after": "approval"}
 }

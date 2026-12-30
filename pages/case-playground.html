@@ -212,7 +212,7 @@ GET  /resolve/{name}/{label}        used by products: gives the text of the vers
 <h2>7. Deep dive: versions</h2>
 <div class="lvl must">Must know<span>about 5 min to say</span></div>
 <p><strong>The problem.</strong> Priya says: "Last Tuesday I had a perfect answer. How do I get it back?"</p>
-<pre data-lang="text" data-file="The three tables"><code>prompt    id, name, owner, team
+<pre data-lang="text" data-file="The four tables"><code>prompt    id, name, owner, team
 version   id, prompt_id, number, content (never changes), author, note, created
 run       id, version_id, exact_model, inputs, answer, tokens, time, cost, created
 label     prompt_id, name ("production"), version_id, moved_by, moved_at</code></pre>
@@ -279,7 +279,7 @@ label     prompt_id, name ("production"), version_id, moved_by, moved_at</code><
 <tr>
 <td>The provider changed something without a name</td>
 <td>Nothing in our data</td>
-<td>A weekly test shows it, see below</td>
+<td>A weekly test with 20 fixed prompts shows it, and the page says: "This model behaves differently since Tuesday"</td>
 </tr>
 </tbody>
 </table>

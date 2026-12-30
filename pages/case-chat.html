@@ -335,7 +335,7 @@ Writes at the peak             11,600 messages + 11,600 answers = 23,200 per sec
 Drop the oldest each time (window of 8,000)     0.8 million, because the cache never helps
 Send everything, with cache                     0.05 million, but each step reads 40,000 tokens of KV cache
 Summary once, with cache                        0.06 million, and the context stays under 30,000</code></pre>
-<div class="live"><h4>The interviewer pushes on forgetting</h4><div class="tn i"><b>Interviewer</b><p>The user says "as I told you at the beginning", and the summary does not have it.</p></div><div class="tn y"><b>You</b><p>The full history is in the database. So the model has a tool: search in this conversation. It uses it when the user refers to something that it does not see. That is slower, but rare.</p></div><div class="tn i"><b>Interviewer</b><p>Who writes the facts, such as the allergy?</p></div><div class="tn y"><b>You</b><p>A small model looks at each message in the background. It writes only things that stay true. The user can see and delete each fact.</p></div><div class="tn i"><b>Interviewer</b><p>The user says: "I am not allergic any more."</p></div><div class="tn y"><b>You</b><p>Then the old fact is replaced, not kept beside the new one. For health facts, I would ask once: "Shall I remove the nut allergy?"</p></div><div class="tn n"><b>What just happened</b><p>Three levels: summary, facts, search. Each one catches what the one before it loses.</p></div></div>
+<div class="live"><h4>The interviewer pushes on forgetting</h4><div class="tn i"><b>Interviewer</b><p>The user says "as I told you at the beginning", and the summary does not have it.</p></div><div class="tn y"><b>You</b><p>The full history is in the database. So the model has a tool: search in this conversation. It uses it when the user refers to something that it does not see. That is slower, but rare.</p></div><div class="tn i"><b>Interviewer</b><p>Who writes the facts, such as the allergy?</p></div><div class="tn y"><b>You</b><p>A small model looks at the conversation in the background, when nobody has written for ten minutes. It writes only things that stay true. The user can see and delete each fact.</p></div><div class="tn i"><b>Interviewer</b><p>The user says: "I am not allergic any more."</p></div><div class="tn y"><b>You</b><p>Then the old fact is replaced, not kept beside the new one. For health facts, I would ask once: "Shall I remove the nut allergy?"</p></div><div class="tn n"><b>What just happened</b><p>Three levels: summary, facts, search. Each one catches what the one before it loses.</p></div></div>
 <h3>When exactly is the summary made?</h3>
 <p>The summary is made when nobody waits for it. Look at one conversation:</p>
 <pre data-lang="text" data-file="A conversation that grows"><code>Tokens     What happens
@@ -381,7 +381,7 @@ Summary once, with cache                        0.06 million, and the context st
 <p><strong>Choice:</strong> a sorting model with a rule: if unsure, take the large one. And when the user presses "try again", the large model answers. That is the cheapest sign that the choice was wrong, and it trains the sorting model.</p>
 <div class="live"><h4>The interviewer pushes on the router</h4><div class="tn i"><b>Interviewer</b><p>The user is in the middle of a long talk with the large model. Now they write "ok". Small model?</p></div><div class="tn y"><b>You</b><p>No. The small model has not read this conversation. It would have to read 20,000 tokens for one word. The change costs more than it saves. So I choose at the start of a conversation, or when the topic changes.</p></div><div class="tn i"><b>Interviewer</b><p>So your 60% is too optimistic.</p></div><div class="tn y"><b>You</b><p>For long conversations, yes. I would measure it by tokens and not by messages. My guess is that 40% is realistic, and then I need about 4,500 GPUs.</p></div><div class="tn n"><b>What just happened</b><p>The candidate corrected an own number when the interviewer found the weak point. That is much better than defending it.</p></div></div>
 <h3>The sorting model at work</h3>
-<pre data-lang="text" data-file="Six messages, and what is decided"><code>"Thanks!"                                                   small   nothing to think about
+<pre data-lang="text" data-file="The first message of six conversations, and what is decided"><code>"Hi, how are you?"                                          small   nothing to think about
 "What is the capital of Kenya?"                             small   short fact
 "Write a birthday poem for my mother"                       small   taste, not difficulty
 "Why does my React component render twice?"                 large   code
@@ -461,7 +461,7 @@ Facts: 50 million people x 30 facts x 100 bytes                                 
 </tr>
 <tr>
 <td>Connection lost</td>
-<td>The answer continues for 30 seconds. The app comes back with the last number</td>
+<td>The model finishes the answer anyway, and it stays in the buffer for 5 minutes. The app comes back with the last number</td>
 </tr>
 <tr>
 <td>Two devices write at the same time</td>
@@ -473,7 +473,7 @@ Facts: 50 million people x 30 facts x 100 bytes                                 
 <h3>Two devices, message by message</h3>
 <pre data-lang="text" data-file="Priya&#x27;s phone is in a tunnel, the laptop is open"><code>10:00:00   phone     sends "And if it rains?" (id 9f3e)          the server stores it, the answer starts
 10:00:02   phone     loses the connection after token 40
-10:00:03   laptop    opens the conversation: "an answer is running" -&gt; reads tokens 1 to 55, then live
+10:00:03   laptop    opens the conversation: "an answer is running" -&gt; reads tokens 1 to 75, then live
 10:00:07   server    the answer is complete, 211 tokens, stored
 10:00:20   phone     is back. It does not know if its message arrived, so it sends it again (id 9f3e)
 10:00:20   server    knows 9f3e -&gt; does not store it, gives back the finished answer from token 41</code></pre>
@@ -494,7 +494,7 @@ Facts: 50 million people x 30 facts x 100 bytes                                 
 <tr>
 <td>One replica</td>
 <td>No answer to the health check for 3 seconds</td>
-<td>A pause of two seconds</td>
+<td>A pause of about four seconds</td>
 <td>Continue on another one, with the text from the buffer</td>
 </tr>
 <tr>
@@ -575,7 +575,8 @@ Facts: 50 million people x 30 facts x 100 bytes                                 
 </tbody>
 </table>
 <pre data-lang="text" data-file="Where does the small model get its GPUs?"><code>30% of 17,400 = 5,200 messages per second. A 9 times cheaper model needs about 350 GPUs for them
-These GPUs normally do the background work. It was stopped at 20:04, so they are free at 20:08</code></pre>
+These GPUs normally do work that can wait: background jobs of the chat and batch work of other teams
+It was stopped at 20:04, so they are free at 20:08</code></pre>
 <p>This is the point to make in the interview: <strong>the reserve is not empty, it does work that can wait.</strong></p>
 <p><strong>What went wrong the first time</strong> (also invented): in the first version, the switch to the small model happened for <em>running</em> conversations. The small model had to read 3,000 tokens for each of them, because its cache was empty. That was four times more reading than planned, and the small cluster broke down as well. Since then, only new conversations go there.</p>
 <h2>14. How do you know that it is good?</h2>
