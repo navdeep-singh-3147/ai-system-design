@@ -196,10 +196,10 @@ N: The last question is excellent, and so is the answer. Agents look for other w
 @end
 
 ### One call through all rules
-```text file="refund_order(20931), 1,800 rupees. The gateway answers in 6 milliseconds"
+```text file="refund_order(21044), 1,800 rupees. The gateway answers in 6 milliseconds"
 1  Is the pass valid, for this tool?                 yes
 2  Is "support" in allowed_agents?                   yes
-3  Does the order belong to the customer of t-88?    yes          (asked at the order system)
+3  Does the order belong to the customer of t-93?    yes          (asked at the order system)
 4  Amount from the ORDER, not from the agent         1,800
 5  Over 2,000?                                       no
 6  Refunds for this customer this month              2 of 3       ok
