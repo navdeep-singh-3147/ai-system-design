@@ -14,6 +14,15 @@
 <div class="say"><h4>Say it in the interview</h4><p>"The product and the model service are two parts. A message is stored first, with an id from the app. The context is built from a summary, a few facts and the last messages, always in the same order, so that the prompt cache works. The answer goes into a buffer with numbered tokens, so any device can read it and continue after a break. Conversations are stored as a tree, because people try again and edit. The database is small. The 7,000 GPUs are the cost, so cached text and the choice of model decide the bill."</p></div>
 <h2>3. Requirements</h2>
 <div class="lvl must">Must know<span>about 3 min to say</span></div>
+<h3>What to ask</h3>
+<ol>
+<li>Is the model given, or must I design its service too?</li>
+<li>How many people a day, and how many messages for each?</li>
+<li>Do free and paying users get the same service?</li>
+<li>Must conversations be available on several devices, and for how long?</li>
+<li>Are images, files and tools in scope?</li>
+</ol>
+<h3>Targets, and what each one decides</h3>
 <table class="stack">
 <thead>
 <tr>
@@ -70,6 +79,56 @@ Without the cache, reading alone needs 1,540 replicas             = 3,416 replic
 <div class="lvl must">Must know<span>about 5 min to say</span></div>
 <figure class="ix flow"><div class="fs"><svg viewBox="0 0 762 87" style="width:762px" role="img" aria-label="The way of a message. Click a box for the reason, the alternative and the trap."><defs><marker id="mkcasechat1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M103.8 27.5H132.8" marker-end="url(#mkcasechat1)"/><path class="ed" d="M283.2 27.5H312.2" marker-end="url(#mkcasechat1)"/><path class="ed" d="M474.0 27.5H503.0" marker-end="url(#mkcasechat1)"/><path class="ed" d="M623.0 27.5H652.0" marker-end="url(#mkcasechat1)"/><path class="ed" d="M707.8 53.0V71.0H51.9V56.0" marker-end="url(#mkcasechat1)"/><g class="nd n-bx" data-t="App" data-d="Shows the text, remembers the last token number." data-w="A second try must not create a second message." data-o="The server creates the id." data-x="Then the app cannot know if the first try worked."><rect x="2.0" y="2.0" width="99.8" height="51" rx="9"/><text class="nt" x="51.9" y="24.0" text-anchor="middle">App</text><text class="ns" x="51.9" y="39.0" text-anchor="middle">creates the id</text></g><g class="nd n-b" data-t="Chat service" data-d="Stores the message, collects summary, facts and last messages." data-w="It knows the conversation. The model does not." data-o="The app sends the whole history." data-x="Slow on phones, and the user can change it."><rect x="135.8" y="2.0" width="145.4" height="51" rx="9"/><text class="nt" x="208.5" y="24.0" text-anchor="middle">Chat service</text><text class="ns" x="208.5" y="39.0" text-anchor="middle">stores, builds context</text></g><g class="nd n-a" data-t="Model router" data-d="Chooses the model size and the replica that knows this conversation." data-w="Saves half of the GPUs." data-o="Any free replica." data-x="The cache is almost never hit."><rect x="315.2" y="2.0" width="156.8" height="51" rx="9"/><text class="nt" x="393.6" y="24.0" text-anchor="middle">Model router</text><text class="ns" x="393.6" y="39.0" text-anchor="middle">which model, which place</text></g><g class="nd n-r" data-t="Model service" data-d="Writes the tokens." data-w="One service for all products." data-o="Own GPUs for the chat." data-x="Two half-empty clusters."><rect x="506.0" y="2.0" width="115.0" height="51" rx="9"/><text class="nt" x="563.5" y="24.0" text-anchor="middle">Model service</text><text class="ns" x="563.5" y="39.0" text-anchor="middle">Case 1</text></g><g class="nd n-t" data-t="Buffer" data-d="Keeps each running answer for some minutes." data-w="Any device can read it." data-o="Send directly to the app." data-x="A lost connection loses the answer."><rect x="655.0" y="2.0" width="105.5" height="51" rx="9"/><text class="nt" x="707.8" y="24.0" text-anchor="middle">Buffer</text><text class="ns" x="707.8" y="39.0" text-anchor="middle">numbered tokens</text></g><text class="el" x="379.8" y="74.5" text-anchor="middle">stream</text></svg></div><figcaption>The way of a message. Click a box for the reason, the alternative and the trap.</figcaption></figure>
 <figure class="ix flow"><div class="fs"><svg viewBox="0 0 643 55" style="width:643px" role="img" aria-label="What is stored where. Click a box."><defs><marker id="mkcasechat2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M119.0 27.5H148.0" marker-end="url(#mkcasechat2)"/><path class="ed" d="M119.0 27.5H318.0" marker-end="url(#mkcasechat2)"/><path class="ed" d="M119.0 27.5H495.0" marker-end="url(#mkcasechat2)"/><g class="nd n-b" data-t="Conversations" data-d="Messages as a tree. Divided by user id, so all conversations of one person are in one place." data-w="People only read their own history." data-o="Divide by conversation id." data-x="Then the list of conversations asks all servers."><rect x="2.0" y="2.0" width="115.0" height="51" rx="9"/><text class="nt" x="59.5" y="24.0" text-anchor="middle">Conversations</text><text class="ns" x="59.5" y="39.0" text-anchor="middle">database by user</text></g><g class="nd n-a" data-t="Summaries, facts" data-d="Made from the messages, can be made again." data-w="The model needs a short version." data-o="Summarize in each request." data-x="Expensive, and the cache breaks."><rect x="151.0" y="2.0" width="136.0" height="51" rx="9"/><text class="nt" x="219.0" y="24.0" text-anchor="middle">Summaries, facts</text><text class="ns" x="219.0" y="39.0" text-anchor="middle">small table</text></g><g class="nd n-t" data-t="Search in history" data-d="Built in the background." data-w="&quot;Where did we talk about Goa?&quot;" data-o="Search in the database." data-x="Slow for people with thousands of chats."><rect x="321.0" y="2.0" width="143.0" height="51" rx="9"/><text class="nt" x="392.5" y="24.0" text-anchor="middle">Search in history</text><text class="ns" x="392.5" y="39.0" text-anchor="middle">index</text></g><g class="nd n-bx" data-t="Old conversations" data-d="After 90 days without use." data-w="Most old chats are never opened again." data-o="Keep all in the fast database." data-x="You pay for years of silence."><rect x="498.0" y="2.0" width="143.0" height="51" rx="9"/><text class="nt" x="569.5" y="24.0" text-anchor="middle">Old conversations</text><text class="ns" x="569.5" y="39.0" text-anchor="middle">cheap storage</text></g></svg></div><figcaption>What is stored where. Click a box.</figcaption></figure>
+<h3>Which technology, and why</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Part</th>
+<th>Reasonable choice</th>
+<th>Why</th>
+<th>Change it when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Messages</td>
+<td>Cassandra, DynamoDB or a divided PostgreSQL</td>
+<td>Always read by one key: the user</td>
+<td>You need free searches over all users</td>
+</tr>
+<tr>
+<td>List of conversations</td>
+<td>Same store, second small table</td>
+<td>One read for the first screen</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Running answers</td>
+<td>Redis Streams</td>
+<td>Short life, numbered, many readers</td>
+<td>One cluster is full: divide by conversation</td>
+</tr>
+<tr>
+<td>Search in history</td>
+<td>OpenSearch, one index part for each group of users</td>
+<td>Words and meaning together</td>
+<td>Few people use it: search only the last 90 days</td>
+</tr>
+<tr>
+<td>Background work</td>
+<td>Kafka and workers</td>
+<td>Titles, summaries and facts may wait</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Old conversations</td>
+<td>File storage such as S3</td>
+<td>10 times cheaper</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Why not a relational database with joins?</strong> You can use one. But look at the reads: "the conversations of this user", "the messages of this conversation". There is no join over users. So the important property is not the query language. It is that all data of one person sits in one place.</p>
 <h2>6. One message, start to finish</h2>
 <div class="lvl must">Must know<span>about 3 min to say</span></div>
 <p>Priya writes from her phone: "And if it rains?"</p>
@@ -87,7 +146,150 @@ Without the cache, reading alone needs 1,540 replicas             = 3,416 replic
   {"id": "9f3e-4c1a", "parent": "m-212", "role": "user", "text": "And if it rains?"},
   {"id": "m-213", "parent": "9f3e-4c1a", "role": "assistant", "model": "medium-7", "text": "Then swap day two and three ..."}
 ]</code></pre>
-<h2>7. Deep dive: long conversations</h2>
+<h3>Where the first second goes</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Step</th>
+<th>Typical</th>
+<th>Bad moment</th>
+<th>What helps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Phone to our door</td>
+<td>60 ms</td>
+<td>250 ms</td>
+<td>A place near the user, connection stays open</td>
+</tr>
+<tr>
+<td>Store the message</td>
+<td>10 ms</td>
+<td>40 ms</td>
+<td>Write to two of three copies, not to all</td>
+</tr>
+<tr>
+<td>Build the context</td>
+<td>15 ms</td>
+<td>60 ms</td>
+<td>Summary and facts are already prepared</td>
+</tr>
+<tr>
+<td>Safety check of the question</td>
+<td>20 ms</td>
+<td>40 ms</td>
+<td>Runs at the same time as the next step</td>
+</tr>
+<tr>
+<td>Queue at the model</td>
+<td>30 ms</td>
+<td>400 ms</td>
+<td>See <a href="#case-inference">case 1</a></td>
+</tr>
+<tr>
+<td>Read the new tokens</td>
+<td>100 ms</td>
+<td>200 ms</td>
+<td>Cache</td>
+</tr>
+<tr>
+<td><strong>First word</strong></td>
+<td><strong>235 ms</strong></td>
+<td><strong>990 ms</strong></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3>Edge cases on this path</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Case</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The app has no network</td>
+<td>The message is shown with a clock sign and sent later, with the same id</td>
+</tr>
+<tr>
+<td>The message has 200,000 characters</td>
+<td>It becomes a file. The model gets the beginning and can search in the rest</td>
+</tr>
+<tr>
+<td>The user sends "stop" as a text</td>
+<td>A normal message. Only the button stops an answer</td>
+</tr>
+<tr>
+<td>The answer reaches its maximum length</td>
+<td>It is stored with the mark "cut". A button "continue" sends the same context again, which is almost free with the cache</td>
+</tr>
+<tr>
+<td>The conversation was deleted on another device</td>
+<td>The server answers "gone", and the app removes it. It must not come back by a late write</td>
+</tr>
+<tr>
+<td>The clock of the phone is wrong</td>
+<td>The order comes from the parent, never from the time</td>
+</tr>
+</tbody>
+</table>
+<p>The last two are typical questions of a careful interviewer. Both have the same answer: the server and the tree decide, not the device.</p>
+<h2>7. Deep dive: how the messages are stored</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<p><strong>The problem.</strong> 440 TB in the first year, and every person expects that the list opens at once.</p>
+<p>First write down how the data is <em>read</em>. The design of the tables follows from it.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Read</th>
+<th>How often</th>
+<th>Must be fast?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>List of my last 50 conversations</td>
+<td>At each start of the app, 100 million a day</td>
+<td>Yes, 100 ms</td>
+</tr>
+<tr>
+<td>One conversation, last 30 messages</td>
+<td>150 million a day</td>
+<td>Yes, 200 ms</td>
+</tr>
+<tr>
+<td>Older messages when I scroll up</td>
+<td>Seldom</td>
+<td>500 ms is fine</td>
+</tr>
+<tr>
+<td>Search over all my conversations</td>
+<td>Very seldom</td>
+<td>1 second is fine</td>
+</tr>
+<tr>
+<td>"All messages of all users about X"</td>
+<td>Never by the product</td>
+<td>No. That belongs in a data warehouse</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="text" data-file="Two tables are enough"><code>conversations   key: user_id            sorted by: last_used (newest first)
+                title, last_used, open_branch, model, deleted
+
+messages        key: user_id + conversation_id      sorted by: created
+                id, parent, role, text, model, state (done | stopped | cut), tokens</code></pre>
+<pre data-lang="text" data-file="How many servers?"><code>Fast storage for 90 days       1.2 TB x 90 = 108 TB, three copies = 324 TB
+4 TB on each server            = 81 servers, with some room about 100
+Writes at the peak             11,600 messages + 11,600 answers = 23,200 per second = 232 for each server</code></pre>
+<p>So the number of servers comes from the <em>size</em> and not from the traffic. 232 writes per second is nothing. This tells you what to optimize: move old chats to cheap storage earlier. With 30 days and not 90, you need 27 servers and not 81.</p>
+<p><strong>Why user first and then conversation?</strong> If you divide only by conversation id, one person's 2,000 conversations are on all 100 servers. The first screen would ask all 100, and be as slow as the slowest. With the user id in front, one server has everything.</p>
+<p><strong>One user with a million messages.</strong> A program that uses a normal account can do that. Then one server gets too full. The protection is simple: a limit for each account, and very large accounts get the month added to the key.</p>
+<div class="live"><h4>The interviewer pushes on storage</h4><div class="tn i"><b>Interviewer</b><p>Two copies in two data centers. The user writes on the phone in one, and opens the laptop in the other. The message is missing.</p></div><div class="tn y"><b>You</b><p>That can happen for some hundred milliseconds. So each user has a home region, and all writes go there. The laptop also reads from the home region. If I read from a copy, I send the number of the last message that this device has seen. If the copy is older, it asks the home region.</p></div><div class="tn i"><b>Interviewer</b><p>The home region is down.</p></div><div class="tn y"><b>You</b><p>Then the other region takes over after about a minute. The last second of messages may be missing there. I accept that for a chat, and say it clearly. For payments, I would not.</p></div><div class="tn i"><b>Interviewer</b><p>Why do you store the text three times, and also in a search index?</p></div><div class="tn y"><b>You</b><p>The three copies are for failures. The index is made from the messages and can be made again, so it needs only one copy. If it is lost, search does not work for some hours, and nothing else breaks.</p></div><div class="tn n"><b>What just happened</b><p>Each copy has a reason, and the candidate knows which data can be made again. That is the best way to talk about storage.</p></div></div>
+<h2>8. Deep dive: long conversations</h2>
 <div class="lvl must">Must know<span>about 5 min to say</span></div>
 <p><strong>The problem.</strong> Each message sends everything again. After 100 messages, a conversation has 40,000 tokens.</p>
 <table class="stack">
@@ -127,7 +329,17 @@ Drop the oldest each time (window of 8,000)     0.8 million, because the cache n
 Send everything, with cache                     0.05 million, but each step reads 40,000 tokens of KV cache
 Summary once, with cache                        0.06 million, and the context stays under 30,000</code></pre>
 <div class="live"><h4>The interviewer pushes on forgetting</h4><div class="tn i"><b>Interviewer</b><p>The user says "as I told you at the beginning", and the summary does not have it.</p></div><div class="tn y"><b>You</b><p>The full history is in the database. So the model has a tool: search in this conversation. It uses it when the user refers to something that it does not see. That is slower, but rare.</p></div><div class="tn i"><b>Interviewer</b><p>Who writes the facts, such as the allergy?</p></div><div class="tn y"><b>You</b><p>A small model looks at each message in the background. It writes only things that stay true. The user can see and delete each fact.</p></div><div class="tn i"><b>Interviewer</b><p>The user says: "I am not allergic any more."</p></div><div class="tn y"><b>You</b><p>Then the old fact is replaced, not kept beside the new one. For health facts, I would ask once: "Shall I remove the nut allergy?"</p></div><div class="tn n"><b>What just happened</b><p>Three levels: summary, facts, search. Each one catches what the one before it loses.</p></div></div>
-<h2>8. Deep dive: which model answers?</h2>
+<h3>When exactly is the summary made?</h3>
+<p>The summary is made when nobody waits for it. Look at one conversation:</p>
+<pre data-lang="text" data-file="A conversation that grows"><code>Tokens     What happens
+24,000     Nothing
+25,000     A background worker writes a summary of messages 1 to 80, 600 tokens. It is stored, but not used yet
+30,000     The next message uses: instructions + facts + summary + messages 81 to 104
+           New size: 1,500 + 100 + 600 + 7,200 = 9,400 tokens. The cache is lost once: 0.4 seconds
+30,400     Normal again. Every message finds its beginning in the cache</code></pre>
+<p>If you make the summary only when the limit is reached, the user waits ten seconds for it. With a distance of 5,000 tokens between "prepare" and "use", nobody notices.</p>
+<p><strong>What must a summary keep?</strong> Tell the model exactly: decisions, names, numbers, open questions, and what the user <em>refused</em>. The last one is often forgotten. Then the assistant proposes the hotel again that the user did not like.</p>
+<h2>9. Deep dive: which model answers?</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <p><strong>The problem.</strong> "Thanks!" and "Plan my tax strategy" cost the same if both go to the large model.</p>
 <pre data-lang="text" data-file="If 60% of the messages go to a model that is 9 times cheaper"><code>Large model only                    7,060 GPUs
@@ -161,7 +373,46 @@ Summary once, with cache                        0.06 million, and the context st
 </table>
 <p><strong>Choice:</strong> a sorting model with a rule: if unsure, take the large one. And when the user presses "try again", the large model answers. That is the cheapest sign that the choice was wrong, and it trains the sorting model.</p>
 <div class="live"><h4>The interviewer pushes on the router</h4><div class="tn i"><b>Interviewer</b><p>The user is in the middle of a long talk with the large model. Now they write "ok". Small model?</p></div><div class="tn y"><b>You</b><p>No. The small model has not read this conversation. It would have to read 20,000 tokens for one word. The change costs more than it saves. So I choose at the start of a conversation, or when the topic changes.</p></div><div class="tn i"><b>Interviewer</b><p>So your 60% is too optimistic.</p></div><div class="tn y"><b>You</b><p>For long conversations, yes. I would measure it by tokens and not by messages. My guess is that 40% is realistic, and then I need about 4,500 GPUs.</p></div><div class="tn n"><b>What just happened</b><p>The candidate corrected an own number when the interviewer found the weak point. That is much better than defending it.</p></div></div>
-<h2>9. Deep dive: stop, try again, two devices</h2>
+<h2>10. Deep dive: memory over all conversations</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p><strong>The problem.</strong> On Monday, Priya says that she is a vegetarian. On Friday, in a <em>new</em> conversation, she asks for a dinner recipe.</p>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 652 55" style="width:652px" role="img" aria-label="How a fact is born, used and removed. Click a box."><defs><marker id="mkcasechat3" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M112.0 27.5H141.0" marker-end="url(#mkcasechat3)"/><path class="ed" d="M240.0 27.5H269.0" marker-end="url(#mkcasechat3)"/><path class="ed" d="M333.0 27.5H362.0" marker-end="url(#mkcasechat3)"/><path class="ed" d="M512.4 27.5H541.4" marker-end="url(#mkcasechat3)"/><g class="nd n-bx" data-t="Conversation" data-d="After 10 minutes without a message, the conversation is looked at once." data-w="Cheap, and the complete context is known." data-o="Look at each message." data-x="Twice the cost, and &quot;I hate fish today&quot; becomes a fact."><rect x="2.0" y="2.0" width="108.0" height="51" rx="9"/><text class="nt" x="56.0" y="24.0" text-anchor="middle">Conversation</text><text class="ns" x="56.0" y="39.0" text-anchor="middle">ends or rests</text></g><g class="nd n-b" data-t="Find facts" data-d="Gives a list: new facts, changed facts, facts that are no longer true." data-w="-" data-o="-" data-x="-"><rect x="144.0" y="2.0" width="94.0" height="51" rx="9"/><text class="nt" x="191.0" y="24.0" text-anchor="middle">Find facts</text><text class="ns" x="191.0" y="39.0" text-anchor="middle">small model</text></g><g class="nd n-r" data-t="Rules" data-d="No passwords, no health data without a yes, nothing about other people." data-w="A model alone forgets rules." data-o="-" data-x="-"><rect x="272.0" y="2.0" width="59.0" height="51" rx="9"/><text class="nt" x="301.5" y="24.0" text-anchor="middle">Rules</text><text class="ns" x="301.5" y="39.0" text-anchor="middle">code</text></g><g class="nd n-t" data-t="Facts" data-d="Short sentences with source and date." data-w="The user can read and delete each one." data-o="Hidden memory." data-x="People feel watched."><rect x="365.0" y="2.0" width="145.4" height="51" rx="9"/><text class="nt" x="437.7" y="24.0" text-anchor="middle">Facts</text><text class="ns" x="437.7" y="39.0" text-anchor="middle">max. 100 for each user</text></g><g class="nd n-a" data-t="Context" data-d="Chosen by meaning for the new question, at the start of the conversation." data-w="Few tokens." data-o="All 100 facts always." data-x="The assistant mentions your cat in a tax question."><rect x="544.4" y="2.0" width="105.5" height="51" rx="9"/><text class="nt" x="597.1" y="24.0" text-anchor="middle">Context</text><text class="ns" x="597.1" y="39.0" text-anchor="middle">the 10 that fit</text></g></svg></div><figcaption>How a fact is born, used and removed. Click a box.</figcaption></figure>
+<pre data-lang="json" data-file="What the small model gives back"><code>{
+  "add":     [{"fact": "Is a vegetarian", "from": "c-771", "quote": "I don't eat meat"}],
+  "replace": [{"old": "f-12: Lives in Pune", "new": "Lives in Bangalore since November", "from": "c-771"}],
+  "ignore":  ["Wants pizza tonight (only for today)"]
+}</code></pre>
+<pre data-lang="text" data-file="What it costs"><code>100 million conversations a day x 1,500 tokens, small model at $0.02 per million   = $3,000 a day
+Facts: 50 million people x 30 facts x 100 bytes                                    = 150 GB</code></pre>
+<p><strong>Three mistakes that make users angry</strong></p>
+<table class="stack">
+<thead>
+<tr>
+<th>Mistake</th>
+<th>Example</th>
+<th>Protection</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A guess becomes a fact</td>
+<td>She asks about diabetes for her father. The memory says "has diabetes"</td>
+<td>Only what the person says about themselves, with the quote</td>
+</tr>
+<tr>
+<td>Used at the wrong place</td>
+<td>"As a vegetarian, you may like this SQL query"</td>
+<td>Choose by meaning, and tell the model: use only if it changes the answer</td>
+</tr>
+<tr>
+<td>Cannot be removed</td>
+<td>She deletes the fact, and it comes back from an old chat</td>
+<td>Deleted facts leave a mark "do not add again"</td>
+</tr>
+</tbody>
+</table>
+<div class="live"><h4>The interviewer pushes on memory</h4><div class="tn i"><b>Interviewer</b><p>Why do you choose the facts only once, at the start of the conversation?</p></div><div class="tn y"><b>You</b><p>The facts stand near the beginning of the context. If I changed them with each message, everything after them would be read again. If the topic changes completely, the model can ask for facts with a tool, and the result comes at the end, where it does not hurt the cache.</p></div><div class="tn i"><b>Interviewer</b><p>A family uses one account.</p></div><div class="tn y"><b>You</b><p>Then facts get mixed. "Is a vegetarian" and "loves steak" are both true. The quotes and dates help me see the conflict. But the right answer is separate profiles, as in a video app. I would not try to guess who is typing.</p></div><div class="tn i"><b>Interviewer</b><p>A company customer does not want any memory.</p></div><div class="tn y"><b>You</b><p>One switch for the whole company, and one for each conversation, "do not remember this". The second also means: not in the history, not in training, deleted after 30 days.</p></div><div class="tn n"><b>What just happened</b><p>The cache comes back in the first answer. The candidate keeps the most expensive part of the design in mind all the time.</p></div></div>
+<h2>11. Deep dive: stop, try again, two devices</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <table class="stack">
 <thead>
@@ -198,7 +449,15 @@ Summary once, with cache                        0.06 million, and the context st
 </tbody>
 </table>
 <p>The last row is the interesting one. With a list, one message would overwrite the other. With a tree, the conflict solves itself.</p>
-<h2>10. Failures</h2>
+<h3>Two devices, message by message</h3>
+<pre data-lang="text" data-file="Priya&#x27;s phone is in a tunnel, the laptop is open"><code>10:00:00   phone     sends "And if it rains?" (id 9f3e)          the server stores it, the answer starts
+10:00:02   phone     loses the connection after token 40
+10:00:03   laptop    opens the conversation: "an answer is running" -&gt; reads tokens 1 to 55, then live
+10:00:07   server    the answer is complete, 211 tokens, stored
+10:00:20   phone     is back. It does not know if its message arrived, so it sends it again (id 9f3e)
+10:00:20   server    knows 9f3e -&gt; does not store it, gives back the finished answer from token 41</code></pre>
+<p>Three ideas work together: the id from the app, the numbered tokens, and the answer that belongs to the conversation. If one of them is missing, Priya sees her question twice, or half an answer.</p>
+<h2>12. Failures</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
@@ -236,7 +495,108 @@ Summary once, with cache                        0.06 million, and the context st
 </tr>
 </tbody>
 </table>
-<h2>11. Your turn: review this design</h2>
+<h2>13. One bad evening, minute by minute</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<div class="story"><h4>A big news evening</h4><p>At 20:00, something happens that everybody talks about. The normal peak is 11,600 messages per second. Now 17,400 arrive, 50% more. 7,060 GPUs can do 16,500 at most, without any reserve. The numbers are made for practice.</p></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Time</th>
+<th>What happens</th>
+<th>What the system does</th>
+<th>What users feel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>20:00</td>
+<td>11,600 per second, 70% busy</td>
+<td>Normal</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>20:04</td>
+<td>14,500, 88% busy</td>
+<td>Background work stops: titles, summaries, facts</td>
+<td>Titles are missing</td>
+</tr>
+<tr>
+<td>20:06</td>
+<td>16,000, the queue is over 300 ms</td>
+<td>Free users: answers of at most 400 tokens. New replicas are ordered, ready in 6 minutes</td>
+<td>Shorter answers</td>
+</tr>
+<tr>
+<td>20:08</td>
+<td>17,400, more than we can do</td>
+<td>30% of the messages, free users with easy questions, go to the small model. The large one now gets 12,200 and is 74% busy</td>
+<td>A note: "Quick mode because many people are here"</td>
+</tr>
+<tr>
+<td>20:14</td>
+<td>The new replicas are ready</td>
+<td>Paying users first, then free ones come back step by step</td>
+<td>Normal</td>
+</tr>
+<tr>
+<td>21:30</td>
+<td>9,000</td>
+<td>Background work starts again and needs an hour for the rest</td>
+<td>Titles appear</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="text" data-file="Where does the small model get its GPUs?"><code>30% of 17,400 = 5,200 messages per second. A 9 times cheaper model needs about 350 GPUs for them
+These GPUs normally do the background work. It was stopped at 20:04, so they are free at 20:08</code></pre>
+<p>This is the point to make in the interview: <strong>the reserve is not empty, it does work that can wait.</strong></p>
+<p><strong>What went wrong the first time</strong> (also invented): in the first version, the switch to the small model happened for <em>running</em> conversations. The small model had to read 3,000 tokens for each of them, because its cache was empty. That was four times more reading than planned, and the small cluster broke down as well. Since then, only new conversations go there.</p>
+<h2>14. How do you know that it is good?</h2>
+<div class="lvl must">Must know<span>about 3 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Signal</th>
+<th>What it tells you</th>
+<th>Danger</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Try again" within 30 seconds</td>
+<td>The answer did not help</td>
+<td>People also use it for fun, for example with poems</td>
+</tr>
+<tr>
+<td>The same question in other words</td>
+<td>Not understood</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Stop in the first 3 seconds</td>
+<td>Wrong direction, or too long</td>
+<td>Some only read the beginning</td>
+</tr>
+<tr>
+<td>Thumb down</td>
+<td>A clear no</td>
+<td>Only 1 in 200 presses it</td>
+</tr>
+<tr>
+<td>Comes back within 7 days</td>
+<td>The product is useful</td>
+<td>Slow, and other things change it too</td>
+</tr>
+</tbody>
+</table>
+<p>Look at them for each <em>kind</em> of question: code, writing, facts, conversation. A new version can be better for code and worse for writing, and the average says "no change".</p>
+<h3>Rolling it out</h3>
+<ol class="walk">
+<li><strong>Shadow:</strong> the new version answers 1% of the real questions, and nobody sees it. A judge compares. Two days.</li>
+<li><strong>1% of new conversations.</strong> Old conversations stay on the old version. One week.</li>
+<li><strong>10%, then 50%.</strong> Between them, look at cost too: the new version may write 30% more tokens. That is 250 replicas more for writing.</li>
+<li><strong>All, and 2% stay on the old version</strong> for a month. Without them, you cannot tell if a change comes from the model or from the school holidays.</li>
+</ol>
+<h2>15. Your turn: review this design</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <p>A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.</p>
 <pre data-lang="text" data-file="Design proposal: chat assistant v1"><code> 1.  The app keeps the history and sends all of it with each message.
@@ -255,7 +615,7 @@ Summary once, with cache                        0.06 million, and the context st
 <details class="qa"><summary><span>Line 6: what happens in a tunnel?</span></summary><div><p>The connection is gone, and with it the answer. Also, the GPU waits for a slow phone. Put a buffer between them.</p></div></details>
 <details class="qa"><summary><span>Line 7: who waits?</span></summary><div><p>Everybody, for a title that nobody needs now. Do it later, with a small model.</p></div></details>
 <details class="qa"><summary><span>Line 8: what can you not find out?</span></summary><div><p>If it is better. There is nothing to compare with, and a mistake hits everybody. Begin with 1%.</p></div></details>
-<h2>12. Decision log</h2>
+<h2>16. Decision log</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
@@ -299,7 +659,7 @@ Summary once, with cache                        0.06 million, and the context st
 </tr>
 </tbody>
 </table>
-<h2>13. The 45 minutes on this question</h2>
+<h2>17. The 45 minutes on this question</h2>
 <div class="lvl must">Must know<span>about 1 min to say</span></div>
 <table class="stack">
 <thead>
@@ -337,13 +697,17 @@ Summary once, with cache                        0.06 million, and the context st
 </tr>
 </tbody>
 </table>
-<section class="xtra"><h2>14. Follow-up questions</h2>
+<section class="xtra"><h2>18. Follow-up questions</h2>
 <div class="lvl extra">Extra depth<span>about 4 min to say</span></div>
 <details class="qa"><summary><span>How would you add group chats?</span></summary><div><p>The conversation belongs to a group and not to one user, so it is divided by conversation id. Each person has a list of conversations. The model must know who said what, so names go in front of the messages. And decide when it answers: only when somebody calls it, otherwise it talks all the time.</p></div></details>
 <details class="qa"><summary><span>A user has 40,000 conversations. The list is slow.</span></summary><div><p>Load 50 at a time, sorted by last use, from a small table that has only the title and the time. The messages are loaded when a conversation is opened.</p></div></details>
 <details class="qa"><summary><span>How do you add tools, such as web search?</span></summary><div><p>The answer becomes a loop: the model asks for a tool, the server runs it, the model continues. The stream gets new message types for the steps. See <a href="#agent-loop">Tools and the agent loop</a>. From this moment, untrusted text enters, so read <a href="#agent-safety">Safety and prompt injection</a> too.</p></div></details>
 <details class="qa"><summary><span>Would you store the KV cache of every conversation?</span></summary><div><p>Not for long. 3,000 tokens are about 1 GB, and people come back after hours. The text is 12 KB, and reading it again costs 0.13 seconds. Keep the cache for minutes in CPU memory, and the text forever.</p></div></details>
-</section><section class="xtra"><h2>15. How answers differ by level</h2>
+<details class="qa"><summary><span>How do you store 400 million titles without paying for 400 million model calls?</span></summary><div><p>Only new conversations need a title, about 100 million a day. A small model reads the first question and writes five words, in the background: 100 million × 200 tokens is about $400 a day. Until it is ready, show the first words of the question.</p></div></details>
+<details class="qa"><summary><span>A user wants all data as a download.</span></summary><div><p>A background job reads the user's rows, which are all in one place, and the old ones from file storage. It writes one file and sends a link that is valid for one day. Ask for the password again before that, because this file is everything the person has ever said.</p></div></details>
+<details class="qa"><summary><span>How would you show &quot;thinking&quot; of a model that reasons before it answers?</span></summary><div><p>The hidden thinking can take 30 seconds, so the user needs a sign of life. Send short status texts, such as "comparing three routes". Store the thinking separately, for a short time, and do not send it to the model again with the next message. It would fill the context quickly.</p></div></details>
+<details class="qa"><summary><span>Interviewer: &quot;Do the same for a company with 5,000 people.&quot;</span></summary><div><p>50 messages per minute, one database, a bought model API. Tree, id, buffer and context stay the same. What becomes more important: login of the company, who may see logs, and how long texts are kept.</p></div></details>
+</section><section class="xtra"><h2>19. How answers differ by level</h2>
 <div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>

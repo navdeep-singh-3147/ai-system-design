@@ -70,6 +70,14 @@ N: "Still there after 30 minutes" is much better than "accepted", because people
 @end
 
 ## Requirements {must|3}
+### What to ask
+1. Which of the three is most important: completion while typing, an agent for tasks, or review?
+2. How many developers, and how large is the code?
+3. May the code leave the company?
+4. Can the agent run code and tests, and where?
+5. Who is responsible for a change that the agent wrote?
+
+### Three products, three sets of targets
 | | Completion | Agent | Review |
 |---|---|---|---|
 | Who waits | Somebody who is typing | Somebody who watches, or not | Nobody |
@@ -102,6 +110,16 @@ col: s|Code search|exact and by meaning|t|Search for names, uses and similar cod
 edge: e>c, e>a, g>r, c>s, a>s, a>b, r>s, r>b
 @end
 
+### Which technology, and why
+| Part | Reasonable choice | Why | Change it when |
+|---|---|---|---|
+| Completion model | A 7B code model, own GPUs near the users | 300 ms, 3,000 requests per second | - |
+| Agent and review | The strongest model that you may use | A failed task costs more than tokens | Simple tasks: a smaller one |
+| Exact search | ripgrep on a copy of the repository | 5 million lines in under a second | Over 100 million lines: a search index such as Zoekt |
+| Uses and definitions | The language server of each language | Knows that two `save()` are different | Languages without one: exact search |
+| Search by meaning | Embeddings, only for large repositories | "Where do we check payments?" | - |
+| Closed machines | Small virtual machines from a memory picture | See [case 12](#case-sandbox) | - |
+
 ## One agent task, start to finish {must|4}
 "The date in the export is wrong for users in India. Fix it."
 
@@ -128,6 +146,58 @@ edge: e>c, e>a, g>r, c>s, a>s, a>b, r>s, r>b
 ```
 The last field is the most valuable one. An honest "I did not check this" helps more than a perfect sentence.
 
+### Edge cases on this path
+| Case | What the agent does |
+|---|---|
+| The tests were red before it started | Runs them first. Reports: "3 tests failed before my change", and does not repair them silently |
+| There are no tests for this place | Writes one that shows the problem. Without it, nobody can say if the repair works |
+| The task is unclear: "make it faster" | Asks one question, or takes the most probable meaning and says so |
+| Two ways are possible | Takes the smaller change, names the other one in the text |
+| Somebody changed the same file in the meantime | Brings in the new state, runs the tests again. A conflict in meaning goes to a person |
+| After 40 steps, no progress | Stops. "I tried A and B. Both fail because of C." This helps the developer too |
+
+## Deep dive: a completion in 300 milliseconds {must|5}
+**The problem.** A completion that comes after one second is worthless, because the developer has already typed on. And a developer types about four keys per second.
+
+```text file="Where 280 ms go"
+Wait for a pause in typing                 75 ms
+Network, both ways                         40 ms
+Collect the context in the editor          15 ms
+Queue                                      20 ms
+Read 225 new tokens                        20 ms
+Write 30 tokens, 3.7 ms each              111 ms
+Together                                  281 ms
+```
+The largest part is writing. So the length of the answer is a design decision: 30 tokens are about three lines. With 100 tokens, it would take 540 ms, and most people would never see it.
+
+**Four tricks, from the most useful to the least**
+
+@steps
+1. **Wait for a pause.** Without the 75 ms, each key would start a request. People type about 40% of the time, with four keys per second. That would be 48,000 requests per second and not 3,000.
+2. **Cancel.** If the next key comes, the old request is stopped in the engine at once. About half of all requests end this way.
+3. **Use the old answer.** The model proposed `calculate_total(items)`. The developer types `calc`. This is the beginning of the proposal, so no new request is needed. Only cut off the first four letters.
+4. **Keep the beginning the same.** The file's head and the imports come first, the code around the cursor last. So 85% is found in the cache.
+@end
+
+**What goes into the 1,500 tokens?**
+
+| Part | Tokens | Why |
+|---|---|---|
+| Code before the cursor | 700 | The most important |
+| Code after the cursor | 300 | Otherwise it writes what is already there |
+| Signatures of imported functions | 250 | So it does not invent arguments |
+| Code from files that were open in the last minutes | 250 | People often repeat a pattern |
+
+@live The interviewer pushes on completion
+I: How do you measure if completions are good? The share that is accepted?
+Y: That is the first number, but it can be tricked. If I propose only one word, such as a closing bracket, nearly everybody accepts. So I measure characters that are still there after 30 minutes. That is what really helped.
+I: When should it show nothing?
+Y: More often than you think. If the model is not sure in the first tokens, I show nothing. Each wrong proposal takes half a second of attention. With 25% fewer proposals, the accepted characters stay almost the same, and people are less annoyed.
+I: The network in India to your data center in the US needs 220 ms.
+Y: Then the budget is gone before the model starts. Completion must run near the user, in a region in India. It is only a 7B model, some GPUs. The agent can stay in the US, because a task takes minutes.
+N: "Show nothing" is a product decision that most candidates never mention. And the third answer places each part where its budget allows.
+@end
+
 ## Deep dive: the right code in the context {must|5}
 **The problem.** 5 million lines are about 60 million tokens. The model can use maybe 50,000 of them well.
 
@@ -150,6 +220,19 @@ Y: From a file in the repository, such as "always use the helper for dates". It 
 N: The last answer is simple and works in practice. A file with rules beats a trained model for most teams.
 @end
 
+### One search, step by step
+The task: "Customers in Kerala get the wrong tax." The agent has never seen this repository.
+
+```text file="How it finds one line in 5 million"
+1  exact search   "Kerala"                    3 places: a test, a translation file, tax/regions.py
+2  open           tax/regions.py, 1-60        a table: region -> rate. Kerala: 18. Looks right
+3  uses           REGION_RATES                4 places. One of them: tax/calc.py, line 88
+4  open           tax/calc.py, 70-110         region = customer.state.upper()   ->  "KERALA" is not "Kerala"
+5  history        line 88                     ".upper()" was added in October: "fix lower case input"
+6  exact search   ".upper()" near "state"     one more place: invoices/export.py
+```
+Look at steps 5 and 6. Step 5 explains *why* somebody did this, so the agent does not simply remove it and bring the old mistake back. Step 6 finds the same mistake at a second place. A good developer does both. An agent does it if its instructions say so.
+
 ## Deep dive: running code safely {must|4}
 **The problem.** The agent installs packages and runs tests. A package can contain an attack, and a file in the repository can contain hidden instructions.
 
@@ -161,6 +244,42 @@ N: The last answer is simple and works in practice. A file with rules beats a tr
 5. **The result is a proposal.** A person must agree before it goes into the main code. The build system does not run the change with production keys before that.
 @end
 The second sentence of step 5 is a real hole in many companies: a proposal from an agent changes the build script, and the build runs with all keys. See [Case 12](#case-sandbox) for the machines.
+
+## Deep dive: a task that takes 40 steps {must|4}
+**The problem.** After 40 steps, the context has 150,000 tokens. The model becomes slower, more expensive, and begins to forget what it wanted.
+
+```text file="What fills the context after 40 steps"
+Results of tools (files, test output)       118,000
+The model's own thoughts and calls           22,000
+Instructions and task                         6,000
+What is still needed                         about 15,000
+```
+So 90% is old. Three tools against it:
+
+| Way | Example | When |
+|---|---|---|
+| Make results small at once | A test run gives 4,000 lines. Show only the failed tests and the last 30 lines | Always |
+| Throw away old results | "tax/regions.py was opened here. Open again if needed" | After about 10 steps |
+| Write down the state | A short file: goal, what is done, what was tried, next step | At 100,000 tokens, then start fresh with this file |
+
+```text file="The state, written by the agent itself"
+GOAL      Kerala tax is wrong. Expected 18%, customers see 0%
+FOUND     tax/calc.py:88 changes the region to capital letters, the table has "Kerala"
+DONE      New test test_kerala_rate (fails without the change). Changed calc.py:88
+TRIED     Changing the table to capitals: breaks 12 other tests. Not a good way
+NEXT      Same mistake in invoices/export.py:41. Then run all tests in tax/ and invoices/
+```
+`TRIED` is the most valuable line. Without it, the agent makes the same wrong attempt again after the fresh start.
+
+@live The interviewer pushes on endless loops
+I: The agent changes a line, the test fails, it changes it back, the test fails.
+Y: I count. If the same test fails three times, the agent must do something else first: write down what it believes, and check this belief with a small experiment, for example print the value. If it fails again, it stops and gives the notes to a person.
+I: The agent makes the test green by changing the test.
+Y: The classic. The rule: tests that existed before may only be changed if the task says so. A program checks this in the result: if an old test was changed or removed, the proposal gets a red mark, and the person sees this first.
+I: How much may one task cost?
+Y: 25 steps are about 5 cents on our own GPUs, because the cache helps, and maybe $1 with the strongest model that we can buy. At $3, it stops and asks. That is still little against an hour of a developer. But 1,000 tasks that run in a circle through the night are $3,000 for nothing.
+N: A counter, a check by a program, and a limit in money. None of them is a better prompt.
+@end
 
 ## Deep dive: a review that people read {must|4}
 ```text file="From 23 findings to 3 comments"
@@ -185,6 +304,30 @@ Y: For a small list, maybe: a changed text or an updated package with green test
 N: The candidate knows that a filter has two kinds of mistakes, and has a way to see both.
 @end
 
+## One bad week {must|3}
+@story The very successful agent
+A team of 200 developers uses the agent for a month. The number of merged changes rises by 60%. Everybody is happy. Then the number of problems in production doubles. Invented, but the pattern is reported by many teams.
+@end
+
+| Day | What they found |
+|---|---|
+| Monday | Of 14 problems, 9 came from changes by the agent |
+| Tuesday | All 9 had green tests and were approved by a person |
+| Wednesday | The average time for an approval had fallen from 25 to 4 minutes. People trusted the green sign |
+| Thursday | In 6 of the 9, the agent's own new test checked the wrong thing: that the function returns *something* |
+| Friday | Three changes were over 800 lines. Nobody can check that in 4 minutes |
+
+**What they changed**
+
+@steps
+1. **Small proposals.** Over 300 lines, the agent must divide the change. A person can really check 300.
+2. **Tests are tested.** Each new test must fail without the change. A program checks this, not the agent.
+3. **Where to look.** Each proposal says: "Please check line 88. I am not sure if other regions are affected."
+4. **Risk decides.** Changes in payments or login need two people, no matter who wrote them.
+@end
+
+After that, 40% more changes were merged and not 60%, with as many problems as before. That is the real gain, and an honest number to give in an interview.
+
 ## Failures {must|2}
 | What fails | What developers see | What we do |
 |---|---|---|
@@ -193,6 +336,18 @@ N: The candidate knows that a filter has two kinds of mistakes, and has a way to
 | The tests need 40 minutes | Slow tasks | Only affected tests, all of them later in the build |
 | Unstable tests | The agent repairs things that are not broken | Run a failed test again on the *old* code. If it fails there too, it is not our problem |
 | The model writes code with a known hole | A warning in the proposal | The same security scan as for people |
+
+## How do you know that it is good? {must|3}
+| Product | Number | Trap |
+|---|---|---|
+| Completion | Characters that are still there after 30 minutes | Accepted share can be tricked with short proposals |
+| Agent | Merged and not taken back within 14 days | "Task finished" is only the agent's own opinion |
+| Review | Comments that led to a change | More comments look like more work, and are worse |
+
+**Your own test set.** Public tests such as SWE-bench use well-known open projects, which the models may have seen in training. So take 100 of *your* old tickets that have a finished solution. Go back to the state before it, let the agent work, and run the tests that were added later by people. Do this for each new model and each change of the instructions. 100 tasks at $1 are $100.
+
+### Rolling it out
+Completion first, for all: small risk, and people see the use at once. Then the review, as comments that nobody must follow. Then the agent, for tasks with good tests: small repairs, updates of packages, missing tests. Large new features come last.
 
 ## Your turn: review this design {must|4}
 A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.
@@ -258,6 +413,19 @@ Each works on its own branch. The second proposal has a conflict, and the agent 
 @end
 @q How do you test a new model for the agent?
 200 real tasks from your own repositories, where you know the correct change and have tests. Run each three times. Count: tests pass, nothing else broken, steps, cost. Public tests are a first look, but the model may know them.
+@end
+
+@q How do you protect against code with a licence that you may not use?
+Compare longer proposals with an index of public code. If more than about 60 tokens in a row are the same, show it with the source, or hide it. For completions, this must take under 5 ms, so use short fingerprints in memory.
+@end
+@q The repository has secrets in it, such as old passwords.
+Search for them before the index is built, and leave these files out. Remove them from tool results too. And tell the owner, because the real mistake is that they are there.
+@end
+@q Would you train a model on the company's code?
+Not at first. Search and a file with rules give most of the use, and they are up to date every day. Training can help for an own programming language that public models do not know.
+@end
+@q How does the agent work with a code change that needs a database change?
+It writes both, and tests with a small copy of the database in its closed machine. It never touches a real one. The order for the release (first add the column, then the code) belongs into the text of the proposal.
 @end
 
 ## How answers differ by level {extra|2}

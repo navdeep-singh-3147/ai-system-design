@@ -14,6 +14,15 @@
 <div class="say"><h4>Say it in the interview</h4><p>"Teams write the task and the prompt. The platform runs the agent. The center is a tool gateway: agents have no keys and cannot call any system directly. For each call, the gateway checks the rights of the agent and of the user, the amount, and if untrusted text was read before. Large or dangerous actions wait for a person. Each task is a list of steps in a database, so it survives restarts, and no payment happens twice. New agents start in a test area, then in shadow mode, then with small limits."</p></div>
 <h2>3. Requirements</h2>
 <div class="lvl must">Must know<span>about 3 min to say</span></div>
+<h3>What to ask</h3>
+<ol>
+<li>What do the agents do today, and what went wrong?</li>
+<li>Do they act for a person, or alone, for example at night?</li>
+<li>Which systems can they change, and which of these changes cannot be undone?</li>
+<li>How long does a task take: seconds, or days with waiting?</li>
+<li>Do the teams write code, or do they want to click an agent together?</li>
+</ol>
+<h3>Targets, and what each one decides</h3>
 <table class="stack">
 <thead>
 <tr>
@@ -71,6 +80,93 @@ Waiting tasks                         = 2 million x 5% that need a yes = 100,000
 <div class="lvl must">Must know<span>about 5 min to say</span></div>
 <figure class="ix flow"><div class="fs"><svg viewBox="0 0 688 154" style="width:688px" role="img" aria-label="The platform. Click a box for the reason, the alternative and the trap."><defs><marker id="mkcaseagents1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M126.6 61.0H155.6" marker-end="url(#mkcaseagents1)"/><path class="ed" d="M283.2 61.0H312.2" marker-end="url(#mkcaseagents1)"/><path class="ed" d="M405.6 61.0H449.0" marker-end="url(#mkcaseagents1)"/><path class="ed" d="M570.9 61.0C585.4 61.0 585.4 27.5 599.9 27.5" marker-end="url(#mkcaseagents1)"/><path class="ed" d="M570.9 61.0C585.4 61.0 585.4 94.5 599.9 94.5" marker-end="url(#mkcaseagents1)"/><path class="ed" d="M510.5 86.5V138.0H359.4V89.5" marker-end="url(#mkcaseagents1)"/><g class="nd n-bx" data-t="Start" data-d="A person, an event such as a new email, or a time." data-w="Agents are not only chats." data-o="Only a chat window." data-x="Half of the use cases do not fit."><rect x="2.0" y="35.5" width="122.6" height="51" rx="9"/><text class="nt" x="63.3" y="57.5" text-anchor="middle">Start</text><text class="ns" x="63.3" y="72.5" text-anchor="middle">user, event, clock</text></g><g class="nd n-b" data-t="Tasks" data-d="State, owner, limits, list of steps." data-w="Survives restarts and long waiting." data-o="A process for each agent." data-x="A release kills 5,000 tasks."><rect x="158.6" y="35.5" width="122.6" height="51" rx="9"/><text class="nt" x="219.9" y="57.5" text-anchor="middle">Tasks</text><text class="ns" x="219.9" y="72.5" text-anchor="middle">rows in a database</text></g><g class="nd n-t" data-t="Workers" data-d="Take a task, call the model, ask for a tool, write the step." data-w="Any worker can continue any task." data-o="One server for each team." data-x="Most are empty."><rect x="315.2" y="35.5" width="88.4" height="51" rx="9"/><text class="nt" x="359.4" y="57.5" text-anchor="middle">Workers</text><text class="ns" x="359.4" y="72.5" text-anchor="middle">run the loop</text></g><g class="nd n-r" data-t="Tool gateway" data-d="The only way to the outside. Rights, limits, marks, keys, log." data-w="One place for all rules." data-o="Each agent calls APIs with its own key." data-x="300 teams, 300 different protections."><rect x="452.0" y="35.5" width="116.9" height="51" rx="9"/><text class="nt" x="510.5" y="57.5" text-anchor="middle">Tool gateway</text><text class="ns" x="510.5" y="72.5" text-anchor="middle">checks everything</text></g><g class="nd n-a" data-t="Tools" data-d="Orders, payments, email, search." data-w="Each has a description, a risk class and an owner." data-o="Free access to all APIs." data-x="Nobody knows what can happen."><rect x="602.9" y="2.0" width="82.7" height="51" rx="9"/><text class="nt" x="644.3" y="24.0" text-anchor="middle">Tools</text><text class="ns" x="644.3" y="39.0" text-anchor="middle">200 systems</text></g><g class="nd n-a" data-t="People" data-d="Get a clear question with all facts." data-w="For what a rule cannot decide." data-o="Ask for everything." data-x="They press yes without reading."><rect x="602.9" y="69.0" width="82.7" height="51" rx="9"/><text class="nt" x="644.3" y="91.0" text-anchor="middle">People</text><text class="ns" x="644.3" y="106.0" text-anchor="middle">yes or no</text></g><text class="el" x="427.3" y="55.0" text-anchor="middle">wish</text><text class="el" x="434.9" y="141.5" text-anchor="middle">result</text></svg></div><figcaption>The platform. Click a box for the reason, the alternative and the trap.</figcaption></figure>
 <p><strong>Why is the gateway a separate service?</strong> A library inside the agent could do the same checks. But then a team can change it, use an old version, or call the API directly. A separate service with the only keys cannot be avoided.</p>
+<h3>What belongs to the platform, what to the team?</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Platform</th>
+<th>Team</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Runs tasks, saves each step, continues after a failure</td>
+<td>The goal and the instructions</td>
+</tr>
+<tr>
+<td>Tool gateway, keys, rights, limits</td>
+<td>Which tools the agent needs</td>
+</tr>
+<tr>
+<td>Questions to people, with waiting</td>
+<td>Who may say yes</td>
+</tr>
+<tr>
+<td>Logs, cost for each task, alarms</td>
+<td>Test cases with the right end state</td>
+</tr>
+<tr>
+<td>Model access, fixed versions</td>
+<td>Which model is good enough</td>
+</tr>
+</tbody>
+</table>
+<p>If the platform takes less, each team builds its own safety. If it takes more, for example the prompts, it becomes the place where everybody waits. This table is a good answer to "What would you <em>not</em> build?".</p>
+<h3>Which technology, and why</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Part</th>
+<th>Reasonable choice</th>
+<th>Why</th>
+<th>Change it when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tasks and steps</td>
+<td>PostgreSQL, divided by task</td>
+<td>700 rows per second, transactions</td>
+<td>You want ready-made long processes: Temporal</td>
+</tr>
+<tr>
+<td>Results of tools</td>
+<td>File storage, with a link in the step</td>
+<td>Large, seldom read</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Gateway</td>
+<td>A small own service</td>
+<td>The rules are your business</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Rules</td>
+<td>A policy language such as OPA, or simple YAML</td>
+<td>Tool owners can read and test them</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Keys</td>
+<td>A secret store such as Vault</td>
+<td>Keys live for minutes</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Log that nobody can change</td>
+<td>File storage with a lock against deleting</td>
+<td>Checks a year later</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Tool descriptions</td>
+<td><button type="button" class="tm" data-n="MCP" data-x="Model Context Protocol: an open standard for connecting tools to assistants.">MCP</button> servers behind the gateway</td>
+<td>One standard for 200 tools</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
 <h2>6. One task, start to finish</h2>
 <div class="lvl must">Must know<span>about 3 min to say</span></div>
 <p>An email arrives: "My phone arrived broken. Order 20931. Please refund." The support agent starts.</p>
@@ -113,6 +209,41 @@ Waiting tasks                         = 2 million x 5% that need a yes = 100,000
   "expires": "tomorrow 18:00, then: no"
 }</code></pre>
 <p>After the yes, the gateway reads the order again. If somebody has already refunded it, nothing happens. Then it calls the payment system with the id <code>t-88-step-4</code>.</p>
+<h3>Edge cases on this path</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Case</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The person who must say yes has left the company</td>
+<td>The question goes to the role "team leader support", never to a name</td>
+</tr>
+<tr>
+<td>The yes comes after the end time</td>
+<td>Too late. The agent is told "no answer", and it can ask again</td>
+</tr>
+<tr>
+<td>The amount changed between the question and the yes</td>
+<td>The yes belongs to 40,000. The order now says 38,000. New question</td>
+</tr>
+<tr>
+<td>The agent asks for a tool that does not exist</td>
+<td>It gets the list of its tools. This happens often after a rename</td>
+</tr>
+<tr>
+<td>The tool answers after two minutes</td>
+<td>The task waits as a row in the database. No worker is blocked</td>
+</tr>
+<tr>
+<td>The user cancels in the middle</td>
+<td>No new steps. What was done is listed: "Refund: not started. Email: sent"</td>
+</tr>
+</tbody>
+</table>
 <h2>7. Deep dive: rules that code can check</h2>
 <div class="lvl must">Must know<span>about 5 min to say</span></div>
 <p><strong>The problem.</strong> "Be careful with money" is not a rule. A rule must give the same answer every time.</p>
@@ -129,8 +260,46 @@ with_question_to: team_leader
 never_above: 50000                     # a person must do this in the finance system
 after_untrusted_text: ask              # even for small amounts, if the receiver is new</code></pre>
 <p>The line <code>max_per_agent_per_day</code> is the one that saves you. All other rules look at a single call. An agent with a mistake makes 10,000 small, allowed refunds in one night. Only a sum over time stops it.</p>
-<div class="live"><h4>The interviewer pushes on the rules</h4><div class="tn i"><b>Interviewer</b><p>Who writes these rules? The agent teams want everything open.</p></div><div class="tn y"><b>You</b><p>The owner of the tool. The payment team owns <code>refund_order</code> and is responsible for it. Agent teams ask for access and get a class. So the interest of the two sides is balanced.</p></div><div class="tn i"><b>Interviewer</b><p>A new tool from another company, connected by <button type="button" class="tm" data-n="MCP" data-x="Model Context Protocol: an open standard for connecting tools to assistants.">MCP</button>.</p></div><div class="tn y"><b>You</b><p>It begins in the strictest class: every call needs a yes, and its results count as untrusted text. Its description is checked by a person, because the description goes into the prompt and can contain an attack. After some weeks, the class can change.</p></div><div class="tn i"><b>Interviewer</b><p>The agent finds a way around: it cannot refund, so it creates a voucher of 40,000 rupees.</p></div><div class="tn y"><b>You</b><p>Yes, that is typical. So limits are set for the <em>effect</em>, "money to a customer", and not for each tool alone. Refunds and vouchers count into the same sum.</p></div><div class="tn n"><b>What just happened</b><p>The last question is excellent, and so is the answer. Agents look for other ways when one is closed.</p></div></div>
-<h2>8. Deep dive: long tasks and people</h2>
+<div class="live"><h4>The interviewer pushes on the rules</h4><div class="tn i"><b>Interviewer</b><p>Who writes these rules? The agent teams want everything open.</p></div><div class="tn y"><b>You</b><p>The owner of the tool. The payment team owns <code>refund_order</code> and is responsible for it. Agent teams ask for access and get a class. So the interest of the two sides is balanced.</p></div><div class="tn i"><b>Interviewer</b><p>A new tool from another company, connected by MCP.</p></div><div class="tn y"><b>You</b><p>It begins in the strictest class: every call needs a yes, and its results count as untrusted text. Its description is checked by a person, because the description goes into the prompt and can contain an attack. After some weeks, the class can change.</p></div><div class="tn i"><b>Interviewer</b><p>The agent finds a way around: it cannot refund, so it creates a voucher of 40,000 rupees.</p></div><div class="tn y"><b>You</b><p>Yes, that is typical. So limits are set for the <em>effect</em>, "money to a customer", and not for each tool alone. Refunds and vouchers count into the same sum.</p></div><div class="tn n"><b>What just happened</b><p>The last question is excellent, and so is the answer. Agents look for other ways when one is closed.</p></div></div>
+<h2>8. Deep dive: who is the agent?</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<p><strong>The problem.</strong> A tool must know: who is asking? "The agent" is not enough. There are three identities in each call, and most systems keep only one.</p>
+<pre data-lang="json" data-file="What the gateway sends to the tool. Valid for 5 minutes, for this one tool"><code>{
+  "for_user": "arun@company.in",
+  "agent": "support-agent v12",
+  "task": "t-88", "step": 4,
+  "may": ["refund_order"],
+  "until": "10:20:00"
+}</code></pre>
+<table class="stack">
+<thead>
+<tr>
+<th>Question</th>
+<th>Answered by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>May this happen at all?</td>
+<td>The rights of the <em>user</em></td>
+</tr>
+<tr>
+<td>Is this agent made for it?</td>
+<td>The rights of the <em>agent</em></td>
+</tr>
+<tr>
+<td>Why did it happen?</td>
+<td>The <em>task</em>, with all steps</td>
+</tr>
+</tbody>
+</table>
+<p>The smaller of the first two wins:</p>
+<pre data-lang="text" data-file="Three calls"><code>Arun may refund up to 50,000.   The support agent may use refund_order up to 10,000   -&gt; 10,000
+An intern may not refund.       The support agent may                                  -&gt; no
+Arun may read salaries.         The support agent has no such tool                     -&gt; no</code></pre>
+<p><strong>Agents without a user.</strong> The nightly agent that pays supplier invoices acts for nobody. It gets its own account, with the smallest possible rights, and a <em>person</em> as owner. If the owner leaves, the agent stops until somebody else takes it. In most companies, nobody can say who owns the old jobs. With agents, this becomes dangerous.</p>
+<div class="live"><h4>The interviewer pushes on identity</h4><div class="tn i"><b>Interviewer</b><p>Agent A asks agent B for help. Whose rights does B have?</p></div><div class="tn y"><b>You</b><p>The user's, and the smaller of A and B. So the chain can only lose rights, never gain. If the support agent asks the finance agent, it does not suddenly see salaries.</p></div><div class="tn i"><b>Interviewer</b><p>And if B needs more, because it is a specialist?</p></div><div class="tn y"><b>You</b><p>Then B does not lend its rights. It asks a person. If this happens often, the owner of B can make a small tool for exactly this question: "is this customer's account paid?", yes or no. That gives the answer and not the access.</p></div><div class="tn i"><b>Interviewer</b><p>The user starts a task on Friday and loses the right on Saturday. The task continues on Monday.</p></div><div class="tn y"><b>You</b><p>Rights are checked at each call, not at the start. On Monday, the call is refused. That is why the pass is valid for five minutes and not for the whole task.</p></div><div class="tn n"><b>What just happened</b><p>"The chain can only lose rights" is a rule that you can write on the board. The small yes-or-no tool is an elegant way out.</p></div></div>
+<h2>9. Deep dive: long tasks and people</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <pre data-lang="text" data-file="The states of a task"><code>waiting -&gt; running -&gt; waiting for a person -&gt; running -&gt; done
                    -&gt; waiting for a tool (a job of two hours)
@@ -141,7 +310,20 @@ after_untrusted_text: ask              # even for small amounts, if the receiver
 <li><strong>Not everybody can answer.</strong> The team leader is on holiday. After four hours, the question goes to the next person. After the end time, the answer is "no".</li>
 <li><strong>Who asked may not say yes.</strong> Otherwise a person can approve their own refund.</li>
 </ul>
-<h2>9. Deep dive: from the first test to full trust</h2>
+<h3>One task over three days</h3>
+<pre data-lang="text" data-file="Task t-91: order 40 new laptops. 14 steps, 3 days, 90 seconds of model time"><code>Mon 09:00   step 1-4    reads the request, compares three offers                        40 s
+Mon 09:01   step 5      asks Meera: "Offer B, 3.2 million rupees. OK?"                  -&gt; waits
+Mon 14:20   -           Meera: "Yes, but ask for 5% less"                               (a new instruction, not a yes!)
+Mon 14:20   step 6-7    writes to the supplier                                          -&gt; waits
+Tue 11:05   step 8      the supplier agrees to 3%. Price: 3.1 million
+Tue 11:05   step 9      asks Meera again, because the price is another one              -&gt; waits
+Tue 11:30   step 10     "Yes" -&gt; order is sent, id t-91-step-10
+Tue 11:31   -           (release of the platform: all workers restart)
+Tue 11:31   step 11     another worker continues. Asks the order system: does t-91-step-10 exist? Yes
+Wed 10:00   step 12-14  delivery is confirmed, a note goes to Meera, done</code></pre>
+<p>Three details deserve attention. "Yes, but" is not a yes, so nothing was ordered. A new price needs a new question. And the restart in the middle did not order 80 laptops.</p>
+<p><strong>Which model version continues on Wednesday?</strong> The same as on Monday. A task keeps its version until the end. A new version could understand the old steps in another way.</p>
+<h2>10. Deep dive: from the first test to full trust</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <table class="stack">
 <thead>
@@ -179,7 +361,52 @@ after_untrusted_text: ask              # even for small amounts, if the receiver
               Agent more generous                 27       of these, 19 were against the rules -&gt; repaired</code></pre>
 <p>These 19 would have been wrong refunds. Nobody would have found them in a demo.</p>
 <div class="live"><h4>The interviewer pushes on trust</h4><div class="tn i"><b>Interviewer</b><p>Shadow mode takes weeks. The business wants the agent tomorrow.</p></div><div class="tn y"><b>You</b><p>Then tomorrow it can work as a helper: it prepares the answer and the refund, and a person presses the button. That gives value on day one, and each press is a test case. After some weeks, we know exactly for which cases the button is not needed.</p></div><div class="tn i"><b>Interviewer</b><p>The model provider releases a new version.</p></div><div class="tn y"><b>You</b><p>For us, that is a new agent. It goes back to the test area, and then through a short shadow phase with stored cases. The version is fixed for each agent, and nobody changes it silently.</p></div><div class="tn n"><b>What just happened</b><p>"A person presses the button" is a good way out of the conflict between speed and safety.</p></div></div>
-<h2>10. Failures</h2>
+<h2>11. Deep dive: tools that agents can use</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p><strong>The problem.</strong> The platform has 200 tools. If an agent sees all of them, it takes the wrong one, and 200 descriptions are 40,000 tokens in each step.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Rule</th>
+<th>Bad</th>
+<th>Good</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Few tools for each agent</td>
+<td>All 200</td>
+<td>5 to 15, chosen by the team. A search tool for the rest</td>
+</tr>
+<tr>
+<td>A tool does a complete job</td>
+<td><code>get_order</code>, <code>get_payment</code>, <code>get_customer</code></td>
+<td><code>order_overview(order_id)</code></td>
+</tr>
+<tr>
+<td>Clear errors</td>
+<td><code>Error 422</code></td>
+<td>"Amount 5,000 is more than the order (4,000). Use at most 4,000"</td>
+</tr>
+<tr>
+<td>Small answers</td>
+<td>200 fields as JSON</td>
+<td>The 12 fields that matter, "more" on request</td>
+</tr>
+<tr>
+<td>The danger is visible</td>
+<td><code>process_order</code></td>
+<td><code>refund_order</code>, with "moves money, cannot be undone"</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Tools change, and agents do not notice.</strong> A normal program breaks loudly if a field is renamed. An agent reads the new answer and does its best, often wrongly.</p>
+<pre data-lang="text" data-file="What happened when a field got a new unit (invented)"><code>before    {"amount": 40000}                   rupees
+after     {"amount": 4000000}                 paise, 1/100 rupee, "to be exact"
+Agent     "Your refund is 4,000,000 rupees"   and the rule "ask over 10,000" asks for every refund</code></pre>
+<p>So a tool has a version, as an API. Each version has a small set of tests with agents: ten typical tasks, run before the release of the <em>tool</em>, not only of the agent. And the gateway knows which agents use which tool, so the owner can see: "This change touches 34 agents of 12 teams."</p>
+<div class="live"><h4>The interviewer pushes on tools</h4><div class="tn i"><b>Interviewer</b><p>A team wants a tool "run any SQL". It is so practical.</p></div><div class="tn y"><b>You</b><p>For reading, with the user's rights and a limit for rows and cost: possible, see <a href="#case-text2sql">case 20</a>. For writing: no. "Any SQL" has no risk class, because it can do everything. I would ask which five changes they need, and make five tools.</p></div><div class="tn i"><b>Interviewer</b><p>How do you find tools that nobody should have?</p></div><div class="tn y"><b>You</b><p>I look at the log: which tools were never used in 90 days by this agent? They are removed automatically, after a message. Rights that nobody uses are only a danger.</p></div><div class="tn n"><b>What just happened</b><p>The same rule as for people in good companies: rights that are not used are taken away.</p></div></div>
+<h2>12. Failures</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
@@ -218,7 +445,106 @@ after_untrusted_text: ask              # even for small amounts, if the receiver
 </tbody>
 </table>
 <p>The last row surprises people. If we cannot write down that we paid, we do not pay.</p>
-<h2>11. Your turn: review this design</h2>
+<h2>13. One bad night, minute by minute</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<div class="story"><h4>The friendly agent</h4><p>An agent for returns has worked well for two months. On Friday, the help page about returns gets a new sentence: "In case of doubt, we are generous." The agent reads this page at each task. Invented for practice.</p></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Time</th>
+<th>What happens</th>
+<th>Who or what notices</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fri 18:00</td>
+<td>The page is changed. The agent begins to agree to almost everything</td>
+<td>Nobody</td>
+</tr>
+<tr>
+<td>Fri 18:00 to 22:00</td>
+<td>600 refunds of about 900 rupees. Normal: 150</td>
+<td>Each single one is under the limit of 2,000</td>
+</tr>
+<tr>
+<td>Fri 22:10</td>
+<td>The sum for the day reaches 80% of 200,000? No: it is at 540,000</td>
+<td><strong>The rule for the sum was missing for this tool</strong></td>
+</tr>
+<tr>
+<td>Sat 02:00</td>
+<td>1,100 refunds, 1 million rupees</td>
+<td>A weekly report would show it on Monday</td>
+</tr>
+<tr>
+<td>Sat 02:05</td>
+<td>The alarm "refunds per hour over 3 times the normal"</td>
+<td>The person on duty</td>
+</tr>
+<tr>
+<td>Sat 02:09</td>
+<td>The switch: agent "returns" is stopped. 40 running tasks wait</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Sat 02:30</td>
+<td>Cause found: other text from the help page in the step log</td>
+<td>The log shows what the model has read</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="text" data-file="What the log answers in five minutes"><code>Which tasks?            agent = returns, since Friday 18:00                  1,140 tasks
+Which would a person have refused?   Run again with the old page, compare    690
+Money                   690 x 900 rupees                                     621,000</code></pre>
+<p><strong>What we learned</strong></p>
+<ol class="walk">
+<li><strong>Every tool with money has a sum limit.</strong> The platform refuses to register one without it.</li>
+<li><strong>A document that an agent reads is part of the agent.</strong> If the help page changes, the test tasks run again, exactly as after a change of the prompt.</li>
+<li><strong>Alarms compare with normal.</strong> "More than three times the usual" finds what nobody thought of.</li>
+<li><strong>The switch was tested before.</strong> It took four minutes from the alarm to the stop. In the first drill, it had been 50.</li>
+</ol>
+<h2>14. How do you know that it works?</h2>
+<div class="lvl must">Must know<span>about 3 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Number for each agent</th>
+<th>What it shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tasks with the right end state, checked by code or by a sample of people</td>
+<td>The only number that counts</td>
+</tr>
+<tr>
+<td>Questions to people, and how often the answer was "yes"</td>
+<td>Over 98% yes: the rule is too strict. Under 80%: the agent is not ready</td>
+</tr>
+<tr>
+<td>Refused calls</td>
+<td>Many: wrong instructions, or an attack</td>
+</tr>
+<tr>
+<td>Cost and steps for each solved task</td>
+<td>Loops, too large results</td>
+</tr>
+<tr>
+<td>Actions that were taken back by people within 7 days</td>
+<td>Hidden mistakes</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="text" data-file="A page that a team leader understands"><code>Agent: returns v12          last 7 days
+4,210 tasks    3,790 solved (90%)    320 to people    100 stopped
+Cost           $118, 2.8 cents each. Three tasks over $1  [show]
+Questions      610, of which 604 "yes"  -&gt; proposal: limit 2,000 -&gt; 3,000 rupees
+Taken back     11 refunds  [show]</code></pre>
+<p>The proposal in the third line comes from the platform itself. Rules that are never reviewed become wrong in both directions.</p>
+<h3>Rolling out the platform</h3>
+<p>Do not begin with 300 teams. Begin with two: one with a harmless agent that only reads, and one with money. The first shows if the platform is easy, the second if it is safe. Then every new agent must use the gateway. The old ones get six months, and after that their keys stop working. Without this last step, the old, unsafe ways stay forever.</p>
+<h2>15. Your turn: review this design</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <p>A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.</p>
 <pre data-lang="text" data-file="Design proposal: agent platform v1"><code> 1.  Each agent gets an API key for each system it needs. Keys are in the agent's settings.
@@ -237,7 +563,7 @@ after_untrusted_text: ask              # even for small amounts, if the receiver
 <details class="qa"><summary><span>Line 6: how does an agent lose 2 million in one night?</span></summary><div><p>With 1,000 calls that are all allowed. Add limits for the sum per day, and for the effect, over all tools.</p></div></details>
 <details class="qa"><summary><span>Line 7: what is wrong when something bad has happened?</span></summary><div><p>The agent, or whoever controls it, can change the log. It belongs outside, and nobody may change it.</p></div></details>
 <details class="qa"><summary><span>Line 8: what comes with a new tool?</span></summary><div><p>Its description goes into the prompt, and its code runs with our data. New tools need an owner and a check.</p></div></details>
-<h2>12. Decision log</h2>
+<h2>16. Decision log</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
@@ -281,7 +607,7 @@ after_untrusted_text: ask              # even for small amounts, if the receiver
 </tr>
 </tbody>
 </table>
-<h2>13. The 45 minutes on this question</h2>
+<h2>17. The 45 minutes on this question</h2>
 <div class="lvl must">Must know<span>about 1 min to say</span></div>
 <table class="stack">
 <thead>
@@ -319,13 +645,17 @@ after_untrusted_text: ask              # even for small amounts, if the receiver
 </tr>
 </tbody>
 </table>
-<section class="xtra"><h2>14. Follow-up questions</h2>
+<section class="xtra"><h2>18. Follow-up questions</h2>
 <div class="lvl extra">Extra depth<span>about 3 min to say</span></div>
 <details class="qa"><summary><span>How do agents talk to each other?</span></summary><div><p>Like tools: one agent asks for a job with clear input and gets a result. The second one acts for the same user and never gets more rights than the first. And the depth is limited, so that agents do not start each other forever.</p></div></details>
 <details class="qa"><summary><span>How do you show the cost to each team?</span></summary><div><p>Each step has the task, the agent and the team. So tokens and tool costs are added up per team, and each task has a money limit. A weekly list shows the ten most expensive tasks. Usually, two of them are loops.</p></div></details>
 <details class="qa"><summary><span>A team wants to use its own framework.</span></summary><div><p>Allowed. The framework runs in their part, but tools, state and model calls go through the platform. The network makes sure: from the area of the agents, only the gateway and the model service can be reached.</p></div></details>
 <details class="qa"><summary><span>Must every company build this?</span></summary><div><p>No. For three agents, a small gateway with rules and a table for the steps is enough. The ideas are the same. Build the platform when the tenth team starts to write its own loop.</p></div></details>
-</section><section class="xtra"><h2>15. How answers differ by level</h2>
+<details class="qa"><summary><span>How do you find an injected instruction after the damage?</span></summary><div><p>The step log has the exact text of each tool result. Search for the action, go back in this task, and look at what was read before it. Then search the same text in all other tasks. That shows who else read this page or email.</p></div></details>
+<details class="qa"><summary><span>Can agents remember things between tasks?</span></summary><div><p>Yes, but memory is also a way for an attack: a sentence from a bad email is stored today and works next week. So only facts from trusted sources are stored, with their origin, and a person can see and delete them.</p></div></details>
+<details class="qa"><summary><span>How do you handle 50,000 tasks that arrive at once?</span></summary><div><p>They are rows in a queue, with one row for each team, so that one team does not block the others. Workers take as many as the model service and the <em>tools</em> can handle. The order system may allow only 100 calls per second, and the gateway protects it.</p></div></details>
+<details class="qa"><summary><span>The security team asks: &quot;What can the worst agent do in one hour?&quot;</span></summary><div><p>You should have this number for each agent. It comes from the rules: the sum of the limits. For "returns": 200,000 rupees, 500 emails to customers of its own orders, nothing else. If you cannot calculate it, a limit is missing.</p></div></details>
+</section><section class="xtra"><h2>19. How answers differ by level</h2>
 <div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>

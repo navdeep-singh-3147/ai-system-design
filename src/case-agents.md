@@ -70,6 +70,14 @@ N: Trust that grows with evidence. Shadow running is the step that most candidat
 @end
 
 ## Requirements {must|3}
+### What to ask
+1. What do the agents do today, and what went wrong?
+2. Do they act for a person, or alone, for example at night?
+3. Which systems can they change, and which of these changes cannot be undone?
+4. How long does a task take: seconds, or days with waiting?
+5. Do the teams write code, or do they want to click an agent together?
+
+### Targets, and what each one decides
 | Requirement | Target | What it decides |
 |---|---|---|
 | Teams and tasks | 300 teams, 2 million tasks a day, 12 steps on average | Tasks in a database, simple workers |
@@ -101,6 +109,28 @@ edge: s>q, q>w, w>g:wish, g>t, g>h, g>w_:result
 
 **Why is the gateway a separate service?** A library inside the agent could do the same checks. But then a team can change it, use an old version, or call the API directly. A separate service with the only keys cannot be avoided.
 
+### What belongs to the platform, what to the team?
+| Platform | Team |
+|---|---|
+| Runs tasks, saves each step, continues after a failure | The goal and the instructions |
+| Tool gateway, keys, rights, limits | Which tools the agent needs |
+| Questions to people, with waiting | Who may say yes |
+| Logs, cost for each task, alarms | Test cases with the right end state |
+| Model access, fixed versions | Which model is good enough |
+
+If the platform takes less, each team builds its own safety. If it takes more, for example the prompts, it becomes the place where everybody waits. This table is a good answer to "What would you *not* build?".
+
+### Which technology, and why
+| Part | Reasonable choice | Why | Change it when |
+|---|---|---|---|
+| Tasks and steps | PostgreSQL, divided by task | 700 rows per second, transactions | You want ready-made long processes: Temporal |
+| Results of tools | File storage, with a link in the step | Large, seldom read | - |
+| Gateway | A small own service | The rules are your business | - |
+| Rules | A policy language such as OPA, or simple YAML | Tool owners can read and test them | - |
+| Keys | A secret store such as Vault | Keys live for minutes | - |
+| Log that nobody can change | File storage with a lock against deleting | Checks a year later | - |
+| Tool descriptions | MCP servers behind the gateway | One standard for 200 tools | - |
+
 ## One task, start to finish {must|3}
 An email arrives: "My phone arrived broken. Order 20931. Please refund." The support agent starts.
 
@@ -125,6 +155,16 @@ An email arrives: "My phone arrived broken. Order 20931. Please refund." The sup
 }
 ```
 After the yes, the gateway reads the order again. If somebody has already refunded it, nothing happens. Then it calls the payment system with the id `t-88-step-4`.
+
+### Edge cases on this path
+| Case | What happens |
+|---|---|
+| The person who must say yes has left the company | The question goes to the role "team leader support", never to a name |
+| The yes comes after the end time | Too late. The agent is told "no answer", and it can ask again |
+| The amount changed between the question and the yes | The yes belongs to 40,000. The order now says 38,000. New question |
+| The agent asks for a tool that does not exist | It gets the list of its tools. This happens often after a rename |
+| The tool answers after two minutes | The task waits as a row in the database. No worker is blocked |
+| The user cancels in the middle | No new steps. What was done is listed: "Refund: not started. Email: sent" |
 
 ## Deep dive: rules that code can check {must|5}
 **The problem.** "Be careful with money" is not a rule. A rule must give the same answer every time.
@@ -155,6 +195,45 @@ Y: Yes, that is typical. So limits are set for the *effect*, "money to a custome
 N: The last question is excellent, and so is the answer. Agents look for other ways when one is closed.
 @end
 
+## Deep dive: who is the agent? {must|5}
+**The problem.** A tool must know: who is asking? "The agent" is not enough. There are three identities in each call, and most systems keep only one.
+
+```json file="What the gateway sends to the tool. Valid for 5 minutes, for this one tool"
+{
+  "for_user": "arun@company.in",
+  "agent": "support-agent v12",
+  "task": "t-88", "step": 4,
+  "may": ["refund_order"],
+  "until": "10:20:00"
+}
+```
+
+| Question | Answered by |
+|---|---|
+| May this happen at all? | The rights of the *user* |
+| Is this agent made for it? | The rights of the *agent* |
+| Why did it happen? | The *task*, with all steps |
+
+The smaller of the first two wins:
+
+```text file="Three calls"
+Arun may refund up to 50,000.   The support agent may use refund_order up to 10,000   -> 10,000
+An intern may not refund.       The support agent may                                  -> no
+Arun may read salaries.         The support agent has no such tool                     -> no
+```
+
+**Agents without a user.** The nightly agent that pays supplier invoices acts for nobody. It gets its own account, with the smallest possible rights, and a *person* as owner. If the owner leaves, the agent stops until somebody else takes it. In most companies, nobody can say who owns the old jobs. With agents, this becomes dangerous.
+
+@live The interviewer pushes on identity
+I: Agent A asks agent B for help. Whose rights does B have?
+Y: The user's, and the smaller of A and B. So the chain can only lose rights, never gain. If the support agent asks the finance agent, it does not suddenly see salaries.
+I: And if B needs more, because it is a specialist?
+Y: Then B does not lend its rights. It asks a person. If this happens often, the owner of B can make a small tool for exactly this question: "is this customer's account paid?", yes or no. That gives the answer and not the access.
+I: The user starts a task on Friday and loses the right on Saturday. The task continues on Monday.
+Y: Rights are checked at each call, not at the start. On Monday, the call is refused. That is why the pass is valid for five minutes and not for the whole task.
+N: "The chain can only lose rights" is a rule that you can write on the board. The small yes-or-no tool is an elegant way out.
+@end
+
 ## Deep dive: long tasks and people {must|4}
 ```text file="The states of a task"
 waiting -> running -> waiting for a person -> running -> done
@@ -165,6 +244,23 @@ waiting -> running -> waiting for a person -> running -> done
 - **The yes belongs to one exact action.** If the agent wants to change the amount after the yes, it needs a new one.
 - **Not everybody can answer.** The team leader is on holiday. After four hours, the question goes to the next person. After the end time, the answer is "no".
 - **Who asked may not say yes.** Otherwise a person can approve their own refund.
+
+### One task over three days
+```text file="Task t-91: order 40 new laptops. 14 steps, 3 days, 90 seconds of model time"
+Mon 09:00   step 1-4    reads the request, compares three offers                        40 s
+Mon 09:01   step 5      asks Meera: "Offer B, 3.2 million rupees. OK?"                  -> waits
+Mon 14:20   -           Meera: "Yes, but ask for 5% less"                               (a new instruction, not a yes!)
+Mon 14:20   step 6-7    writes to the supplier                                          -> waits
+Tue 11:05   step 8      the supplier agrees to 3%. Price: 3.1 million
+Tue 11:05   step 9      asks Meera again, because the price is another one              -> waits
+Tue 11:30   step 10     "Yes" -> order is sent, id t-91-step-10
+Tue 11:31   -           (release of the platform: all workers restart)
+Tue 11:31   step 11     another worker continues. Asks the order system: does t-91-step-10 exist? Yes
+Wed 10:00   step 12-14  delivery is confirmed, a note goes to Meera, done
+```
+Three details deserve attention. "Yes, but" is not a yes, so nothing was ordered. A new price needs a new question. And the restart in the middle did not order 80 laptops.
+
+**Which model version continues on Wednesday?** The same as on Monday. A task keeps its version until the end. A new version could understand the old steps in another way.
 
 ## Deep dive: from the first test to full trust {must|4}
 | Stage | What the agent can do | It may go on when |
@@ -189,6 +285,34 @@ Y: For us, that is a new agent. It goes back to the test area, and then through 
 N: "A person presses the button" is a good way out of the conflict between speed and safety.
 @end
 
+## Deep dive: tools that agents can use {must|4}
+**The problem.** The platform has 200 tools. If an agent sees all of them, it takes the wrong one, and 200 descriptions are 40,000 tokens in each step.
+
+| Rule | Bad | Good |
+|---|---|---|
+| Few tools for each agent | All 200 | 5 to 15, chosen by the team. A search tool for the rest |
+| A tool does a complete job | `get_order`, `get_payment`, `get_customer` | `order_overview(order_id)` |
+| Clear errors | `Error 422` | "Amount 5,000 is more than the order (4,000). Use at most 4,000" |
+| Small answers | 200 fields as JSON | The 12 fields that matter, "more" on request |
+| The danger is visible | `process_order` | `refund_order`, with "moves money, cannot be undone" |
+
+**Tools change, and agents do not notice.** A normal program breaks loudly if a field is renamed. An agent reads the new answer and does its best, often wrongly.
+
+```text file="What happened when a field got a new unit (invented)"
+before    {"amount": 40000}                   rupees
+after     {"amount": 4000000}                 paise, 1/100 rupee, "to be exact"
+Agent     "Your refund is 4,000,000 rupees"   and the rule "ask over 10,000" asks for every refund
+```
+So a tool has a version, as an API. Each version has a small set of tests with agents: ten typical tasks, run before the release of the *tool*, not only of the agent. And the gateway knows which agents use which tool, so the owner can see: "This change touches 34 agents of 12 teams."
+
+@live The interviewer pushes on tools
+I: A team wants a tool "run any SQL". It is so practical.
+Y: For reading, with the user's rights and a limit for rows and cost: possible, see [case 20](#case-text2sql). For writing: no. "Any SQL" has no risk class, because it can do everything. I would ask which five changes they need, and make five tools.
+I: How do you find tools that nobody should have?
+Y: I look at the log: which tools were never used in 90 days by this agent? They are removed automatically, after a message. Rights that nobody uses are only a danger.
+N: The same rule as for people in good companies: rights that are not used are taken away.
+@end
+
 ## Failures {must|2}
 | What fails | What happens | What we do |
 |---|---|---|
@@ -199,6 +323,56 @@ N: "A person presses the button" is a good way out of the conflict between speed
 | The log is not writable | Nobody could explain an action | Then no dangerous action is done |
 
 The last row surprises people. If we cannot write down that we paid, we do not pay.
+
+## One bad night, minute by minute {must|4}
+@story The friendly agent
+An agent for returns has worked well for two months. On Friday, the help page about returns gets a new sentence: "In case of doubt, we are generous." The agent reads this page at each task. Invented for practice.
+@end
+
+| Time | What happens | Who or what notices |
+|---|---|---|
+| Fri 18:00 | The page is changed. The agent begins to agree to almost everything | Nobody |
+| Fri 18:00 to 22:00 | 600 refunds of about 900 rupees. Normal: 150 | Each single one is under the limit of 2,000 |
+| Fri 22:10 | The sum for the day reaches 80% of 200,000? No: it is at 540,000 | **The rule for the sum was missing for this tool** |
+| Sat 02:00 | 1,100 refunds, 1 million rupees | A weekly report would show it on Monday |
+| Sat 02:05 | The alarm "refunds per hour over 3 times the normal" | The person on duty |
+| Sat 02:09 | The switch: agent "returns" is stopped. 40 running tasks wait | - |
+| Sat 02:30 | Cause found: other text from the help page in the step log | The log shows what the model has read |
+
+```text file="What the log answers in five minutes"
+Which tasks?            agent = returns, since Friday 18:00                  1,140 tasks
+Which would a person have refused?   Run again with the old page, compare    690
+Money                   690 x 900 rupees                                     621,000
+```
+**What we learned**
+
+@steps
+1. **Every tool with money has a sum limit.** The platform refuses to register one without it.
+2. **A document that an agent reads is part of the agent.** If the help page changes, the test tasks run again, exactly as after a change of the prompt.
+3. **Alarms compare with normal.** "More than three times the usual" finds what nobody thought of.
+4. **The switch was tested before.** It took four minutes from the alarm to the stop. In the first drill, it had been 50.
+@end
+
+## How do you know that it works? {must|3}
+| Number for each agent | What it shows |
+|---|---|
+| Tasks with the right end state, checked by code or by a sample of people | The only number that counts |
+| Questions to people, and how often the answer was "yes" | Over 98% yes: the rule is too strict. Under 80%: the agent is not ready |
+| Refused calls | Many: wrong instructions, or an attack |
+| Cost and steps for each solved task | Loops, too large results |
+| Actions that were taken back by people within 7 days | Hidden mistakes |
+
+```text file="A page that a team leader understands"
+Agent: returns v12          last 7 days
+4,210 tasks    3,790 solved (90%)    320 to people    100 stopped
+Cost           $118, 2.8 cents each. Three tasks over $1  [show]
+Questions      610, of which 604 "yes"  -> proposal: limit 2,000 -> 3,000 rupees
+Taken back     11 refunds  [show]
+```
+The proposal in the third line comes from the platform itself. Rules that are never reviewed become wrong in both directions.
+
+### Rolling out the platform
+Do not begin with 300 teams. Begin with two: one with a harmless agent that only reads, and one with money. The first shows if the platform is easy, the second if it is safe. Then every new agent must use the gateway. The old ones get six months, and after that their keys stop working. Without this last step, the old, unsafe ways stay forever.
 
 ## Your turn: review this design {must|4}
 A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.
@@ -268,6 +442,19 @@ Allowed. The framework runs in their part, but tools, state and model calls go t
 @end
 @q Must every company build this?
 No. For three agents, a small gateway with rules and a table for the steps is enough. The ideas are the same. Build the platform when the tenth team starts to write its own loop.
+@end
+
+@q How do you find an injected instruction after the damage?
+The step log has the exact text of each tool result. Search for the action, go back in this task, and look at what was read before it. Then search the same text in all other tasks. That shows who else read this page or email.
+@end
+@q Can agents remember things between tasks?
+Yes, but memory is also a way for an attack: a sentence from a bad email is stored today and works next week. So only facts from trusted sources are stored, with their origin, and a person can see and delete them.
+@end
+@q How do you handle 50,000 tasks that arrive at once?
+They are rows in a queue, with one row for each team, so that one team does not block the others. Workers take as many as the model service and the *tools* can handle. The order system may allow only 100 calls per second, and the gateway protects it.
+@end
+@q The security team asks: "What can the worst agent do in one hour?"
+You should have this number for each agent. It comes from the rules: the sum of the limits. For "returns": 200,000 rupees, 500 emails to customers of its own orders, nothing else. If you cannot calculate it, a limit is missing.
 @end
 
 ## How answers differ by level {extra|2}

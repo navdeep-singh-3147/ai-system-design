@@ -70,6 +70,14 @@ N: The candidate knows the big solution and proposes the small one.
 @end
 
 ## Requirements {must|3}
+### What to ask
+1. Is this for our own people, or for customers outside?
+2. Do they want to try things, or bring prompts into production?
+3. Which models: only ours, or also from other companies?
+4. Do teams work together on one prompt?
+5. Who pays for the runs?
+
+### Targets, and what each one decides
 | Requirement | Target | What it decides |
 |---|---|---|
 | First word | Under 1 second | Streams, a short way to the models |
@@ -100,6 +108,26 @@ col: g|Model gateway|one way to all models|t|Translates to each provider, counts
 col: m|Models|own and external|r|Give a stream.|-|-|- ;; f|File storage|texts of runs|a|Large and seldom read.|Cheap.|Keep forever.|Private data stays for years.
 edge: b>a, a>g, a>d, g>m, a>f
 @end
+
+### Which technology, and why
+| Part | Reasonable choice | Why | Change it when |
+|---|---|---|---|
+| Prompts, versions, labels | PostgreSQL | Small, needs transactions | - |
+| Texts of runs | S3 or similar, one object for each run | 7 TB a year, seldom read | - |
+| List of runs with filters | A table with small columns: time, model, cost, tokens | "My runs from Tuesday, over 1 cent" | Billions of rows: a column store such as ClickHouse |
+| Streams | One HTTP connection with server-sent events | Simple, works through company networks | You need to send much from the browser too: WebSocket |
+| Tests with 300 cases | A queue and workers | May take minutes, must survive a closed browser | - |
+| Labels for production | A small service with a cache at many places | Read a million times, written ten times a day | - |
+
+### The API in five lines
+```text file="Endpoints"
+POST /runs                          {version or draft, inputs, models}  -> a stream
+GET  /prompts/{name}/versions       all versions, newest first
+POST /prompts/{name}/versions       save, with "based_on": 14
+PUT  /prompts/{name}/labels/{label} move a label, only for some people
+GET  /resolve/{name}/{label}        used by products: gives the text of the version
+```
+The last line has other needs than the four above. It is called by machines, must answer in 20 ms and may never be down. So it runs as its own small service, with its own copy of the data. If somebody breaks the editor with a release, products do not notice.
 
 ## One comparison, start to finish {must|4}
 Priya tests a prompt that writes answers to refund questions. She wants to compare two models.
@@ -135,6 +163,18 @@ Priya tests a prompt that writes answers to refund questions. She wants to compa
 ```
 Run 1 failed in the middle. The page keeps the text that has arrived, marks it as not complete, and offers "try again" for this one only.
 
+### Edge cases on this path
+| Case | What happens |
+|---|---|
+| The user presses run twice | The second click joins the running runs: same draft, same inputs, within 2 seconds |
+| A variable contains `{{name}}` itself | Variables are filled once. The result is not searched again for variables |
+| A model is slower than the others | Each column shows its own clock. The fast ones can be read already |
+| The text is too long for one of the models | This column says so before the run. The others start |
+| The user closes the tab | Runs finish on the server. After a return, they are in the list |
+| 10 MB of text are pasted | It becomes a file with an id. The editor shows the first lines |
+
+The second row looks small, but it is a security question. If the filled text were searched again, a customer's text could contain `{{secret_rules}}` and pull in another variable.
+
 ## Deep dive: versions {must|5}
 **The problem.** Priya says: "Last Tuesday I had a perfect answer. How do I get it back?"
 
@@ -163,6 +203,44 @@ Y: For teams of developers, an export to Git is good. But most users here are no
 N: Each answer is concrete. The comparison with Git shows that the candidate knows where the idea comes from.
 @end
 
+## Deep dive: why is the answer different today? {must|5}
+**The problem.** The most frequent complaint about a playground. "Nothing changed, but the answer is worse." The page should answer this question, not the support team.
+
+| Reason | How we know | What the page says |
+|---|---|---|
+| Chance | Same version, same model, same input, other answer | "This prompt gives the same result in 7 of 10 runs" |
+| The model was changed | `exact_model` is different | "Updated on Monday: medium-2026-10 to medium-2026-11" |
+| An input was changed | Other hash of the input | "The file rules.pdf is different since 12 December" |
+| The settings | Stored with the version | "Temperature was 0.2, now 1.0" |
+| The provider changed something without a name | Nothing in our data | A weekly test shows it, see below |
+
+```json file="Two runs, and what the button 'Why different?' compares"
+{
+  "tuesday":  {"version": 14, "exact_model": "medium-2026-10", "inputs": "a41f", "temperature": 0.2},
+  "today":    {"version": 14, "exact_model": "medium-2026-11", "inputs": "a41f", "temperature": 0.2},
+  "different": ["exact_model"],
+  "tip": "Run version 14 with medium-2026-10 to compare. It is available until 1 March"
+}
+```
+
+### Run ten times
+One answer says little. The button "run 10 times" shows how stable a prompt is. But how do you compare ten texts? Let the user choose a check:
+
+```text file="Prompt: 'Which category? Answer with one word'"
+Answers     refund, refund, refund, refund, return, refund, refund, Refund., refund, refund
+Exact       refund 8 of 10                              looks unstable
+Cleaned     refund 9 of 10 (small letters, no dot)      the format is the first problem, not the meaning
+```
+The user learns two things: the model sometimes adds a dot, and once in ten it chooses another category. The first is repaired with a fixed format. The second needs a better description of the two categories.
+
+@live The interviewer pushes on temperature 0
+I: I set the temperature to 0. Now it must be the same each time.
+Y: Almost. The model always takes the most probable token. But the GPU adds numbers in another order, depending on who else is in the batch, and the last digits differ. If two tokens are almost equally probable, the winner can change. From there on, the text is different. So I promise "very similar" and not "the same".
+I: Some providers have a seed.
+Y: It helps with chance, not with the order of adding, and not with a new model version. I store it and pass it on. But the honest way to repeat a run is to show the stored answer, and not to calculate it again.
+N: The candidate separates "show it again" from "calculate it again". The first is always possible.
+@end
+
 ## Deep dive: sharing and safety {must|4}
 | Risk | Example | What we do |
 |---|---|---|
@@ -173,6 +251,43 @@ N: Each answer is concrete. The comparison with Git shows that the candidate kno
 | Company rules | A prompt with secrets leaves the company | A team can switch off public links |
 
 The third row is a real attack: a prompt asks the model to write a page that sends the reader's session to somebody. If our page shows this as HTML, the reader's account is stolen. If the user wants to *see* a web page that the model wrote, it runs on a different domain, in a closed frame.
+
+## Deep dive: 300 cases on 4 models {must|4}
+**The problem.** A user has saved 300 inputs and wants to compare version 14 and 15 on four models. That is 300 × 2 × 4 = 2,400 calls from one click.
+
+```text file="What this click means"
+2,400 calls x (1,000 in + 300 out)           = 2.4 million + 0.7 million tokens. About $1 on our model
+Alone, 10 at the same time, 11 seconds each  = 44 minutes
+100 at the same time                         = 4.4 minutes
+50 users click at 9:00                       = 120,000 calls. Interactive runs would wait
+```
+So this must not go the same way as a normal run.
+
+@steps
+1. **Show the price first.** "2,400 calls, about $1. Start?"
+2. **Look for old results.** Version 14 was run yesterday on the same 300 cases with the same exact model. Those 1,200 answers are taken from the store. Half of the work is gone.
+3. **Put the rest into a queue** with one row for each user, and lower priority than interactive runs.
+4. **Respect the limits of each provider.** Each model has its own number of calls at the same time. If one says "too many", only this one slows down.
+5. **Show results while they come.** After 30 cases, the user often sees that version 15 is broken, and presses stop. This saves 90% of the cost.
+6. **At the end:** won, lost, same. The lost ones are on top, with both answers side by side.
+@end
+
+```text file="What the user sees after one minute"
+version 15 against 14, model medium           60 of 300 ready
+won 9     lost 2     same 49
+lost:  case 17   "Can I get my money back in cash?"      v14: correct     v15: forgets the time limit
+       case 41   (Hindi)                                 v14: Hindi       v15: answers in English
+[stop]  [show all]
+```
+The order in point 6 is a design decision. A page with the score on top tells people *that* it is better. A page with the lost cases on top tells them *what to repair*.
+
+@live The interviewer pushes on limits
+I: One provider allows only 60 calls per minute, and three users test at the same time.
+Y: The limit belongs to our account at this provider, so it is shared. The gateway has one counter for each provider, and the queue gives each user the same share: 20 per minute each. The page says "this model: about 15 minutes, others: 2". The user can bring an own key, then they have their own limit.
+I: You store other people's keys?
+Y: Yes, encrypted, and only the gateway can use them. They are never shown again after saving, not even to the owner. And they are never in a log. If I do not want this responsibility, I do not offer own keys.
+N: Two honest consequences: the waiting time is visible, and own keys are a responsibility and not only a feature.
+@end
 
 ## Deep dive: use in production {must|4}
 ```text file="How the customer's code uses it"
@@ -191,6 +306,26 @@ Y: Then the prompt would contain an empty place. So a label may only move to a v
 N: The second question is a hidden trap, and it happens in real life. The candidate used a known rule from API design.
 @end
 
+## Deep dive: never lose what somebody typed {must|3}
+**The problem.** People work for an hour on a prompt. Then the browser crashes. If the text is gone, they never come back.
+
+```text file="Three places for the same text"
+Each key           -> memory of the page
+After 0.5 s pause  -> storage of the browser, on the same computer
+After 2 s pause    -> server, as a draft of this user
+```
+
+| Event | What saves the work |
+|---|---|
+| The tab crashes | The storage of the browser |
+| The computer is lost | The draft on the server |
+| No network for an hour | The storage of the browser, sent later |
+| The same prompt is open in two tabs | See below |
+
+**Two tabs.** In tab A, Priya changes the first line. In tab B, open since yesterday, she changes the last one. Both save drafts every two seconds, and each overwrites the other. Her change in A is gone, and she does not notice.
+
+The solution is a number: each draft has a counter. Tab B sends "I change draft 41". The server is already at 57 and says no. Tab B shows: "This prompt was changed in another window. Show the difference?" Without the counter, the last one always wins, and "last" is only chance.
+
 ## Failures {must|2}
 | What fails | What happens | What we do |
 |---|---|---|
@@ -198,6 +333,44 @@ N: The second question is a hidden trap, and it happens in real life. The candid
 | Connection of the browser | The stream stops | The server finishes the run. After a reload, the answer is there |
 | Database | No saving | The draft stays in the browser, and it is sent later |
 | Playground completely | No new prompts | Products continue with their copy |
+
+## One bad afternoon, minute by minute {must|3}
+@story The wrong label
+A bank uses the prompt "loan-questions" in its app, through the label "production". A new colleague wants to try something and moves the label by mistake. Invented for practice.
+@end
+
+| Time | What happens |
+|---|---|
+| 14:02:10 | Lena moves "production" from version 31 to 38. Version 38 is an experiment: "answer like a pirate" |
+| 14:02:40 | Half of the bank's servers have asked for the label and loaded 38 |
+| 14:05 | First customers send screenshots |
+| 14:09 | The bank calls us: "Your model is broken" |
+| 14:11 | Support sees in the history of the label: moved at 14:02 by Lena |
+| 14:11:30 | Label back to 31 |
+| 14:12:30 | All servers have 31 again |
+
+Ten minutes with a pirate in a bank. What did we change after that?
+
+@steps
+1. **A question before the move.** The page shows the difference between 31 and 38, and the result on the saved cases: "38 loses 74 of 80. Move anyway?"
+2. **Rights.** Only two people of a team can move "production". Everybody can move "test".
+3. **First 5%.** The code gets both versions for ten minutes. If the customer's own numbers do not change, all get it.
+4. **A message.** Each move of "production" sends a message to the team's channel. Someone would have seen the pirate at 14:02 and not at 14:09.
+@end
+
+**The lesson for the interview:** a text field that changes a live product is a *release tool*. It needs what a release tool needs: tests, rights, steps and a way back.
+
+## How do you know that it is good? {extra|2}
+| Number | Good sign |
+|---|---|
+| Time from the first run to a saved version | Falls |
+| Share of prompts with at least 10 saved cases | Rises. These teams make fewer mistakes |
+| Runs that end with an error of ours | Under 0.5% |
+| Prompts that are used in production by label | The real goal of the product |
+| Labels moved back within an hour | Shows bad releases. More than 5% means: the tests before the move are too weak |
+
+### Rolling it out
+Start with own teams for a month. Then open the comparison, which is the part that people love. Labels for production come last, with ten customers, because from this moment our mistakes stop other people's products.
 
 ## Your turn: review this design {must|4}
 A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.
@@ -267,6 +440,19 @@ Count the tokens of the filled prompt, and take the maximum for the answer. "At 
 @end
 @q The interviewer says: "Now for our 500 employees only." What do you remove?
 Public links, the check at sign-up, and the limits per account become one limit per team. Versions, labels and stored runs stay. They are the product.
+@end
+
+@q How do you support long conversations and not only one question?
+A version then holds a list of messages, and a run can start from any point: "continue from message 4 with another model". Store the messages as a tree, as in [case 3](#case-chat). So the user can compare two ways of the same conversation.
+@end
+@q Users want help with writing prompts.
+A model can propose a better version from the lost cases: "in 5 of 7, the format is wrong, so I added an example". It is saved as a normal version with the author "assistant", and the user sees the difference. It must win on the cases before anybody uses it.
+@end
+@q How long do you keep runs?
+Runs with a mark or in a test: until they are deleted. All others: 30 days, because they contain private inputs. A company can choose a shorter time. The small row with time, model and cost stays for the bill, without text.
+@end
+@q A model is removed by its provider next month. What do you do?
+Find all labels in production that use it, and tell the owners now. Run their saved cases on the proposed new model and send the result with the message. That turns a threat into a task of ten minutes.
 @end
 
 ## How answers differ by level {extra|2}

@@ -14,6 +14,15 @@
 <div class="say"><h4>Say it in the interview</h4><p>"These are three products. Completion needs an answer in 300 milliseconds, so it uses a small model, little text, a prompt cache and many cancelled requests. The agent may need minutes. It works like a developer: exact search, open files, change, run tests, in a closed machine, and the result is a proposal. The review agent runs alone, tries to disprove its own findings, and writes at most five comments. I measure what stays in the code, not what was suggested."</p></div>
 <h2>3. Requirements</h2>
 <div class="lvl must">Must know<span>about 3 min to say</span></div>
+<h3>What to ask</h3>
+<ol>
+<li>Which of the three is most important: completion while typing, an agent for tasks, or review?</li>
+<li>How many developers, and how large is the code?</li>
+<li>May the code leave the company?</li>
+<li>Can the agent run code and tests, and where?</li>
+<li>Who is responsible for a change that the agent wrote?</li>
+</ol>
+<h3>Three products, three sets of targets</h3>
 <table class="stack">
 <thead>
 <tr>
@@ -76,6 +85,55 @@ Machines          40,000 x 6 minutes        = 170 at the same time on average, 6
 <h2>5. Architecture</h2>
 <div class="lvl must">Must know<span>about 5 min to say</span></div>
 <figure class="ix flow"><div class="fs"><svg viewBox="0 0 442 189" style="width:442px" role="img" aria-label="The shared parts and the three products. Click a box."><defs><marker id="mkcasecoding1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M112.0 61.0C126.5 61.0 126.5 27.5 141.0 27.5" marker-end="url(#mkcasecoding1)"/><path class="ed" d="M112.0 61.0C126.5 61.0 126.5 94.5 141.0 94.5" marker-end="url(#mkcasecoding1)"/><path class="ed" d="M112.0 128.0C126.5 128.0 126.5 161.5 141.0 161.5" marker-end="url(#mkcasecoding1)"/><path class="ed" d="M274.3 27.5C288.8 27.5 288.8 61.0 303.3 61.0" marker-end="url(#mkcasecoding1)"/><path class="ed" d="M274.3 94.5C288.8 94.5 288.8 61.0 303.3 61.0" marker-end="url(#mkcasecoding1)"/><path class="ed" d="M274.3 94.5C288.8 94.5 288.8 128.0 303.3 128.0" marker-end="url(#mkcasecoding1)"/><path class="ed" d="M274.3 161.5C288.8 161.5 288.8 61.0 303.3 61.0" marker-end="url(#mkcasecoding1)"/><path class="ed" d="M274.3 161.5C288.8 161.5 288.8 128.0 303.3 128.0" marker-end="url(#mkcasecoding1)"/><g class="nd n-bx" data-t="Editor" data-d="Knows the open files, the cursor and the last changes." data-w="This is the best source for what matters now." data-o="Only send the file." data-x="The model does not know what the developer does."><rect x="2.0" y="35.5" width="108.0" height="51" rx="9"/><text class="nt" x="56.0" y="57.5" text-anchor="middle">Editor</text><text class="ns" x="56.0" y="72.5" text-anchor="middle">types, asks</text></g><g class="nd n-bx" data-t="Pull request" data-d="Starts a review when a change is opened or updated." data-w="Nobody has to think of it." data-o="A button." data-x="It is forgotten."><rect x="2.0" y="102.5" width="108.0" height="51" rx="9"/><text class="nt" x="56.0" y="124.5" text-anchor="middle">Pull request</text><text class="ns" x="56.0" y="139.5" text-anchor="middle">event</text></g><g class="nd n-t" data-t="Completion" data-d="Waits for a pause, cancels old requests, keeps results." data-w="Speed is the product." data-o="Use the large model." data-x="Better text that comes too late."><rect x="144.0" y="2.0" width="128.3" height="51" rx="9"/><text class="nt" x="208.2" y="24.0" text-anchor="middle">Completion</text><text class="ns" x="208.2" y="39.0" text-anchor="middle">300 ms</text></g><g class="nd n-b" data-t="Agent" data-d="Searches, reads, changes, tests." data-w="Many steps depend on what it finds." data-o="One large prompt." data-x="It guesses the code that it has not seen."><rect x="144.0" y="69.0" width="128.3" height="51" rx="9"/><text class="nt" x="208.2" y="91.0" text-anchor="middle">Agent</text><text class="ns" x="208.2" y="106.0" text-anchor="middle">loop with tools</text></g><g class="nd n-a" data-t="Review" data-d="Two steps, so that few wrong comments stay." data-w="A wrong comment costs trust." data-o="Show everything." data-x="Nobody reads it any more."><rect x="144.0" y="136.0" width="128.3" height="51" rx="9"/><text class="nt" x="208.2" y="158.0" text-anchor="middle">Review</text><text class="ns" x="208.2" y="173.0" text-anchor="middle">find, then disprove</text></g><g class="nd n-t" data-t="Code search" data-d="Search for names, uses and similar code." data-w="Each question needs another search." data-o="Only embeddings." data-x="A rename misses three places."><rect x="306.3" y="35.5" width="134.0" height="51" rx="9"/><text class="nt" x="373.3" y="57.5" text-anchor="middle">Code search</text><text class="ns" x="373.3" y="72.5" text-anchor="middle">exact and by meaning</text></g><g class="nd n-r" data-t="Closed machines" data-d="One for each task, deleted afterwards." data-w="The agent runs unknown code." data-o="Run on a shared server." data-x="One task sees the files of another."><rect x="306.3" y="102.5" width="134.0" height="51" rx="9"/><text class="nt" x="373.3" y="124.5" text-anchor="middle">Closed machines</text><text class="ns" x="373.3" y="139.5" text-anchor="middle">run code</text></g></svg></div><figcaption>The shared parts and the three products. Click a box.</figcaption></figure>
+<h3>Which technology, and why</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Part</th>
+<th>Reasonable choice</th>
+<th>Why</th>
+<th>Change it when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Completion model</td>
+<td>A 7B code model, own GPUs near the users</td>
+<td>300 ms, 3,000 requests per second</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Agent and review</td>
+<td>The strongest model that you may use</td>
+<td>A failed task costs more than tokens</td>
+<td>Simple tasks: a smaller one</td>
+</tr>
+<tr>
+<td>Exact search</td>
+<td>ripgrep on a copy of the repository</td>
+<td>5 million lines in under a second</td>
+<td>Over 100 million lines: a search index such as Zoekt</td>
+</tr>
+<tr>
+<td>Uses and definitions</td>
+<td>The language server of each language</td>
+<td>Knows that two <code>save()</code> are different</td>
+<td>Languages without one: exact search</td>
+</tr>
+<tr>
+<td>Search by meaning</td>
+<td>Embeddings, only for large repositories</td>
+<td>"Where do we check payments?"</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Closed machines</td>
+<td>Small virtual machines from a memory picture</td>
+<td>See <a href="#case-sandbox">case 12</a></td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
 <h2>6. One agent task, start to finish</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <p>"The date in the export is wrong for users in India. Fix it."</p>
@@ -143,7 +201,93 @@ Machines          40,000 x 6 minutes        = 170 at the same time on average, 6
   "not_checked": "The Excel export has its own code. I did not change it. It may have the same problem."
 }</code></pre>
 <p>The last field is the most valuable one. An honest "I did not check this" helps more than a perfect sentence.</p>
-<h2>7. Deep dive: the right code in the context</h2>
+<h3>Edge cases on this path</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Case</th>
+<th>What the agent does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The tests were red before it started</td>
+<td>Runs them first. Reports: "3 tests failed before my change", and does not repair them silently</td>
+</tr>
+<tr>
+<td>There are no tests for this place</td>
+<td>Writes one that shows the problem. Without it, nobody can say if the repair works</td>
+</tr>
+<tr>
+<td>The task is unclear: "make it faster"</td>
+<td>Asks one question, or takes the most probable meaning and says so</td>
+</tr>
+<tr>
+<td>Two ways are possible</td>
+<td>Takes the smaller change, names the other one in the text</td>
+</tr>
+<tr>
+<td>Somebody changed the same file in the meantime</td>
+<td>Brings in the new state, runs the tests again. A conflict in meaning goes to a person</td>
+</tr>
+<tr>
+<td>After 40 steps, no progress</td>
+<td>Stops. "I tried A and B. Both fail because of C." This helps the developer too</td>
+</tr>
+</tbody>
+</table>
+<h2>7. Deep dive: a completion in 300 milliseconds</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<p><strong>The problem.</strong> A completion that comes after one second is worthless, because the developer has already typed on. And a developer types about four keys per second.</p>
+<pre data-lang="text" data-file="Where 280 ms go"><code>Wait for a pause in typing                 75 ms
+Network, both ways                         40 ms
+Collect the context in the editor          15 ms
+Queue                                      20 ms
+Read 225 new tokens                        20 ms
+Write 30 tokens, 3.7 ms each              111 ms
+Together                                  281 ms</code></pre>
+<p>The largest part is writing. So the length of the answer is a design decision: 30 tokens are about three lines. With 100 tokens, it would take 540 ms, and most people would never see it.</p>
+<p><strong>Four tricks, from the most useful to the least</strong></p>
+<ol class="walk">
+<li><strong>Wait for a pause.</strong> Without the 75 ms, each key would start a request. People type about 40% of the time, with four keys per second. That would be 48,000 requests per second and not 3,000.</li>
+<li><strong>Cancel.</strong> If the next key comes, the old request is stopped in the engine at once. About half of all requests end this way.</li>
+<li><strong>Use the old answer.</strong> The model proposed <code>calculate_total(items)</code>. The developer types <code>calc</code>. This is the beginning of the proposal, so no new request is needed. Only cut off the first four letters.</li>
+<li><strong>Keep the beginning the same.</strong> The file's head and the imports come first, the code around the cursor last. So 85% is found in the cache.</li>
+</ol>
+<p><strong>What goes into the 1,500 tokens?</strong></p>
+<table class="stack">
+<thead>
+<tr>
+<th>Part</th>
+<th>Tokens</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Code before the cursor</td>
+<td>700</td>
+<td>The most important</td>
+</tr>
+<tr>
+<td>Code after the cursor</td>
+<td>300</td>
+<td>Otherwise it writes what is already there</td>
+</tr>
+<tr>
+<td>Signatures of imported functions</td>
+<td>250</td>
+<td>So it does not invent arguments</td>
+</tr>
+<tr>
+<td>Code from files that were open in the last minutes</td>
+<td>250</td>
+<td>People often repeat a pattern</td>
+</tr>
+</tbody>
+</table>
+<div class="live"><h4>The interviewer pushes on completion</h4><div class="tn i"><b>Interviewer</b><p>How do you measure if completions are good? The share that is accepted?</p></div><div class="tn y"><b>You</b><p>That is the first number, but it can be tricked. If I propose only one word, such as a closing bracket, nearly everybody accepts. So I measure characters that are still there after 30 minutes. That is what really helped.</p></div><div class="tn i"><b>Interviewer</b><p>When should it show nothing?</p></div><div class="tn y"><b>You</b><p>More often than you think. If the model is not sure in the first tokens, I show nothing. Each wrong proposal takes half a second of attention. With 25% fewer proposals, the accepted characters stay almost the same, and people are less annoyed.</p></div><div class="tn i"><b>Interviewer</b><p>The network in India to your data center in the US needs 220 ms.</p></div><div class="tn y"><b>You</b><p>Then the budget is gone before the model starts. Completion must run near the user, in a region in India. It is only a 7B model, some GPUs. The agent can stay in the US, because a task takes minutes.</p></div><div class="tn n"><b>What just happened</b><p>"Show nothing" is a product decision that most candidates never mention. And the third answer places each part where its budget allows.</p></div></div>
+<h2>8. Deep dive: the right code in the context</h2>
 <div class="lvl must">Must know<span>about 5 min to say</span></div>
 <p><strong>The problem.</strong> 5 million lines are about 60 million tokens. The model can use maybe 50,000 of them well.</p>
 <table class="stack">
@@ -179,7 +323,16 @@ Machines          40,000 x 6 minutes        = 170 at the same time on average, 6
 </table>
 <p><strong>Index or no index?</strong> An index of the whole code by meaning must be updated with each change, for each branch, and it must follow the rights of each repository. Exact search needs none of this. So: exact search first, an index only for large repositories where people ask by meaning. Update only the files that changed, found by their hash.</p>
 <div class="live"><h4>The interviewer pushes on search</h4><div class="tn i"><b>Interviewer</b><p>Reading files step by step is slow. Give it everything at once.</p></div><div class="tn y"><b>You</b><p>For a small project of 30,000 tokens, yes. For 60 million, it does not fit. And the steps are not wasted: each one is a small decision with a small result, and with the cache each step costs little.</p></div><div class="tn i"><b>Interviewer</b><p>The agent opens 40 files and the context is full.</p></div><div class="tn y"><b>You</b><p>The tool shows only the lines that matter, with line numbers. Old results are cleared. And for a large search, a second agent looks through 200 files and returns only a list of places.</p></div><div class="tn i"><b>Interviewer</b><p>How does it learn the rules of our team?</p></div><div class="tn y"><b>You</b><p>From a file in the repository, such as "always use the helper for dates". It is short, people can review it like code, and it is always in the context. If the agent makes the same mistake twice, somebody adds a line.</p></div><div class="tn n"><b>What just happened</b><p>The last answer is simple and works in practice. A file with rules beats a trained model for most teams.</p></div></div>
-<h2>8. Deep dive: running code safely</h2>
+<h3>One search, step by step</h3>
+<p>The task: "Customers in Kerala get the wrong tax." The agent has never seen this repository.</p>
+<pre data-lang="text" data-file="How it finds one line in 5 million"><code>1  exact search   "Kerala"                    3 places: a test, a translation file, tax/regions.py
+2  open           tax/regions.py, 1-60        a table: region -&gt; rate. Kerala: 18. Looks right
+3  uses           REGION_RATES                4 places. One of them: tax/calc.py, line 88
+4  open           tax/calc.py, 70-110         region = customer.state.upper()   -&gt;  "KERALA" is not "Kerala"
+5  history        line 88                     ".upper()" was added in October: "fix lower case input"
+6  exact search   ".upper()" near "state"     one more place: invoices/export.py</code></pre>
+<p>Look at steps 5 and 6. Step 5 explains <em>why</em> somebody did this, so the agent does not simply remove it and bring the old mistake back. Step 6 finds the same mistake at a second place. A good developer does both. An agent does it if its instructions say so.</p>
+<h2>9. Deep dive: running code safely</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <p><strong>The problem.</strong> The agent installs packages and runs tests. A package can contain an attack, and a file in the repository can contain hidden instructions.</p>
 <ol class="walk">
@@ -190,7 +343,48 @@ Machines          40,000 x 6 minutes        = 170 at the same time on average, 6
 <li><strong>The result is a proposal.</strong> A person must agree before it goes into the main code. The build system does not run the change with production keys before that.</li>
 </ol>
 <p>The second sentence of step 5 is a real hole in many companies: a proposal from an agent changes the build script, and the build runs with all keys. See <a href="#case-sandbox">Case 12</a> for the machines.</p>
-<h2>9. Deep dive: a review that people read</h2>
+<h2>10. Deep dive: a task that takes 40 steps</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p><strong>The problem.</strong> After 40 steps, the context has 150,000 tokens. The model becomes slower, more expensive, and begins to forget what it wanted.</p>
+<pre data-lang="text" data-file="What fills the context after 40 steps"><code>Results of tools (files, test output)       118,000
+The model's own thoughts and calls           22,000
+Instructions and task                         6,000
+What is still needed                         about 15,000</code></pre>
+<p>So 90% is old. Three tools against it:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Way</th>
+<th>Example</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Make results small at once</td>
+<td>A test run gives 4,000 lines. Show only the failed tests and the last 30 lines</td>
+<td>Always</td>
+</tr>
+<tr>
+<td>Throw away old results</td>
+<td>"tax/regions.py was opened here. Open again if needed"</td>
+<td>After about 10 steps</td>
+</tr>
+<tr>
+<td>Write down the state</td>
+<td>A short file: goal, what is done, what was tried, next step</td>
+<td>At 100,000 tokens, then start fresh with this file</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="text" data-file="The state, written by the agent itself"><code>GOAL      Kerala tax is wrong. Expected 18%, customers see 0%
+FOUND     tax/calc.py:88 changes the region to capital letters, the table has "Kerala"
+DONE      New test test_kerala_rate (fails without the change). Changed calc.py:88
+TRIED     Changing the table to capitals: breaks 12 other tests. Not a good way
+NEXT      Same mistake in invoices/export.py:41. Then run all tests in tax/ and invoices/</code></pre>
+<p><code>TRIED</code> is the most valuable line. Without it, the agent makes the same wrong attempt again after the fresh start.</p>
+<div class="live"><h4>The interviewer pushes on endless loops</h4><div class="tn i"><b>Interviewer</b><p>The agent changes a line, the test fails, it changes it back, the test fails.</p></div><div class="tn y"><b>You</b><p>I count. If the same test fails three times, the agent must do something else first: write down what it believes, and check this belief with a small experiment, for example print the value. If it fails again, it stops and gives the notes to a person.</p></div><div class="tn i"><b>Interviewer</b><p>The agent makes the test green by changing the test.</p></div><div class="tn y"><b>You</b><p>The classic. The rule: tests that existed before may only be changed if the task says so. A program checks this in the result: if an old test was changed or removed, the proposal gets a red mark, and the person sees this first.</p></div><div class="tn i"><b>Interviewer</b><p>How much may one task cost?</p></div><div class="tn y"><b>You</b><p>25 steps are about 5 cents on our own GPUs, because the cache helps, and maybe $1 with the strongest model that we can buy. At $3, it stops and asks. That is still little against an hour of a developer. But 1,000 tasks that run in a circle through the night are $3,000 for nothing.</p></div><div class="tn n"><b>What just happened</b><p>A counter, a check by a program, and a limit in money. None of them is a better prompt.</p></div></div>
+<h2>11. Deep dive: a review that people read</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <pre data-lang="text" data-file="From 23 findings to 3 comments"><code>Find          3 passes with different questions: logic, security, missing tests      23 findings
 Remove copies                                                                        17
@@ -202,7 +396,48 @@ Good    "If `items` is empty, line 42 divides by zero. The new endpoint /cart/su
          with an empty cart. Test: summary(cart=[]) -&gt; ZeroDivisionError."</code></pre>
 <p>The good one names the place, the input and the result. The developer can check it in ten seconds.</p>
 <div class="live"><h4>The interviewer pushes on the review</h4><div class="tn i"><b>Interviewer</b><p>Your second step throws away 11 findings. What if one was right?</p></div><div class="tn y"><b>You</b><p>That happens. I look at the mistakes that reached production, and ask: did the review see it and throw it away? If this happens often in one category, for example security, that category gets a softer second step.</p></div><div class="tn i"><b>Interviewer</b><p>Can the agent approve changes alone?</p></div><div class="tn y"><b>You</b><p>For a small list, maybe: a changed text or an updated package with green tests. For everything else, a person decides. The person is responsible, and they can only be if they have read it.</p></div><div class="tn n"><b>What just happened</b><p>The candidate knows that a filter has two kinds of mistakes, and has a way to see both.</p></div></div>
-<h2>10. Failures</h2>
+<h2>12. One bad week</h2>
+<div class="lvl must">Must know<span>about 3 min to say</span></div>
+<div class="story"><h4>The very successful agent</h4><p>A team of 200 developers uses the agent for a month. The number of merged changes rises by 60%. Everybody is happy. Then the number of problems in production doubles. Invented, but the pattern is reported by many teams.</p></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Day</th>
+<th>What they found</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Monday</td>
+<td>Of 14 problems, 9 came from changes by the agent</td>
+</tr>
+<tr>
+<td>Tuesday</td>
+<td>All 9 had green tests and were approved by a person</td>
+</tr>
+<tr>
+<td>Wednesday</td>
+<td>The average time for an approval had fallen from 25 to 4 minutes. People trusted the green sign</td>
+</tr>
+<tr>
+<td>Thursday</td>
+<td>In 6 of the 9, the agent's own new test checked the wrong thing: that the function returns <em>something</em></td>
+</tr>
+<tr>
+<td>Friday</td>
+<td>Three changes were over 800 lines. Nobody can check that in 4 minutes</td>
+</tr>
+</tbody>
+</table>
+<p><strong>What they changed</strong></p>
+<ol class="walk">
+<li><strong>Small proposals.</strong> Over 300 lines, the agent must divide the change. A person can really check 300.</li>
+<li><strong>Tests are tested.</strong> Each new test must fail without the change. A program checks this, not the agent.</li>
+<li><strong>Where to look.</strong> Each proposal says: "Please check line 88. I am not sure if other regions are affected."</li>
+<li><strong>Risk decides.</strong> Changes in payments or login need two people, no matter who wrote them.</li>
+</ol>
+<p>After that, 40% more changes were merged and not 60%, with as many problems as before. That is the real gain, and an honest number to give in an interview.</p>
+<h2>13. Failures</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
@@ -240,7 +475,38 @@ Good    "If `items` is empty, line 42 divides by zero. The new endpoint /cart/su
 </tr>
 </tbody>
 </table>
-<h2>11. Your turn: review this design</h2>
+<h2>14. How do you know that it is good?</h2>
+<div class="lvl must">Must know<span>about 3 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Product</th>
+<th>Number</th>
+<th>Trap</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Completion</td>
+<td>Characters that are still there after 30 minutes</td>
+<td>Accepted share can be tricked with short proposals</td>
+</tr>
+<tr>
+<td>Agent</td>
+<td>Merged and not taken back within 14 days</td>
+<td>"Task finished" is only the agent's own opinion</td>
+</tr>
+<tr>
+<td>Review</td>
+<td>Comments that led to a change</td>
+<td>More comments look like more work, and are worse</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Your own test set.</strong> Public tests such as SWE-bench use well-known open projects, which the models may have seen in training. So take 100 of <em>your</em> old tickets that have a finished solution. Go back to the state before it, let the agent work, and run the tests that were added later by people. Do this for each new model and each change of the instructions. 100 tasks at $1 are $100.</p>
+<h3>Rolling it out</h3>
+<p>Completion first, for all: small risk, and people see the use at once. Then the review, as comments that nobody must follow. Then the agent, for tasks with good tests: small repairs, updates of packages, missing tests. Large new features come last.</p>
+<h2>15. Your turn: review this design</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <p>A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.</p>
 <pre data-lang="text" data-file="Design proposal: coding assistant v1"><code> 1.  Every key press sends a request with the whole file to the large model.
@@ -257,7 +523,7 @@ Good    "If `items` is empty, line 42 divides by zero. The new endpoint /cart/su
 <details class="qa"><summary><span>Line 5: what happens after two weeks?</span></summary><div><p>Nobody reads the comments. A second step must remove what cannot be shown.</p></div></details>
 <details class="qa"><summary><span>Line 6: which trick will the model find?</span></summary><div><p>It changes the test. Or there is no test for this case. A person must agree, and changed tests are marked.</p></div></details>
 <details class="qa"><summary><span>Line 7: what is wrong with this number?</span></summary><div><p>It grows also with bad code. Measure what is still there after some time, and what was taken back.</p></div></details>
-<h2>12. Decision log</h2>
+<h2>16. Decision log</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
@@ -301,7 +567,7 @@ Good    "If `items` is empty, line 42 divides by zero. The new endpoint /cart/su
 </tr>
 </tbody>
 </table>
-<h2>13. The 45 minutes on this question</h2>
+<h2>17. The 45 minutes on this question</h2>
 <div class="lvl must">Must know<span>about 1 min to say</span></div>
 <table class="stack">
 <thead>
@@ -339,13 +605,17 @@ Good    "If `items` is empty, line 42 divides by zero. The new endpoint /cart/su
 </tr>
 </tbody>
 </table>
-<section class="xtra"><h2>14. Follow-up questions</h2>
+<section class="xtra"><h2>18. Follow-up questions</h2>
 <div class="lvl extra">Extra depth<span>about 3 min to say</span></div>
 <details class="qa"><summary><span>A company does not allow its code to leave its network.</span></summary><div><p>Then the models run in their network, or with a contract that nothing is stored. The completion model is small and can run on a few of their GPUs. For the agent, an open model or a private connection to a provider. The search always stays with them.</p></div></details>
 <details class="qa"><summary><span>How do you use what developers accept?</span></summary><div><p>As a test set first: real situations and what they kept. For training only with permission, and never code of one customer for another. Remember that accepted code is not always good code.</p></div></details>
 <details class="qa"><summary><span>Two agents change the same file.</span></summary><div><p>Each works on its own branch. The second proposal has a conflict, and the agent solves it by reading the new version and running the tests again. For large tasks, divide the work by folders, so that it rarely happens.</p></div></details>
 <details class="qa"><summary><span>How do you test a new model for the agent?</span></summary><div><p>200 real tasks from your own repositories, where you know the correct change and have tests. Run each three times. Count: tests pass, nothing else broken, steps, cost. Public tests are a first look, but the model may know them.</p></div></details>
-</section><section class="xtra"><h2>15. How answers differ by level</h2>
+<details class="qa"><summary><span>How do you protect against code with a licence that you may not use?</span></summary><div><p>Compare longer proposals with an index of public code. If more than about 60 tokens in a row are the same, show it with the source, or hide it. For completions, this must take under 5 ms, so use short fingerprints in memory.</p></div></details>
+<details class="qa"><summary><span>The repository has secrets in it, such as old passwords.</span></summary><div><p>Search for them before the index is built, and leave these files out. Remove them from tool results too. And tell the owner, because the real mistake is that they are there.</p></div></details>
+<details class="qa"><summary><span>Would you train a model on the company&#x27;s code?</span></summary><div><p>Not at first. Search and a file with rules give most of the use, and they are up to date every day. Training can help for an own programming language that public models do not know.</p></div></details>
+<details class="qa"><summary><span>How does the agent work with a code change that needs a database change?</span></summary><div><p>It writes both, and tests with a small copy of the database in its closed machine. It never touches a real one. The order for the release (first add the column, then the code) belongs into the text of the proposal.</p></div></details>
+</section><section class="xtra"><h2>19. How answers differ by level</h2>
 <div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
