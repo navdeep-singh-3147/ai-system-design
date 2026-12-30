@@ -70,6 +70,14 @@ N: Three protections, and a human end. Good.
 @end
 
 ## Requirements {must|3}
+### What to ask
+1. Do the model servers exist, or are they part of the question?
+2. What are the largest and the smallest customers?
+3. Do customers pay before or after?
+4. Is there a promise in the contract, for example 99.9% or a fixed speed?
+5. One region or several?
+
+### Targets, and what each one decides
 | Requirement | Target | What it decides |
 |---|---|---|
 | Load | 10,000 per second at the peak, 111,000 streams | Gateways without state, many of them |
@@ -100,6 +108,29 @@ col: b|Billing|each id once|b|Adds up per customer, price and hour.|-|-|- ;; z|S
 edge: c>g, g>q, k>g_, q>m, m>e, e>b, e>z
 @end
 
+### Which technology, and why
+| Part | Reasonable choice | Why | Change it when |
+|---|---|---|---|
+| Gateway | An own service in Go or Rust, or Envoy with own parts | 111,000 open streams, own rules for tokens | - |
+| Customers, keys, plans | PostgreSQL, copied into the memory of each gateway | Small, seldom changed | - |
+| Counters | Redis, divided by customer | Fast, one step for "check and take" | - |
+| Fair queue | In the memory of the router, for each model | Must decide in 1 ms | - |
+| Events | Kafka, three copies | Can be read again when billing had a mistake | - |
+| Bills | A job that adds up, results in PostgreSQL | Exact, can be repeated | - |
+| Numbers for customers | A column store | "My tokens per hour and key for 90 days" | - |
+
+### What is stored
+```text file="Six small tables, and one large one"
+customer     id, name, plan, state (active | blocked), country
+key          hash of the key, customer, name, limits, last_used       never the key itself
+plan         tokens per minute for each model, requests, weight, price table
+price        model, valid_from, input, cached input, output           never changed, only new rows
+bill         customer, month, lines, state (open | closed)
+fault        time, model, what happened, which requests are free
+event        one row per request, 400 million a day
+```
+"Never the key itself": the customer sees the key once, when it is made. We keep only a hash. If our database is stolen, nobody can use the keys.
+
 ## One request, start to finish {must|4}
 The customer "Arun Travel" has 1 million tokens per minute.
 
@@ -122,6 +153,18 @@ The customer "Arun Travel" has 1 million tokens per minute.
 }
 ```
 **Why `price_table`?** Prices change. A bill that is calculated again in March must use the prices of December.
+
+### Edge cases on this path
+| Case | What happens |
+|---|---|
+| The customer uses the same `Idempotency-Key` twice | The second request joins the first. One answer, one bill |
+| The input alone is larger than the limit per minute | Clear error: "This request can never pass. Your limit is 100,000, the request has 140,000" |
+| `max_tokens` is not set | We use the customer's normal length for the reservation, and the model's maximum as the real end |
+| The balance reaches zero during an answer | The answer is finished. New requests get "payment needed" |
+| A key is deleted | It works for up to 60 seconds more, because gateways ask for changes once a minute. This is written in the documentation |
+| The answer was blocked by the safety check | Input is paid, the blocked part of the output is not. The rule is public |
+
+The second case is a typical mistake: "429, try again in 60 seconds" would be a lie, and the customer's program would try forever.
 
 ## Deep dive: limits when the size is unknown {must|5}
 **The problem.** The request says `max_tokens: 4000`. Most answers have 300 tokens.
@@ -158,6 +201,37 @@ Y: Because a limit gives an answer at once: "wait 3 seconds". A long queue gives
 N: "A fast no is better than a slow yes" is the idea. The candidate said it with an example.
 @end
 
+## Deep dive: 111,000 open streams {must|4}
+**The problem.** A normal API answers in 50 ms and forgets. Here, a connection stays open for 11 seconds or more, and something is sent all the time.
+
+```text file="One gateway of 50"
+Open streams           111,000 / 50 = 2,220 for each. Easy: a server can hold 20,000
+Tokens                 3 million per second / 50 = 60,000 for each gateway
+If each token is sent alone       60,000 small packets per second, each with encryption
+If tokens are collected for 100 ms        2,220 streams x 10 = 22,000 per second, about 3 tokens in each
+```
+So the work of a gateway is not the number of streams. It is the number of small packets. Collecting for 100 ms makes it three times cheaper, and nobody can see the difference.
+
+**Releases.** A new version of the gateway comes twice a week. If you stop a server, 2,220 customers lose their answer in the middle.
+
+@steps
+1. The server says to the load balancer: "Send me nothing new."
+2. It finishes the open streams. After 30 seconds, 95% are done.
+3. Some need minutes. It waits up to 10 minutes for them.
+4. The rest is moved: the answer has numbers, so the client can continue on another gateway from token 5,120.
+5. Five gateways at the same time. All 50 need about two hours.
+@end
+
+**Slow customers.** A customer's server reads only 5 tokens per second. The model writes 27. The gateway must keep the rest in memory. With a limit of 1 MB for each stream, and then? The model must *not* wait, because a waiting stream blocks memory on the GPU. So the answer goes into the buffer to its end, and the slow customer reads it from there.
+
+@live The interviewer pushes on the gateway
+I: One gateway crashes. What is lost?
+Y: 2,220 connections. The model servers continue to write into the buffer for 30 seconds. Our client library connects again by itself, with the number of the last token, and gets the rest. Customers without our library see an error and must send again. With an `Idempotency-Key`, they get the same answer and pay once.
+I: And the reservations that this gateway had counted locally?
+Y: They are lost. The customer has a little more than the limit for up to a minute. That is why limits may be inexact and bills may not. The bill comes from the model servers, so it does not care about the gateway.
+N: A crash was followed through all three systems: stream, limit, bill. The separation from the start of the design pays off.
+@end
+
 ## Deep dive: fair when everything is full {must|5}
 **The problem.** Capacity: 100 units. Customer A sends 500, B sends 10, C sends 5.
 
@@ -179,6 +253,40 @@ Y: No. Batch work uses them, because batch can be stopped at any time. When the 
 I: How much do you oversell?
 Y: I look at the history: the sum of all limits is maybe ten times our capacity, but the real peak of all together was 65%. As long as this holds, it works. The danger is something that hits everybody at the same time, like Monday morning, or a big news day. So there is an order for bad days: first batch waits, then free customers, then smaller answers for the free ones. Paying customers are last.
 N: The overselling is described honestly, with its danger and with a plan.
+@end
+
+## Deep dive: selling the empty hours {must|3}
+**The problem.** The GPUs are built for the peak at 15:00. At 4:00, only 40% of that load is there. They cost the same.
+
+```text file="What is free?"
+Built for the peak            1,847 replicas, at 70% use 1,293 busy
+At night                      40% of the peak load = 517 busy
+Free, if we keep 10% as reserve      1,847 x 0.9 - 517 = 1,145 replicas for about 8 hours
+```
+That is $3 a second for doing nothing. So we sell it for half the price: the **batch API**.
+
+```text file="How it works for the customer"
+POST /batches   {file with 200,000 requests}      -> "b-551, ready within 24 hours, half the price"
+GET  /batches/b-551                               -> 142,000 ready, 58,000 waiting, 31 with errors
+result          one file, each line with the customer's own id
+```
+
+@steps
+1. The file is checked completely *at the start*. A mistake in line 180,000 must be found now, not after 20 hours.
+2. It is cut into pieces of 1,000 requests. Each piece is a job with a state.
+3. Batch requests go to a model server only when the normal queue is empty. If normal ones come, a batch request is stopped and put back.
+4. Requests with the same beginning are sorted together. So the prompt cache works very well, often over 80%.
+5. After 20 hours, what is left gets a higher priority. The promise is 24.
+@end
+
+Step 4 is a nice detail: with normal traffic, we must take what comes. With a batch, we can choose the order. That alone can save a third of the reading.
+
+@live The interviewer pushes on batch
+I: A batch request is stopped five times, because normal ones come. It never finishes.
+Y: What was written so far is kept: the prompt plus 180 tokens. The next time, it continues there. The reading must be done again, but not the writing. And after three stops, it gets a place that is not taken away.
+I: All customers send batches at 23:00, more than one night can do.
+Y: The promise of 24 hours gives me two nights at the most. I count the accepted tokens. When the sum is higher than what is free in 20 hours, a new batch gets the honest answer: "ready within 48 hours, or tomorrow". Accepting everything and then breaking the promise is worse.
+N: The promise is protected at the entrance, not at the end.
 @end
 
 ## Deep dive: every cent right {must|5}
@@ -207,6 +315,29 @@ Y: They have an end time, 10 minutes. After that, the money is free again. The e
 N: The candidate uses one idea, "reserve and correct", for the third time. A design with few ideas is a good design.
 @end
 
+## Deep dive: three regions {extra|4}
+**The problem.** Customers in India, Europe and the US. Some may only use servers in Europe, by law.
+
+| What | One for all regions | One for each region |
+|---|---|---|
+| Customers, keys, plans | Written in one place, copied to all in a second | |
+| Limits | | Each region has a part of the limit |
+| Requests and texts | | Never leave the region without permission |
+| Events | | Local log, then one bill |
+| Models | Same versions everywhere, or the customer sees differences | |
+
+**How is a limit divided?** The customer has 1 million tokens per minute and works mostly in India.
+
+```text file="Every 10 seconds, the parts follow the use"
+              India       Europe      US
+Start         333,000     333,000     333,000
+Use           310,000      20,000       5,000
+Next parts    700,000     200,000     100,000        by use, but everybody keeps at least 10%
+```
+Without the 10%, a customer who starts in the US would get "limit reached", although 95% of the limit is free.
+
+**When a region fails,** its traffic goes to the next one. Only if there is room, and only for customers who may leave the region. So a European bank gets an error, and a shop in the US gets a slower answer. That must be written in the contract *before*, and the customer chooses.
+
 ## Failures {must|2}
 | What fails | What happens | What we do |
 |---|---|---|
@@ -215,6 +346,49 @@ N: The candidate uses one idea, "reserve and correct", for the third time. A des
 | Event log | Bills could be lost | Events wait on the local disk for up to 24 hours |
 | One model | Its customers get errors | Clear error, others are not touched, because rows are per model |
 | A stolen key | High cost | Limits per key, alarm, slow down |
+
+## One Monday morning, minute by minute {must|4}
+@story Two problems at the same time
+At 9:00, a customer starts a new product and sends five times its normal traffic. At 9:07, one part of Redis fails. The numbers are invented.
+@end
+
+| Time | What happens | What the system does | What others feel |
+|---|---|---|---|
+| 9:00 | "ShopNow" jumps from 200 to 1,000 requests per second | Its limit is 400. 600 get "429, wait 2 seconds" | Nothing |
+| 9:01 | Its program does not wait and tries again at once: 4,000 per second | After 100 refused in 10 seconds, the "no" comes after one second. Traffic falls to 1,500 | Nothing |
+| 9:03 | Our alarm: a large customer has 60% refused requests | A person calls them | Nothing |
+| 9:07 | Redis part 3 is gone: counters of 1/8 of the customers | These customers get the rough local limit, twice the normal | Nothing |
+| 9:08 | ShopNow is on part 3. Now it gets 800 through and not 400 | The **fair queue** holds it: its row gets longer, others are served first | Nothing |
+| 9:10 | Our load is at 85% | Batch work is stopped | Batch is later |
+| 9:15 | A copy of part 3 takes over, counters start at zero | Exact limits again | Nothing |
+| 9:40 | ShopNow gets a higher limit for one week, on reserved replicas | - | Nothing |
+
+Look at 9:08. The first protection was gone, and the second one held. **That is why there are two**: limits at the door, and fair rows inside. If you have only the first, a small failure of a helper becomes a bad day for everybody.
+
+### A stolen key
+```text file="From the theft to the stop"
+02:10   The key of "Arun Travel" is by accident in a public repository
+02:14   A program of an attacker finds it. (They search all the time. Four minutes is normal)
+02:14   Our own search finds it too: we know the form of our keys, and look at the same public places
+02:15   The key is blocked. A message to Arun: "Key 9f2 was public. We stopped it. Make a new one here"
+        Damage: one minute, about $4
+Without the search:
+02:14   Requests from 30 countries, up to Arun's limit
+09:00   Arun sees the bill: $11,000
+```
+Two more protections help if our search is too late: a limit in *money* per key and day that Arun can set, and an alarm for a new country together with ten times the normal use.
+
+## How do you know that it works? {must|2}
+| Number | Target | Why this one |
+|---|---|---|
+| Extra time of the gateway, p99 | Under 10 ms | It is added to everything |
+| "429" for customers *under* their limit | 0 | This is our mistake, not theirs |
+| Waiting time in the queue, for each customer | Small ones under 100 ms, also at the peak | Shows if "fair" is true |
+| Difference between the two counts | Under 0.01% | Money |
+| Share of the bill that support gives back | Under 0.1% | Shows unclear rules |
+
+### Rolling out new limits
+A wrong limit can stop a customer's business. So a new rule first runs as "only count": it writes down whom it *would* have refused. After a week, you look at the list. If a large, honest customer is on it, the rule is wrong.
 
 ## Your turn: review this design {must|4}
 A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.
@@ -284,6 +458,19 @@ By customer: time in the queue, time to the first word, speed, for each minute. 
 @end
 @q How do you keep the customers' data separate?
 No text in logs. The prompt cache is per customer, so that nobody can find out by speed what others have asked. Stored data has a key per customer, and a customer can choose "store nothing".
+@end
+
+@q How do you raise a price?
+A new row in the price table with a date in the future, a message 30 days before, and the calculation "your last month would have been $412 and not $380". Old rows stay forever, because old bills must be calculated the same way again.
+@end
+@q A customer wants to give its 500 own customers separate limits.
+Let them make keys below their account, each with own limits and own numbers. The sum can be more than the main limit, and then the main limit counts. The bill goes to the main account, with one line for each key.
+@end
+@q Tokens are strange for customers. Why not a price per request?
+A request with 100,000 tokens costs us a thousand times more than a small one. With one price, small customers would pay for large ones, and only the large ones would stay. Better: keep tokens, and show the price in each answer.
+@end
+@q How do you test the billing before a release?
+Take the event log of last month and calculate all bills again with the new program. They must be equal to the cent, except for the change that you wanted. This is the great advantage of keeping events: a test with 12 billion real cases.
 @end
 
 ## How answers differ by level {extra|2}

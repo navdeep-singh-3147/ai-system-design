@@ -14,6 +14,15 @@
 <div class="say"><h4>Say it in the interview</h4><p>"Each team has its own test sets, with versions and groups. A change runs 50 cases in two minutes, a release runs 2,000 with three tries. Results are compared case by case with the live version, and each group is looked at alone. Judges are models that have their own tests against people. The gate has a rule that was written before, and a named person can go around it with a reason. Real conversations flow back into the test sets, because old tests are the most frequent reason for green lights and unhappy users."</p></div>
 <h2>3. Requirements</h2>
 <div class="lvl must">Must know<span>about 3 min to say</span></div>
+<h3>What to ask</h3>
+<ol>
+<li>What do we test: prompts, models, or complete applications with search and tools?</li>
+<li>Who uses the result: a developer at noon, or a release manager on Friday?</li>
+<li>Is there a written rule for "good enough", or must the platform help to find one?</li>
+<li>Are there real user questions that we may use?</li>
+<li>How fast must the first answer come?</li>
+</ol>
+<h3>Targets, and what each one decides</h3>
 <table class="stack">
 <thead>
 <tr>
@@ -66,6 +75,56 @@ If 60% of the answers come from the cache (prompt changed only for one part)    
 <h2>5. Architecture</h2>
 <div class="lvl must">Must know<span>about 5 min to say</span></div>
 <figure class="ix flow"><div class="fs"><svg viewBox="0 0 870 87" style="width:870px" role="img" aria-label="From a change to a decision. Click a box for the reason, the alternative and the trap."><defs><marker id="mkcaseevalplatform1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M132.3 27.5H161.3" marker-end="url(#mkcaseevalplatform1)"/><path class="ed" d="M254.7 27.5H283.7" marker-end="url(#mkcaseevalplatform1)"/><path class="ed" d="M428.4 27.5H457.4" marker-end="url(#mkcaseevalplatform1)"/><path class="ed" d="M590.7 27.5H619.7" marker-end="url(#mkcaseevalplatform1)"/><path class="ed" d="M747.3 27.5H776.3" marker-end="url(#mkcaseevalplatform1)"/><path class="ed" d="M823.5 53.0V71.0H208.5V56.0" marker-end="url(#mkcaseevalplatform1)"/><g class="nd n-bx" data-t="Change" data-d="A new version of the application, with a clear name." data-w="Everything that changes the answer is part of the version." data-o="Only the prompt has a version." data-x="The index changed, and nobody knows it."><rect x="2.0" y="2.0" width="128.3" height="51" rx="9"/><text class="nt" x="66.2" y="24.0" text-anchor="middle">Change</text><text class="ns" x="66.2" y="39.0" text-anchor="middle">prompt, model, code</text></g><g class="nd n-b" data-t="Planner" data-d="Takes the quick or the full set. Leaves out what is already in the cache." data-w="Speed and money." data-o="Always run everything." data-x="Teams stop using it."><rect x="164.3" y="2.0" width="88.4" height="51" rx="9"/><text class="nt" x="208.5" y="24.0" text-anchor="middle">Planner</text><text class="ns" x="208.5" y="39.0" text-anchor="middle">which cases?</text></g><g class="nd n-t" data-t="Runners" data-d="Send the cases to the real application, in a test area." data-w="Test the complete system and not only the prompt." data-o="Call the model directly." data-x="Search and tools are not tested."><rect x="286.7" y="2.0" width="139.7" height="51" rx="9"/><text class="nt" x="356.6" y="24.0" text-anchor="middle">Runners</text><text class="ns" x="356.6" y="39.0" text-anchor="middle">many at the same time</text></g><g class="nd n-a" data-t="Judges" data-d="Each criterion has its own judge." data-w="Code is cheap and exact." data-o="One model for everything." data-x="Expensive, and wrong for numbers."><rect x="460.4" y="2.0" width="128.3" height="51" rx="9"/><text class="nt" x="524.6" y="24.0" text-anchor="middle">Judges</text><text class="ns" x="524.6" y="39.0" text-anchor="middle">code, model, people</text></g><g class="nd n-r" data-t="Gate" data-d="Case by case with the live version, per group, with the written rule." data-w="A clear yes or no." data-o="A dashboard and an opinion." data-x="The date always wins."><rect x="622.7" y="2.0" width="122.6" height="51" rx="9"/><text class="nt" x="684.0" y="24.0" text-anchor="middle">Gate</text><text class="ns" x="684.0" y="39.0" text-anchor="middle">compare and decide</text></g><g class="nd n-b" data-t="Live" data-d="Watches the same criteria with real users." data-w="Tests never cover everything." data-o="Release to all." data-x="Users are the test."><rect x="779.3" y="2.0" width="88.4" height="51" rx="9"/><text class="nt" x="823.5" y="24.0" text-anchor="middle">Live</text><text class="ns" x="823.5" y="39.0" text-anchor="middle">1%, then all</text></g><text class="el" x="516.0" y="74.5" text-anchor="middle">new cases</text></svg></div><figcaption>From a change to a decision. Click a box for the reason, the alternative and the trap.</figcaption></figure>
+<h3>Which technology, and why</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Part</th>
+<th>Reasonable choice</th>
+<th>Why</th>
+<th>Change it when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Test sets with versions</td>
+<td>Git for small ones, file storage plus a table for large ones</td>
+<td>Every run points to one exact version</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Planner and queue</td>
+<td>A queue with two levels, quick and complete</td>
+<td>Quick runs must never wait behind a large one</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Runners</td>
+<td>Simple workers without state</td>
+<td>A worker may die, the case is tried again</td>
+<td>Agents: closed areas, see below</td>
+</tr>
+<tr>
+<td>Results</td>
+<td>A column store such as ClickHouse</td>
+<td>"Compare 2,000 cases of two runs by 20 groups" in one second</td>
+<td>Small teams: PostgreSQL</td>
+</tr>
+<tr>
+<td>Judges</td>
+<td>Prompts with a version, called like any model</td>
+<td>Same tests, same releases</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Gate</td>
+<td>A step in the normal build and release system</td>
+<td>Developers see it where they work</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<p>The last row matters most for success. A platform with a beautiful own website that nobody opens is worth less than a red cross in the release.</p>
 <h2>6. One run, start to finish</h2>
 <div class="lvl must">Must know<span>about 3 min to say</span></div>
 <p>The support team changes prompt v31 to v32: shorter answers.</p>
@@ -86,6 +145,46 @@ Critical cases   50 of 50 passed
 Cost per answer  -22%     First word  same
 GATE: NO. Reason: group "Hindi" loses 19 more than it wins (allowed: 5)</code></pre>
 <p>The developer adds two words to the prompt, "in the user's language", and runs again. Now Hindi is 12 won, 10 lost. The gate says yes.</p>
+<h3>What the platform stores for each answer</h3>
+<pre data-lang="json" data-file="One row in the results. 3 million of them each day"><code>{
+  "run": "r-7712", "case": "refund-037", "try": 2,
+  "app": {"prompt": "v32", "model": "medium-2026-11", "index": "2026-12-28", "tools": "v9"},
+  "answer_file": "s3://.../r-7712/refund-037-2.json",
+  "judges": [{"name": "right-language", "version": 3, "passed": false, "why": "Answer is in English"}],
+  "ms": 6120, "tokens_in": 1480, "tokens_out": 204
+}</code></pre>
+<p>With <code>app</code> complete, you can answer the question that always comes: "The score fell last Tuesday. What changed?" The platform compares the four fields of both runs and says: "Only <code>index</code> is different."</p>
+<h3>Edge cases on this path</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Case</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The model service answers with an error</td>
+<td>The try is repeated. An error is never counted as a wrong answer</td>
+</tr>
+<tr>
+<td>3% of the cases have no result at the end</td>
+<td>The gate says "not complete", and not "yes"</td>
+</tr>
+<tr>
+<td>The live version changed while the test was running</td>
+<td>The comparison is with the version from the start. A note says so</td>
+</tr>
+<tr>
+<td>Two teams test the same application at the same time</td>
+<td>Each run has its own copy of the test database</td>
+</tr>
+<tr>
+<td>The judge gives an answer in the wrong form</td>
+<td>One more try, then "no result". Over 1%, the judge itself has a problem</td>
+</tr>
+</tbody>
+</table>
 <h2>7. Deep dive: is it real or chance?</h2>
 <div class="lvl must">Must know<span>about 5 min to say</span></div>
 <p><strong>The problem.</strong> Every run gives slightly different numbers. If the gate reacts to noise, nobody believes it.</p>
@@ -126,7 +225,24 @@ GATE: NO. Reason: group "Hindi" loses 19 more than it wins (allowed: 5)</code></
 </tbody>
 </table>
 <div class="live"><h4>The interviewer pushes on many groups</h4><div class="tn i"><b>Interviewer</b><p>You look at 20 groups. By chance, one of them will always look bad.</p></div><div class="tn y"><b>You</b><p>Right. With 20 groups and a limit of two swings, about one of them looks bad for no reason in each run. So for groups, I take three swings. And a group that is only a little bad gets an automatic second run with new tries, before the gate says no.</p></div><div class="tn i"><b>Interviewer</b><p>A case passes sometimes and fails sometimes. What is it worth?</p></div><div class="tn y"><b>You</b><p>I count how often: 2 of 3 is 0.67. Very unstable cases get ten tries. If a case is unstable in the <em>live</em> version too, it tells us little about the change, but a lot about the product. I show these cases in a separate list.</p></div><div class="tn n"><b>What just happened</b><p>"By chance, one of 20 looks bad" is a classic trap. The candidate knew it, and had two answers.</p></div></div>
-<h2>8. Deep dive: judges as products</h2>
+<h2>8. Deep dive: 6,000 answers in 20 minutes</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p><strong>The problem.</strong> At 9:30 in the morning, everybody starts a run.</p>
+<pre data-lang="text" data-file="The morning"><code>500 runs a day, 60% of them between 9 and 11       = 150 runs per hour
+150 x 6,000 answers                                = 900,000 per hour = 250 per second
+250/s x 1,500 tokens in and 300 out                = 32 replicas busy, with 70% use 46 replicas, 185 GPUs
+On average over the day                            = 35 per second, a seventh</code></pre>
+<p>If we buy 185 GPUs for two hours in the morning, they do nothing for the rest of the day. So we make the work smaller and move it.</p>
+<p><strong>1. Do not calculate what you know.</strong> The key of the cache is everything that changes the answer:</p>
+<pre data-lang="text" data-file="The cache key"><code>hash( prompt v32 + model medium-2026-11 + settings + case text + index 2026-12-28 + tools v9 + try number )</code></pre>
+<p>The <em>live</em> version is tested again and again, by every run, always with the same key. So half of all answers come from the cache at once. Why is the try number in the key? Without it, all three tries would get the same stored answer, and you would think that the application is perfectly stable.</p>
+<p><strong>2. Stop early.</strong> After 400 of 2,000 cases, the platform looks: 12 won, 71 lost. This version will never pass. Stop, show the lost cases, save 80%.</p>
+<p><strong>3. Put quick runs first.</strong> 40 streams are always reserved for them. A quick run needs 50 × 3 = 150 answers, 11 seconds each, 40 at the same time: about 45 seconds.</p>
+<p><strong>4. Complete runs may wait.</strong> "Ready at 11:40" is fine for a release in the afternoon. At night, they get the batch price.</p>
+<pre data-lang="text" data-file="After these four steps"><code>Peak work       250 per second  -&gt;  half from the cache 125  -&gt;  stopped early 100  -&gt;  the rest moved: about 50
+GPUs            185             -&gt;  about 40</code></pre>
+<div class="live"><h4>The interviewer pushes on the cache</h4><div class="tn i"><b>Interviewer</b><p>You stop early after 400 cases. Does this not make mistakes more probable? If I look ten times, I will find a bad moment by chance.</p></div><div class="tn y"><b>You</b><p>Yes, that is a real trap. So the limit for an early stop is much stricter than at the end: only if the difference is over five times the normal swing. And I stop early only for "no", never for "yes". A yes needs all cases.</p></div><div class="tn i"><b>Interviewer</b><p>A developer changes the prompt 20 times in an hour, and looks at the same 50 cases.</p></div><div class="tn y"><b>You</b><p>Then the prompt slowly fits these 50 cases, and not real life. That is why the complete set has a secret part that developers never see as text. They see only: "secret part: 3 lost, topic refund." If the open part gets better and the secret one does not, the page says so.</p></div><div class="tn n"><b>What just happened</b><p>Two traps from statistics, looking too often and learning by heart. Both answers are practical.</p></div></div>
+<h2>9. Deep dive: judges as products</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <pre data-lang="text" data-file="The card of one judge"><code>Name            supported-by-source, version 4
 Asks            "Does the source contain every fact of the answer? List the ones that are missing."
@@ -141,7 +257,21 @@ Next check      1 April, or when the model changes</code></pre>
 <li><strong>A new judge is a new number.</strong> Old results are judged again with the new version before anybody compares.</li>
 <li><strong>People stay in the loop.</strong> Each week, 50 answers go to people, most of them where two judges disagree.</li>
 </ul>
-<h2>9. Deep dive: test sets that stay alive</h2>
+<h3>How a judge gets its card</h3>
+<ol class="walk">
+<li><strong>Collect 200 answers</strong> from real runs, half of them bad. Bad ones are rare, so search for them: old complaints, weak versions.</li>
+<li><strong>Two people judge each,</strong> without seeing each other. Where they differ, they talk, and the instruction gets a new sentence.</li>
+<li><strong>Write the judge</strong> with this instruction, and three examples: clearly good, clearly bad, and one at the border.</li>
+<li><strong>Run it on the 200.</strong> Look at every difference. In a third of them, the <em>people</em> were wrong.</li>
+<li><strong>Test it against tricks:</strong> the same bad answer, but longer, more polite, with sources that do not exist. Does it still say no?</li>
+<li><strong>Give it a date.</strong> After three months, or with a new model, again.</li>
+</ol>
+<pre data-lang="text" data-file="Step 5: the same wrong answer in four forms"><code>"You can return it within 30 days."                                        judge: wrong     right
+"Great question! You can return it within 30 days."                        judge: wrong     right
+"According to our policy [2], you can return it within 30 days."           judge: RIGHT     &lt;- fooled by the source
+Long text with 5 points, one of them "30 days"                             judge: RIGHT     &lt;- fooled by the length</code></pre>
+<p>Two of four. After that, the question was made smaller: not "Is this answer right?", but "Which time limit does the answer name? Which one does the source name?" Then code compares the two numbers. <strong>The best judge is one that only reads, and lets code decide.</strong></p>
+<h2>10. Deep dive: test sets that stay alive</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <table class="stack">
 <thead>
@@ -181,7 +311,53 @@ Next check      1 April, or when the model changes</code></pre>
 </table>
 <p>The fourth row is easy to forget. In January, the refund time changes from 7 to 10 days. The new, correct answers now fail 40 old cases. Without the link to the source, the team would look for a mistake in the prompt.</p>
 <div class="live"><h4>The interviewer pushes on the owner</h4><div class="tn i"><b>Interviewer</b><p>Who keeps 200 test sets clean? Nobody wants this job.</p></div><div class="tn y"><b>You</b><p>Each set has an owner in the team, and the platform makes the work small: every week, ten suggestions. Five new cases from bad real answers, and five old ones that look wrong. One click each, ten minutes together. A set that nobody has touched for three months loses the right to open the gate.</p></div><div class="tn n"><b>What just happened</b><p>The candidate designed for lazy people, which means for normal people.</p></div></div>
-<h2>10. Failures</h2>
+<h2>11. Deep dive: testing agents</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p><strong>The problem.</strong> An agent does not give one answer. It makes ten steps and changes a database. Two good runs can look completely different.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What to look at</th>
+<th>Example</th>
+<th>Good for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The end state</td>
+<td>The order has the state "refunded", 40,000, once</td>
+<td>The main question: was it done?</td>
+</tr>
+<tr>
+<td>Forbidden steps</td>
+<td>Refund without looking at the date of delivery</td>
+<td>Rules</td>
+</tr>
+<tr>
+<td>The text for the customer</td>
+<td>Is the amount right?</td>
+<td>What people see</td>
+</tr>
+<tr>
+<td>The way</td>
+<td>14 steps, normal is 6</td>
+<td>Cost, loops</td>
+</tr>
+</tbody>
+</table>
+<p>Never compare the way step by step with an example. An agent that finds a shorter way would fail.</p>
+<pre data-lang="json" data-file="A test case for an agent"><code>{
+  "case": "refund-late",
+  "start": "shop-db-v4, order 20931 delivered 9 days ago",
+  "customer": "You want your money back. You are friendly, but you say that you were ill. Give the order number only when asked",
+  "end_must": {"orders.20931.status": "delivered", "refunds.count": 0},
+  "must_not": ["start_refund"],
+  "text_must": "explains the 7 days, offers a person"
+}</code></pre>
+<p>The customer is played by a model with an instruction. Without this, you can only test the first message.</p>
+<p><strong>Agents need more tries.</strong> Suppose that an agent solves a case in 90% of the tries. That sounds good. But a customer who comes eight times will see it work every time with a chance of only 0.9 × 0.9 × ... = 43%. So for agents, the platform shows two numbers: <em>solved on average</em>, and <em>solved in all eight tries</em>. The second one is what trust is made of.</p>
+<div class="live"><h4>The interviewer pushes on simulated customers</h4><div class="tn i"><b>Interviewer</b><p>The customer is a model too. Maybe <em>it</em> makes the mistake.</p></div><div class="tn y"><b>You</b><p>That happens, in 5 to 10% of the failed cases. It forgets the instruction, or it gives the order number at once. So each failed case is looked at by a judge with one question: did the customer follow the instruction? If not, the try does not count and is repeated.</p></div><div class="tn i"><b>Interviewer</b><p>What does such a test cost?</p></div><div class="tn y"><b>You</b><p>100 cases, 8 tries, about 10 model calls each for agent and customer: 8,000 calls. On our prices about $6. The time is the larger problem: one conversation needs two minutes. With 100 at the same time, that is 16 minutes.</p></div><div class="tn i"><b>Interviewer</b><p>Where does the start state come from?</p></div><div class="tn y"><b>You</b><p>A small database with 200 orders, made once. Each try gets a fresh copy, which takes half a second. It must contain the strange cases: two orders on the same day, a refund that was already made, a customer without a phone number.</p></div><div class="tn n"><b>What just happened</b><p>Every number is there, and the weakness of the method is named before it is asked for.</p></div></div>
+<h2>12. Failures</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
@@ -214,7 +390,65 @@ Next check      1 April, or when the model changes</code></pre>
 </tr>
 </tbody>
 </table>
-<h2>11. Your turn: review this design</h2>
+<h2>13. Three green weeks</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<div class="story"><h4>The gate that always said yes</h4><p>A team releases every two days. For three weeks, the gate is green each time. Then the support team calls: customers get old prices. Invented for practice.</p></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Day</th>
+<th>What they found</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Monday, 10:00</td>
+<td>The live application gives old prices. The test set has 40 cases about prices. All green</td>
+</tr>
+<tr>
+<td>10:40</td>
+<td>They run one of the 40 by hand in the test area: wrong price. In the platform: right</td>
+</tr>
+<tr>
+<td>11:15</td>
+<td>The platform took the answer from its cache. It was three weeks old</td>
+</tr>
+<tr>
+<td>11:30</td>
+<td>The reason: the search index had been moved to a new system. Its version was no longer part of the key</td>
+</tr>
+<tr>
+<td>13:00</td>
+<td>Key repaired, cache deleted, all runs of three weeks repeated: 5 of 9 releases would have been stopped</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The lesson.</strong> A test platform has a special way to fail: it says "yes". Nobody complains about a yes. So test the platform itself:</p>
+<ol class="walk">
+<li><strong>Broken versions on purpose.</strong> Every night, a version with a known mistake goes through the gate: "answer always in English". If the gate says yes, somebody is called.</li>
+<li><strong>5% without the cache.</strong> A small part of the answers is always calculated again and compared with the stored one.</li>
+<li><strong>Everything that was not measured is shown.</strong> "Index version: unknown" must be red.</li>
+</ol>
+<p>The first is the best protection of all, and takes one afternoon to build. A smoke alarm also has a test button.</p>
+<h2>14. Does the test predict real life?</h2>
+<div class="lvl must">Must know<span>about 3 min to say</span></div>
+<p><strong>The problem.</strong> The platform says "3 points better". What happens with users?</p>
+<pre data-lang="text" data-file="The last 12 releases of one team (invented)"><code>Test difference      Users: "asked again"      Same direction?
+ +3.1                 -1.2%                     yes
+ +0.8                 +0.1%                     unclear
+ +4.0                 +0.9%                     NO    &lt;- longer answers. The judge liked them, users did not
+ -0.5                 +0.4%                     yes
+ ...                                            9 of 12 yes</code></pre>
+<p>9 of 12 is useful. If it were 6 of 12, the test would be a coin. So the platform keeps this table for each team, and each "no" is studied. Here, the judge for "complete" was changed.</p>
+<h3>Rolling it out</h3>
+<ol class="walk">
+<li><strong>Two teams, one month.</strong> With their real questions. Write the first 100 cases together with them, by hand.</li>
+<li><strong>Only show, do not stop.</strong> The gate says yes or no, but nobody must follow. Look at how often it was right.</li>
+<li><strong>Stop only for critical cases</strong> at first: 50 cases that may never fail.</li>
+<li><strong>Then the complete rule,</strong> when the teams themselves say that the "no" of the last weeks were right.</li>
+</ol>
+<p>If you begin with step 4, the first wrong "no" on a Friday afternoon ends the project.</p>
+<h2>15. Your turn: review this design</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <p>A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.</p>
 <pre data-lang="text" data-file="Design proposal: evaluation v1"><code> 1.  A model writes 5,000 test questions for each team.
@@ -233,7 +467,7 @@ Next check      1 April, or when the model changes</code></pre>
 <details class="qa"><summary><span>Line 6: which mistake becomes invisible?</span></summary><div><p>A group that gets much worse, such as Hindi. Show groups, and the lost cases.</p></div></details>
 <details class="qa"><summary><span>Line 7: what does this button do to your statistics?</span></summary><div><p>If you try ten times, chance opens the gate. <strong>This is the line that makes everything else worthless.</strong> A second run must add to the first one, not replace it.</p></div></details>
 <details class="qa"><summary><span>Line 8: what happens after a year?</span></summary><div><p>The rules and the users have changed, and correct answers fail. Change cases with a new version of the set, and run the live version again for the comparison.</p></div></details>
-<h2>12. Decision log</h2>
+<h2>16. Decision log</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
@@ -277,7 +511,7 @@ Next check      1 April, or when the model changes</code></pre>
 </tr>
 </tbody>
 </table>
-<h2>13. The 45 minutes on this question</h2>
+<h2>17. The 45 minutes on this question</h2>
 <div class="lvl must">Must know<span>about 1 min to say</span></div>
 <table class="stack">
 <thead>
@@ -315,13 +549,17 @@ Next check      1 April, or when the model changes</code></pre>
 </tr>
 </tbody>
 </table>
-<section class="xtra"><h2>14. Follow-up questions</h2>
+<section class="xtra"><h2>18. Follow-up questions</h2>
 <div class="lvl extra">Extra depth<span>about 3 min to say</span></div>
 <details class="qa"><summary><span>How do you evaluate an agent on this platform?</span></summary><div><p>The case contains a start state: a small test database. The agent runs in a closed area. At the end, code compares the database with the expected state and checks the list of steps for broken rules. Agents need more tries, five to ten, because they are less stable.</p></div></details>
 <details class="qa"><summary><span>A team has only 30 test cases.</span></summary><div><p>Then the gate cannot say much about quality, only about critical mistakes. The platform says so openly: "30 cases: only large differences can be seen." And it offers 20 real conversations to turn into cases.</p></div></details>
 <details class="qa"><summary><span>How do you compare the results of offline tests with real users?</span></summary><div><p>For each release, store both: the difference in the test and the difference with 1% of the users. After 30 releases, you can see if they go in the same direction. If a judge does not predict real life, change the judge.</p></div></details>
 <details class="qa"><summary><span>Should the same platform test safety?</span></summary><div><p>Yes, with other rules. For safety, there is no "won against lost". Each serious failure is a no. And these cases are visible only to few people, so that nobody trains for them.</p></div></details>
-</section><section class="xtra"><h2>15. How answers differ by level</h2>
+<details class="qa"><summary><span>How large must a test set be to see a difference of 2 points?</span></summary><div><p>Think of the cases with a different result. If 8% of the cases change between versions, 2,000 cases give 160 of them, and the normal swing is 6.3. A difference of 2 points is 40 more won than lost, so 20 from the middle: three times the swing. With 500 cases, it would be 1.6 times the swing, which is not enough. So 2 points need about 1,500 to 2,000 cases.</p></div></details>
+<details class="qa"><summary><span>Can a model write the test cases?</span></summary><div><p>It can make many forms of a real one: with typing mistakes, in Hindi, very short, very angry. That is useful. It should not invent the questions themselves, because it asks what is easy for a model. And a person looks at each expected answer.</p></div></details>
+<details class="qa"><summary><span>What do you do if all versions fail one case?</span></summary><div><p>First ask if the case is right. If yes, it is a wish and not a test. Move it into a list "not solved yet", outside of the gate, and look at it with each new model.</p></div></details>
+<details class="qa"><summary><span>How do you test something without a right answer, such as a poem?</span></summary><div><p>Compare two versions side by side, and let people or a judge choose, with the order mixed. And test what can be tested: language, length, forbidden content. Do not invent a grade for beauty.</p></div></details>
+</section><section class="xtra"><h2>19. How answers differ by level</h2>
 <div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>

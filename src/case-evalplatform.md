@@ -64,6 +64,14 @@ N: A test set gets old. The candidate has a way to see it.
 @end
 
 ## Requirements {must|3}
+### What to ask
+1. What do we test: prompts, models, or complete applications with search and tools?
+2. Who uses the result: a developer at noon, or a release manager on Friday?
+3. Is there a written rule for "good enough", or must the platform help to find one?
+4. Are there real user questions that we may use?
+5. How fast must the first answer come?
+
+### Targets, and what each one decides
 | Requirement | Target | What it decides |
 |---|---|---|
 | Quick check | 50 cases in 2 minutes | A fast queue with reserved capacity |
@@ -96,6 +104,18 @@ col: m|Live|1%, then all|b|Watches the same criteria with real users.|Tests neve
 edge: c>p, p>r, r>j, j>g, g>m, m>p_:new cases
 @end
 
+### Which technology, and why
+| Part | Reasonable choice | Why | Change it when |
+|---|---|---|---|
+| Test sets with versions | Git for small ones, file storage plus a table for large ones | Every run points to one exact version | - |
+| Planner and queue | A queue with two levels, quick and complete | Quick runs must never wait behind a large one | - |
+| Runners | Simple workers without state | A worker may die, the case is tried again | Agents: closed areas, see below |
+| Results | A column store such as ClickHouse | "Compare 2,000 cases of two runs by 20 groups" in one second | Small teams: PostgreSQL |
+| Judges | Prompts with a version, called like any model | Same tests, same releases | - |
+| Gate | A step in the normal build and release system | Developers see it where they work | - |
+
+The last row matters most for success. A platform with a beautiful own website that nobody opens is worth less than a red cross in the release.
+
 ## One run, start to finish {must|3}
 The support team changes prompt v31 to v32: shorter answers.
 
@@ -121,6 +141,27 @@ GATE: NO. Reason: group "Hindi" loses 19 more than it wins (allowed: 5)
 ```
 The developer adds two words to the prompt, "in the user's language", and runs again. Now Hindi is 12 won, 10 lost. The gate says yes.
 
+### What the platform stores for each answer
+```json file="One row in the results. 3 million of them each day"
+{
+  "run": "r-7712", "case": "refund-037", "try": 2,
+  "app": {"prompt": "v32", "model": "medium-2026-11", "index": "2026-12-28", "tools": "v9"},
+  "answer_file": "s3://.../r-7712/refund-037-2.json",
+  "judges": [{"name": "right-language", "version": 3, "passed": false, "why": "Answer is in English"}],
+  "ms": 6120, "tokens_in": 1480, "tokens_out": 204
+}
+```
+With `app` complete, you can answer the question that always comes: "The score fell last Tuesday. What changed?" The platform compares the four fields of both runs and says: "Only `index` is different."
+
+### Edge cases on this path
+| Case | What happens |
+|---|---|
+| The model service answers with an error | The try is repeated. An error is never counted as a wrong answer |
+| 3% of the cases have no result at the end | The gate says "not complete", and not "yes" |
+| The live version changed while the test was running | The comparison is with the version from the start. A note says so |
+| Two teams test the same application at the same time | Each run has its own copy of the test database |
+| The judge gives an answer in the wrong form | One more try, then "no result". Over 1%, the judge itself has a problem |
+
 ## Deep dive: is it real or chance? {must|5}
 **The problem.** Every run gives slightly different numbers. If the gate reacts to noise, nobody believes it.
 
@@ -145,6 +186,43 @@ Y: I count how often: 2 of 3 is 0.67. Very unstable cases get ten tries. If a ca
 N: "By chance, one of 20 looks bad" is a classic trap. The candidate knew it, and had two answers.
 @end
 
+## Deep dive: 6,000 answers in 20 minutes {must|4}
+**The problem.** At 9:30 in the morning, everybody starts a run.
+
+```text file="The morning"
+500 runs a day, 60% of them between 9 and 11       = 150 runs per hour
+150 x 6,000 answers                                = 900,000 per hour = 250 per second
+250/s x 1,500 tokens in and 300 out                = 32 replicas busy, with 70% use 46 replicas, 185 GPUs
+On average over the day                            = 35 per second, a seventh
+```
+If we buy 185 GPUs for two hours in the morning, they do nothing for the rest of the day. So we make the work smaller and move it.
+
+**1. Do not calculate what you know.** The key of the cache is everything that changes the answer:
+
+```text file="The cache key"
+hash( prompt v32 + model medium-2026-11 + settings + case text + index 2026-12-28 + tools v9 + try number )
+```
+The *live* version is tested again and again, by every run, always with the same key. So half of all answers come from the cache at once. Why is the try number in the key? Without it, all three tries would get the same stored answer, and you would think that the application is perfectly stable.
+
+**2. Stop early.** After 400 of 2,000 cases, the platform looks: 12 won, 71 lost. This version will never pass. Stop, show the lost cases, save 80%.
+
+**3. Put quick runs first.** 40 streams are always reserved for them. A quick run needs 50 × 3 = 150 answers, 11 seconds each, 40 at the same time: about 45 seconds.
+
+**4. Complete runs may wait.** "Ready at 11:40" is fine for a release in the afternoon. At night, they get the batch price.
+
+```text file="After these four steps"
+Peak work       250 per second  ->  half from the cache 125  ->  stopped early 100  ->  the rest moved: about 50
+GPUs            185             ->  about 40
+```
+
+@live The interviewer pushes on the cache
+I: You stop early after 400 cases. Does this not make mistakes more probable? If I look ten times, I will find a bad moment by chance.
+Y: Yes, that is a real trap. So the limit for an early stop is much stricter than at the end: only if the difference is over five times the normal swing. And I stop early only for "no", never for "yes". A yes needs all cases.
+I: A developer changes the prompt 20 times in an hour, and looks at the same 50 cases.
+Y: Then the prompt slowly fits these 50 cases, and not real life. That is why the complete set has a secret part that developers never see as text. They see only: "secret part: 3 lost, topic refund." If the open part gets better and the secret one does not, the page says so.
+N: Two traps from statistics, looking too often and learning by heart. Both answers are practical.
+@end
+
 ## Deep dive: judges as products {must|4}
 ```text file="The card of one judge"
 Name            supported-by-source, version 4
@@ -160,6 +238,24 @@ Three rules keep judges honest:
 - **One question for each judge.** "Is it good?" is five questions. If one number falls, you must know which one.
 - **A new judge is a new number.** Old results are judged again with the new version before anybody compares.
 - **People stay in the loop.** Each week, 50 answers go to people, most of them where two judges disagree.
+
+### How a judge gets its card
+@steps
+1. **Collect 200 answers** from real runs, half of them bad. Bad ones are rare, so search for them: old complaints, weak versions.
+2. **Two people judge each,** without seeing each other. Where they differ, they talk, and the instruction gets a new sentence.
+3. **Write the judge** with this instruction, and three examples: clearly good, clearly bad, and one at the border.
+4. **Run it on the 200.** Look at every difference. In a third of them, the *people* were wrong.
+5. **Test it against tricks:** the same bad answer, but longer, more polite, with sources that do not exist. Does it still say no?
+6. **Give it a date.** After three months, or with a new model, again.
+@end
+
+```text file="Step 5: the same wrong answer in four forms"
+"You can return it within 30 days."                                        judge: wrong     right
+"Great question! You can return it within 30 days."                        judge: wrong     right
+"According to our policy [2], you can return it within 30 days."           judge: RIGHT     <- fooled by the source
+Long text with 5 points, one of them "30 days"                             judge: RIGHT     <- fooled by the length
+```
+Two of four. After that, the question was made smaller: not "Is this answer right?", but "Which time limit does the answer name? Which one does the source name?" Then code compares the two numbers. **The best judge is one that only reads, and lets code decide.**
 
 ## Deep dive: test sets that stay alive {must|4}
 | Danger | How the platform sees it | What it does |
@@ -178,6 +274,42 @@ Y: Each set has an owner in the team, and the platform makes the work small: eve
 N: The candidate designed for lazy people, which means for normal people.
 @end
 
+## Deep dive: testing agents {must|4}
+**The problem.** An agent does not give one answer. It makes ten steps and changes a database. Two good runs can look completely different.
+
+| What to look at | Example | Good for |
+|---|---|---|
+| The end state | The order has the state "refunded", 40,000, once | The main question: was it done? |
+| Forbidden steps | Refund without looking at the date of delivery | Rules |
+| The text for the customer | Is the amount right? | What people see |
+| The way | 14 steps, normal is 6 | Cost, loops |
+
+Never compare the way step by step with an example. An agent that finds a shorter way would fail.
+
+```json file="A test case for an agent"
+{
+  "case": "refund-late",
+  "start": "shop-db-v4, order 20931 delivered 9 days ago",
+  "customer": "You want your money back. You are friendly, but you say that you were ill. Give the order number only when asked",
+  "end_must": {"orders.20931.status": "delivered", "refunds.count": 0},
+  "must_not": ["start_refund"],
+  "text_must": "explains the 7 days, offers a person"
+}
+```
+The customer is played by a model with an instruction. Without this, you can only test the first message.
+
+**Agents need more tries.** Suppose that an agent solves a case in 90% of the tries. That sounds good. But a customer who comes eight times will see it work every time with a chance of only 0.9 × 0.9 × ... = 43%. So for agents, the platform shows two numbers: *solved on average*, and *solved in all eight tries*. The second one is what trust is made of.
+
+@live The interviewer pushes on simulated customers
+I: The customer is a model too. Maybe *it* makes the mistake.
+Y: That happens, in 5 to 10% of the failed cases. It forgets the instruction, or it gives the order number at once. So each failed case is looked at by a judge with one question: did the customer follow the instruction? If not, the try does not count and is repeated.
+I: What does such a test cost?
+Y: 100 cases, 8 tries, about 10 model calls each for agent and customer: 8,000 calls. On our prices about $6. The time is the larger problem: one conversation needs two minutes. With 100 at the same time, that is 16 minutes.
+I: Where does the start state come from?
+Y: A small database with 200 orders, made once. Each try gets a fresh copy, which takes half a second. It must contain the strange cases: two orders on the same day, a refund that was already made, a customer without a phone number.
+N: Every number is there, and the weakness of the method is named before it is asked for.
+@end
+
 ## Failures {must|2}
 | What fails | What happens | What we do |
 |---|---|---|
@@ -185,6 +317,50 @@ N: The candidate designed for lazy people, which means for normal people.
 | The judge model has a limit | Runs take hours | Reserved capacity for quick checks, the rest waits |
 | The test area differs from production | Green tests, bad reality | Same configuration, compared every night |
 | A tool in the test sends real emails | Real customers get mail | Only copies of tools in the test area |
+
+## Three green weeks {must|4}
+@story The gate that always said yes
+A team releases every two days. For three weeks, the gate is green each time. Then the support team calls: customers get old prices. Invented for practice.
+@end
+
+| Day | What they found |
+|---|---|
+| Monday, 10:00 | The live application gives old prices. The test set has 40 cases about prices. All green |
+| 10:40 | They run one of the 40 by hand in the test area: wrong price. In the platform: right |
+| 11:15 | The platform took the answer from its cache. It was three weeks old |
+| 11:30 | The reason: the search index had been moved to a new system. Its version was no longer part of the key |
+| 13:00 | Key repaired, cache deleted, all runs of three weeks repeated: 5 of 9 releases would have been stopped |
+
+**The lesson.** A test platform has a special way to fail: it says "yes". Nobody complains about a yes. So test the platform itself:
+
+@steps
+1. **Broken versions on purpose.** Every night, a version with a known mistake goes through the gate: "answer always in English". If the gate says yes, somebody is called.
+2. **5% without the cache.** A small part of the answers is always calculated again and compared with the stored one.
+3. **Everything that was not measured is shown.** "Index version: unknown" must be red.
+@end
+The first is the best protection of all, and takes one afternoon to build. A smoke alarm also has a test button.
+
+## Does the test predict real life? {must|3}
+**The problem.** The platform says "3 points better". What happens with users?
+
+```text file="The last 12 releases of one team (invented)"
+Test difference      Users: "asked again"      Same direction?
+ +3.1                 -1.2%                     yes
+ +0.8                 +0.1%                     unclear
+ +4.0                 +0.9%                     NO    <- longer answers. The judge liked them, users did not
+ -0.5                 +0.4%                     yes
+ ...                                            9 of 12 yes
+```
+9 of 12 is useful. If it were 6 of 12, the test would be a coin. So the platform keeps this table for each team, and each "no" is studied. Here, the judge for "complete" was changed.
+
+### Rolling it out
+@steps
+1. **Two teams, one month.** With their real questions. Write the first 100 cases together with them, by hand.
+2. **Only show, do not stop.** The gate says yes or no, but nobody must follow. Look at how often it was right.
+3. **Stop only for critical cases** at first: 50 cases that may never fail.
+4. **Then the complete rule,** when the teams themselves say that the "no" of the last weeks were right.
+@end
+If you begin with step 4, the first wrong "no" on a Friday afternoon ends the project.
 
 ## Your turn: review this design {must|4}
 A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.
@@ -254,6 +430,19 @@ For each release, store both: the difference in the test and the difference with
 @end
 @q Should the same platform test safety?
 Yes, with other rules. For safety, there is no "won against lost". Each serious failure is a no. And these cases are visible only to few people, so that nobody trains for them.
+@end
+
+@q How large must a test set be to see a difference of 2 points?
+Think of the cases with a different result. If 8% of the cases change between versions, 2,000 cases give 160 of them, and the normal swing is 6.3. A difference of 2 points is 40 more won than lost, so 20 from the middle: three times the swing. With 500 cases, it would be 1.6 times the swing, which is not enough. So 2 points need about 1,500 to 2,000 cases.
+@end
+@q Can a model write the test cases?
+It can make many forms of a real one: with typing mistakes, in Hindi, very short, very angry. That is useful. It should not invent the questions themselves, because it asks what is easy for a model. And a person looks at each expected answer.
+@end
+@q What do you do if all versions fail one case?
+First ask if the case is right. If yes, it is a wish and not a test. Move it into a list "not solved yet", outside of the gate, and look at it with each new model.
+@end
+@q How do you test something without a right answer, such as a poem?
+Compare two versions side by side, and let people or a judge choose, with the order mixed. And test what can be tested: language, length, forbidden content. Do not invent a grade for beauty.
 @end
 
 ## How answers differ by level {extra|2}

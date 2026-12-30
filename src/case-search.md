@@ -70,6 +70,14 @@ N: The candidate measures the risk by what the system can do. That is mature.
 @end
 
 ## Requirements {must|3}
+### What to ask
+1. All questions, or a field such as health or shopping?
+2. Do we have an own search index?
+3. How fast: like a search engine, or may the user wait?
+4. How new must the facts be? News of the last hour?
+5. What is worse: no answer, or a wrong one?
+
+### Targets, and what each one decides
 | Requirement | Target | What it decides |
 |---|---|---|
 | First words | 1.5 s at the median, 3 s at p95 | One round of search, a small model for steps |
@@ -104,6 +112,19 @@ col: a|Answer|with numbers|r|Writes only from the paragraphs.|-|-|- ;; c|Check|e
 edge: q>s, q>l, s>p, l>r, p>r, r>a, a>c
 @end
 
+### Which technology, and why
+| Part | Reasonable choice | Why | Change it when |
+|---|---|---|---|
+| Understand | A small model with a fixed format | 150 ms, clear fields | - |
+| Search | Two bought providers behind one own interface | One may fail or raise its price | Own index, see below |
+| Page store | File storage for texts, a fast key store for "address -> text, date, hash" | Most popular pages are read again and again | - |
+| Loading pages | Workers with a normal browser only for the 10% of pages that need it | A browser is 20 times slower than a simple request | - |
+| Fast search in paragraphs | In memory, for each question, no database | Only 700 paragraphs | - |
+| Ranking model | A small cross-encoder on GPU, 80 pairs in 60 ms | The most important step for quality | - |
+| Cache for searches | Redis with an end time by kind | 40% of the queries come again | - |
+
+"In memory, for each question" surprises many people. The paragraphs exist only for this one question. Building an index in a vector database for 700 pieces would take longer than comparing them all.
+
 ## One question, start to finish {must|4}
 A user has asked about trains from Mumbai to Pune. Now they write: "And how long with the new expressway?"
 
@@ -131,6 +152,29 @@ The road operator says 30 minutes [5], and a newspaper measured 25 [2].
 On weekends, traffic can take these minutes back.    (not found in the sources)
 ```
 Line three shows the disagreement openly. Line four is probably true. But no source says it, and the user can see that.
+
+### Where the time goes
+```text file="The first words after 1.5 seconds"
+0 ms      question arrives
+150       understood, two queries                       at the same time: is it dangerous? is it in the cache?
+450       search results                                 -> 5 titles on the screen at 650
+650       pages: 26 from the store in 20 ms, 4 loaded, limit 200 ms
+750       15 paragraphs chosen
+800       prompt is ready, 8,000 tokens
+1,200     first token without a queue
+1,500     first token at normal load
+```
+Three things run at the same time to make this possible: the safety check starts with the question and not after it. The pages are loaded while the ranking model already works on those that came first. And the start of the prompt, the instructions with 1,500 tokens, is always in the cache.
+
+### Edge cases on this path
+| Case | What happens |
+|---|---|
+| "What is 15% of 80?" | No search at all. The small model says: "no search needed" |
+| "Open YouTube" | The user wants a page and not an answer. Show the link |
+| The name fits many people | Show two or three with one line each and ask |
+| The page is behind a paywall | Use only what is free, and mark the source |
+| The question is in Tamil, good pages are in English | Search in both languages, answer in Tamil, sources with their language |
+| A page is a PDF with 300 pages | Only the text around the words that were found |
 
 ## Deep dive: from 60 pages to 15 paragraphs {must|5}
 **The problem.** The model must read as little as possible, and the right paragraph must be there.
@@ -162,6 +206,19 @@ Y: If it chooses fast by mistake, the ranking model gives low values for all par
 N: Two ways, a signal to change between them, and control for the user. The long way is the research agent, case 19.
 @end
 
+### One ranking, with names
+The question: "Can I take a power bank in the cabin of an Indian flight?"
+
+| Paragraph | Meaning | Trust | Date | Result |
+|---|---|---|---|---|
+| Authority for air security, rules for batteries | 0.93 | 1.0 | 2026-08 | **1** |
+| Airline, page about hand luggage | 0.91 | 0.8 | 2026-10 | **2** |
+| Travel blog, "10 things for your flight" | 0.95 | 0.3 | 2022-05 | 9 |
+| Shop that sells power banks | 0.90 | 0.1 | 2026-11 | out |
+| Newspaper about a new rule | 0.84 | 0.8 | 2026-09 | **3** |
+
+If you only sort by meaning, the blog from 2022 wins, because it uses exactly the words of the question. The rule may have changed twice since then. So the value is: meaning × (part for trust) × (part for age), and *how much age counts depends on the question*. For rules and prices, a lot. For history, nothing.
+
 ## Deep dive: does the source say it? {must|5}
 **Three kinds of wrong sources.** You must know them, because they need different protection.
 
@@ -189,6 +246,45 @@ Y: That is a real question of law and business, not only of technology. We follo
 N: Knowing that a design has a part that is not technical, and naming it calmly, is a sign of a senior person.
 @end
 
+## Deep dive: fresh facts and old caches {must|4}
+**The problem.** A cache saves money, and makes answers old. Which answers may be how old?
+
+The small model gives each question one of five kinds:
+
+| Kind | Example | Search result may be | Page may be |
+|---|---|---|---|
+| Live | "Score now?" | 0 seconds, live data | - |
+| News | "What did the minister say today?" | 1 minute | 10 minutes |
+| Changes often | "Price of a train ticket to Goa" | 1 hour | 1 day |
+| Changes seldom | "Opening times of the museum" | 1 day | 7 days |
+| Fixed | "When was the Taj Mahal built?" | 7 days | 30 days |
+
+```text file="What the cache saves, by kind"
+Kind             Share of questions     Found in the cache     Saved searches
+Live, news             15%                     25%                  4%
+Changes often          25%                     35%                  9%
+Changes seldom         30%                     45%                 13%
+Fixed                  30%                     48%                 14%
+Together                                                           40%   = $120,000 a day
+```
+
+**Pages** are kept in an own store. How do we know that a page is new? We ask the server: "Has it changed since Monday?" Many answer with a short "no", which costs almost nothing. For the most used pages, we learn a rhythm: this newspaper page changes every 20 minutes, this law page every two years.
+
+```text file="How much must we read again?"
+500 million pages, on average every 30 days          = 193 per second
+200,000 start pages of news sites, every 10 minutes  = 333 per second
+Text: 500 million x 10 KB                            = 5 TB. Small
+```
+So the news pages, 0.04% of all, are most of the work. That is where the freshness comes from.
+
+@live The interviewer pushes on wrong kinds
+I: "How old is the president of X?" Which kind?
+Y: It looks fixed, but it is not. There can be an election. The small model sees a role and not a name, so it takes "changes seldom", and the date of the newest page is checked. The general rule: if a question contains a role, a price, a "best" or a "still", it is not fixed.
+I: Something happens, and a fixed page is suddenly wrong. A famous person dies.
+Y: Then many people ask about this person within minutes. A jump in questions about one name, ten times the normal, is a signal. For this name, all caches are off for one day. So the users themselves tell me what is new.
+N: Using the traffic as a news sensor is an idea from real search engines.
+@end
+
 ## Deep dive: buy the search or build it? {must|3}
 | | Bought search | Own index |
 |---|---|---|
@@ -203,6 +299,30 @@ Own index of 5 billion pages: machines, crawling, 30 people   = perhaps $40 mill
 ```
 **Choice:** start with bought search and store each page that we load. After one year, we own the pages that people really need. Then an own index for these, and bought search for the rest.
 
+## Deep dive: when one search is not enough {must|3}
+```text file="How the system decides"
+"Capital of Kenya?"                                         no search, or one
+"Is the metro in Pune open on Sunday?"                      one round
+"Which of the five best phones has the longest battery?"    a plan with several rounds
+"Best strategy for my retirement?"                          a question back, then the research agent
+```
+The second round has a clear signal. After the ranking, look at the best value:
+
+| Best value of the ranking model | What it means | What happens |
+|---|---|---|
+| Over 0.8 | A paragraph answers the question | Write |
+| 0.5 to 0.8 | Something near | Write, and say what is missing |
+| Under 0.5 | Nothing found | One more search with other words, 700 ms more |
+| Still under 0.5 | The web has no good answer | Say it, and show the three nearest pages |
+
+```text file="One second round that helped"
+Question      "Why does my dishwasher show E24?"
+Round 1       "dishwasher shows E24"          best 0.42: shops, a forum for another brand
+Rewrite       The brand is missing. In the conversation before: "my new Bosch"
+Round 2       "Bosch dishwasher error E24"    best 0.94: page of the producer
+```
+The best rewrite does not add clever words. It adds what the user already said *before*.
+
 ## Failures {must|2}
 | What fails | What happens | What we do |
 |---|---|---|
@@ -210,6 +330,44 @@ Own index of 5 billion pages: machines, crawling, 30 people   = perhaps $40 mill
 | One slow website | Would block the answer | 400 ms limit, continue without it |
 | Nothing good found | The model wants to answer from memory | Say "I found nothing reliable" and show the nearest pages |
 | Peak after big news | Many same questions about fresh facts | Share one answer for 60 seconds |
+
+## One big news evening, minute by minute {must|3}
+@story An earthquake
+At 21:10, there is an earthquake near a large city. Everybody asks. Normal at this time: 1,000 questions per second. The numbers are made for practice.
+@end
+
+| Time | Questions/s | What happens | What the system does |
+|---|---|---|---|
+| 21:12 | 1,300 | Questions with the city's name: 40 times the normal | Name is marked "new". Caches for it are off |
+| 21:14 | 2,200 | GPUs can do 1,430 at most | Same questions are put together: "earthquake in X" is asked 900 times per second, in 200 forms |
+| 21:15 | 3,000 | 1,700 of them about the earthquake | One answer for each form, kept for 60 seconds. 1,700 become about 4 per second |
+| 21:15 | - | The other 1,300 are under the limit | Normal answers |
+| 21:20 | 3,000 | Pages say 5, 20 and 100 injured | The answer says: "The numbers differ and change by the minute", with time and source for each |
+| 21:25 | - | A false video with 2 million views | Only official sites and three known agencies are allowed for this topic |
+| 23:00 | 1,600 | Quiet | Back to normal, step by step |
+
+```text file="Why one answer for many people is right here"
+Each user alone:   1,700 per second x 8,000 tokens         more than all GPUs
+Together:          200 forms / 60 seconds = 3.3 answers per second
+And: all get the same facts at the same time. With 1,700 own answers, people would see different numbers
+```
+For the last line, the first reason was cost. The better reason is that in an emergency, different answers cause fear.
+
+**What such an evening needs before it happens:** a list of topics that switch automatically to "only trusted sources" (disasters, elections, health), and a person on duty who can add one.
+
+## How do you know that it is good? {must|3}
+| Number | How | Target |
+|---|---|---|
+| Supported sentences | The check, plus 200 answers judged by people each week | 95% |
+| Important points are there | 1,000 questions with a list of points from experts | 80% |
+| Fresh | 100 questions each day whose answer changed yesterday | 90% |
+| Time | First words, p95 | 3 s |
+| Asked again within one minute | From the traffic | Under 12% |
+
+The "fresh" test makes itself. Every night, a program looks for facts that changed, such as results, prices and new office holders, and writes the questions for the next day. A fixed test set cannot test freshness, because it gets old itself.
+
+### Rolling it out
+Start with questions of the kind "fixed" and "changes seldom", where mistakes are rare. For health, money and law, show at first only sources and no answer. News comes last. And keep the normal list of links below the answer all the time: the user always has a way out.
 
 ## Your turn: review this design {must|4}
 A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.
@@ -279,6 +437,19 @@ That is a product decision. Technically: ads must never go into the prompt, or t
 @end
 @q How does this differ from the research agent?
 Time and depth. This system has 6 seconds and one round. The [research agent](#case-research) has 10 minutes, makes a plan, and reads 100 pages.
+@end
+
+@q How do you stop websites that write only for AI systems?
+They show signs: thousands of pages with the same form, new address, no links from known sites, a text that answers exactly every possible question. A value for trust for each site, updated each week, with these signs. And at most three paragraphs from one owner, not only from one address, because one owner can have 500 addresses.
+@end
+@q A person asks us to remove a wrong answer about them.
+Take it seriously and quickly. The answer comes from pages, so find which one. Block this page for this name, delete stored answers, and tell the person that the original must be corrected at its source. For questions about private persons, the system should be careful in general: no address, no guesses.
+@end
+@q Could the answer model be smaller?
+Test it with the check for supported sentences. With 15 good paragraphs, a model of 8B is often almost as good, because it only has to read and write and needs no own knowledge. In our cost table, this saves 0.15 of 1.2 cents. Search is still the larger part.
+@end
+@q How do you keep the conversation?
+As in [case 3](#case-chat), but the paragraphs of the old question are not sent again. Only question, answer and source titles stay. For a new question, a new search is almost always better than old paragraphs.
 @end
 
 ## How answers differ by level {extra|2}

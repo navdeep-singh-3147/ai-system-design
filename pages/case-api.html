@@ -14,6 +14,15 @@
 <div class="say"><h4>Say it in the interview</h4><p>"The size of an LLM request is only known at the end. So we reserve before and correct after. A gateway checks the key, the limits in tokens and the money. Then the request goes into a fair queue, where each customer has their own row, so one large customer cannot push the others away. The model servers write one event for each request to a log, and billing counts each id once. A second count checks the first one every hour. If the counters fail, we let requests in with a rough limit, because a closed API is worse than some free tokens."</p></div>
 <h2>3. Requirements</h2>
 <div class="lvl must">Must know<span>about 3 min to say</span></div>
+<h3>What to ask</h3>
+<ol>
+<li>Do the model servers exist, or are they part of the question?</li>
+<li>What are the largest and the smallest customers?</li>
+<li>Do customers pay before or after?</li>
+<li>Is there a promise in the contract, for example 99.9% or a fixed speed?</li>
+<li>One region or several?</li>
+</ol>
+<h3>Targets, and what each one decides</h3>
 <table class="stack">
 <thead>
 <tr>
@@ -66,6 +75,70 @@ Events: about 400 million a day x 300 bytes = 120 GB a day</code></pre>
 <h2>5. Architecture</h2>
 <div class="lvl must">Must know<span>about 5 min to say</span></div>
 <figure class="ix flow"><div class="fs"><svg viewBox="0 0 809 154" style="width:809px" role="img" aria-label="The way of a request, and the way of the money. Click a box."><defs><marker id="mkcaseapi1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M84.0 61.0H113.0" marker-end="url(#mkcaseapi1)"/><path class="ed" d="M240.6 61.0C255.1 61.0 255.1 27.5 269.6 27.5" marker-end="url(#mkcaseapi1)"/><path class="ed" d="M333.9 120.0V138.0H177.3V89.5" marker-end="url(#mkcaseapi1)"/><path class="ed" d="M397.2 27.5C411.7 27.5 411.7 61.0 426.2 61.0" marker-end="url(#mkcaseapi1)"/><path class="ed" d="M546.2 61.0H575.2" marker-end="url(#mkcaseapi1)"/><path class="ed" d="M667.2 61.0C681.7 61.0 681.7 27.5 696.2 27.5" marker-end="url(#mkcaseapi1)"/><path class="ed" d="M667.2 61.0C681.7 61.0 681.7 94.5 696.2 94.5" marker-end="url(#mkcaseapi1)"/><g class="nd n-bx" data-t="Customer" data-d="100,000 customers, from one call a day to 1,000 per second." data-w="-" data-o="-" data-x="-"><rect x="2.0" y="35.5" width="80.0" height="51" rx="9"/><text class="nt" x="42.0" y="57.5" text-anchor="middle">Customer</text><text class="ns" x="42.0" y="72.5" text-anchor="middle">key</text></g><g class="nd n-b" data-t="Gateway" data-d="Knows keys and limits from memory. Counts tokens. Holds the stream." data-w="10 ms, no state." data-o="A check in the model server." data-x="Full servers would have to say no."><rect x="116.0" y="35.5" width="122.6" height="51" rx="9"/><text class="nt" x="177.3" y="57.5" text-anchor="middle">Gateway</text><text class="ns" x="177.3" y="72.5" text-anchor="middle">key, limits, money</text></g><g class="nd n-r" data-t="Fair queue" data-d="Takes the next one from the customer who got the least." data-w="One large customer cannot push away others." data-o="First come, first served." data-x="5,000 requests of one customer before yours."><rect x="272.6" y="2.0" width="122.6" height="51" rx="9"/><text class="nt" x="333.9" y="24.0" text-anchor="middle">Fair queue</text><text class="ns" x="333.9" y="39.0" text-anchor="middle">a row per customer</text></g><g class="nd n-a" data-t="Counters" data-d="Gives packages to the gateways." data-w="Few calls." data-o="Ask for each request." data-x="10,000 calls per second for nothing."><rect x="272.6" y="69.0" width="122.6" height="51" rx="9"/><text class="nt" x="333.9" y="91.0" text-anchor="middle">Counters</text><text class="ns" x="333.9" y="106.0" text-anchor="middle">Redis, by customer</text></g><g class="nd n-t" data-t="Model servers" data-d="Make tokens. Write one event at the end." data-w="They know the exact number." data-o="The gateway counts." data-x="A broken connection makes it wrong."><rect x="429.2" y="35.5" width="115.0" height="51" rx="9"/><text class="nt" x="486.7" y="57.5" text-anchor="middle">Model servers</text><text class="ns" x="486.7" y="72.5" text-anchor="middle">case 1</text></g><g class="nd n-a" data-t="Event log" data-d="Keeps all events for 7 days." data-w="Billing can be repeated." data-o="Write directly to the database." data-x="A slow database slows the API."><rect x="578.2" y="35.5" width="87.0" height="51" rx="9"/><text class="nt" x="621.7" y="57.5" text-anchor="middle">Event log</text><text class="ns" x="621.7" y="72.5" text-anchor="middle">Kafka</text></g><g class="nd n-b" data-t="Billing" data-d="Adds up per customer, price and hour." data-w="-" data-o="-" data-x="-"><rect x="699.2" y="2.0" width="108.0" height="51" rx="9"/><text class="nt" x="753.2" y="24.0" text-anchor="middle">Billing</text><text class="ns" x="753.2" y="39.0" text-anchor="middle">each id once</text></g><g class="nd n-r" data-t="Second count" data-d="Compares with the model servers." data-w="Finds mistakes on the same day." data-o="Trust one way." data-x="The customer finds it first."><rect x="699.2" y="69.0" width="108.0" height="51" rx="9"/><text class="nt" x="753.2" y="91.0" text-anchor="middle">Second count</text><text class="ns" x="753.2" y="106.0" text-anchor="middle">every hour</text></g></svg></div><figcaption>The way of a request, and the way of the money. Click a box.</figcaption></figure>
+<h3>Which technology, and why</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Part</th>
+<th>Reasonable choice</th>
+<th>Why</th>
+<th>Change it when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Gateway</td>
+<td>An own service in Go or Rust, or Envoy with own parts</td>
+<td>111,000 open streams, own rules for tokens</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Customers, keys, plans</td>
+<td>PostgreSQL, copied into the memory of each gateway</td>
+<td>Small, seldom changed</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Counters</td>
+<td>Redis, divided by customer</td>
+<td>Fast, one step for "check and take"</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Fair queue</td>
+<td>In the memory of the router, for each model</td>
+<td>Must decide in 1 ms</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Events</td>
+<td>Kafka, three copies</td>
+<td>Can be read again when billing had a mistake</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Bills</td>
+<td>A job that adds up, results in PostgreSQL</td>
+<td>Exact, can be repeated</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Numbers for customers</td>
+<td>A column store</td>
+<td>"My tokens per hour and key for 90 days"</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<h3>What is stored</h3>
+<pre data-lang="text" data-file="Six small tables, and one large one"><code>customer     id, name, plan, state (active | blocked), country
+key          hash of the key, customer, name, limits, last_used       never the key itself
+plan         tokens per minute for each model, requests, weight, price table
+price        model, valid_from, input, cached input, output           never changed, only new rows
+bill         customer, month, lines, state (open | closed)
+fault        time, model, what happened, which requests are free
+event        one row per request, 400 million a day</code></pre>
+<p>"Never the key itself": the customer sees the key once, when it is made. We keep only a hash. If our database is stolen, nobody can use the keys.</p>
 <h2>6. One request, start to finish</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <p>The customer "Arun Travel" has 1 million tokens per minute.</p>
@@ -84,6 +157,42 @@ Events: about 400 million a day x 300 bytes = 120 GB a day</code></pre>
   "price_table": "2026-12"
 }</code></pre>
 <p><strong>Why <code>price_table</code>?</strong> Prices change. A bill that is calculated again in March must use the prices of December.</p>
+<h3>Edge cases on this path</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Case</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The customer uses the same <code>Idempotency-Key</code> twice</td>
+<td>The second request joins the first. One answer, one bill</td>
+</tr>
+<tr>
+<td>The input alone is larger than the limit per minute</td>
+<td>Clear error: "This request can never pass. Your limit is 100,000, the request has 140,000"</td>
+</tr>
+<tr>
+<td><code>max_tokens</code> is not set</td>
+<td>We use the customer's normal length for the reservation, and the model's maximum as the real end</td>
+</tr>
+<tr>
+<td>The balance reaches <button type="button" class="tm" data-n="ZeRO / FSDP" data-x="The copies of a model in training divide the memory that they need, and do not all store the same.">zero</button> during an answer</td>
+<td>The answer is finished. New requests get "payment needed"</td>
+</tr>
+<tr>
+<td>A key is deleted</td>
+<td>It works for up to 60 seconds more, because gateways ask for changes once a minute. This is written in the documentation</td>
+</tr>
+<tr>
+<td>The answer was blocked by the safety check</td>
+<td>Input is paid, the blocked part of the output is not. The rule is public</td>
+</tr>
+</tbody>
+</table>
+<p>The second case is a typical mistake: "429, try again in 60 seconds" would be a lie, and the customer's program would try forever.</p>
 <h2>7. Deep dive: limits when the size is unknown</h2>
 <div class="lvl must">Must know<span>about 5 min to say</span></div>
 <p><strong>The problem.</strong> The request says <code>max_tokens: 4000</code>. Most answers have 300 tokens.</p>
@@ -127,7 +236,25 @@ And: a customer goes to only 5 of the 50 gateways -&gt; at most 5 x 20,000 = 10%
   }
 }</code></pre>
 <div class="live"><h4>The interviewer pushes on limits</h4><div class="tn i"><b>Interviewer</b><p>The customer retries at once, a thousand times per second.</p></div><div class="tn y"><b>You</b><p>A "no" costs us 1 ms and no GPU, so we survive. But I also slow down such a key: after 100 refused requests in 10 seconds, the answer comes after one second. And our client library waits by itself, with a random part, as on the page about <a href="#queues-failures">retries</a>.</p></div><div class="tn i"><b>Interviewer</b><p>Why not simply a longer queue, and no limits?</p></div><div class="tn y"><b>You</b><p>Because a limit gives an answer at once: "wait 3 seconds". A long queue gives an answer after a minute, and by then the customer's own user has gone. We queue at most some seconds.</p></div><div class="tn n"><b>What just happened</b><p>"A fast no is better than a slow yes" is the idea. The candidate said it with an example.</p></div></div>
-<h2>8. Deep dive: fair when everything is full</h2>
+<h2>8. Deep dive: 111,000 open streams</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p><strong>The problem.</strong> A normal API answers in 50 ms and forgets. Here, a connection stays open for 11 seconds or more, and something is sent all the time.</p>
+<pre data-lang="text" data-file="One gateway of 50"><code>Open streams           111,000 / 50 = 2,220 for each. Easy: a server can hold 20,000
+Tokens                 3 million per second / 50 = 60,000 for each gateway
+If each token is sent alone       60,000 small packets per second, each with encryption
+If tokens are collected for 100 ms        2,220 streams x 10 = 22,000 per second, about 3 tokens in each</code></pre>
+<p>So the work of a gateway is not the number of streams. It is the number of small packets. Collecting for 100 ms makes it three times cheaper, and nobody can see the difference.</p>
+<p><strong>Releases.</strong> A new version of the gateway comes twice a week. If you stop a server, 2,220 customers lose their answer in the middle.</p>
+<ol class="walk">
+<li>The server says to the load balancer: "Send me nothing new."</li>
+<li>It finishes the open streams. After 30 seconds, 95% are done.</li>
+<li>Some need minutes. It waits up to 10 minutes for them.</li>
+<li>The rest is moved: the answer has numbers, so the client can continue on another gateway from token 5,120.</li>
+<li>Five gateways at the same time. All 50 need about two hours.</li>
+</ol>
+<p><strong>Slow customers.</strong> A customer's server reads only 5 tokens per second. The model writes 27. The gateway must keep the rest in memory. With a limit of 1 MB for each stream, and then? The model must <em>not</em> wait, because a waiting stream blocks memory on the GPU. So the answer goes into the buffer to its end, and the slow customer reads it from there.</p>
+<div class="live"><h4>The interviewer pushes on the gateway</h4><div class="tn i"><b>Interviewer</b><p>One gateway crashes. What is lost?</p></div><div class="tn y"><b>You</b><p>2,220 connections. The model servers continue to write into the buffer for 30 seconds. Our client library connects again by itself, with the number of the last token, and gets the rest. Customers without our library see an error and must send again. With an <code>Idempotency-Key</code>, they get the same answer and pay once.</p></div><div class="tn i"><b>Interviewer</b><p>And the reservations that this gateway had counted locally?</p></div><div class="tn y"><b>You</b><p>They are lost. The customer has a little more than the limit for up to a minute. That is why limits may be inexact and bills may not. The bill comes from the model servers, so it does not care about the gateway.</p></div><div class="tn n"><b>What just happened</b><p>A crash was followed through all three systems: stream, limit, bill. The separation from the start of the design pays off.</p></div></div>
+<h2>9. Deep dive: fair when everything is full</h2>
 <div class="lvl must">Must know<span>about 5 min to say</span></div>
 <p><strong>The problem.</strong> Capacity: 100 units. Customer A sends 500, B sends 10, C sends 5.</p>
 <pre data-lang="text" data-file="Two ways to share"><code>First come, first served:  A gets 97, B gets 2, C gets 1.   B and C are slow because of A
@@ -160,7 +287,26 @@ A row for each customer:   C gets 5, B gets 10, A gets 85.  B and C do not feel 
 </tbody>
 </table>
 <div class="live"><h4>The interviewer pushes on reserved capacity</h4><div class="tn i"><b>Interviewer</b><p>A reserved customer uses only 30% of their share at night. Do you leave the GPUs empty?</p></div><div class="tn y"><b>You</b><p>No. Batch work uses them, because batch can be stopped at any time. When the customer comes back, the batch requests are stopped within a second or two and go back to their queue. Batch customers paid half for exactly this.</p></div><div class="tn i"><b>Interviewer</b><p>How much do you oversell?</p></div><div class="tn y"><b>You</b><p>I look at the history: the sum of all limits is maybe ten times our capacity, but the real peak of all together was 65%. As long as this holds, it works. The danger is something that hits everybody at the same time, like Monday morning, or a big news day. So there is an order for bad days: first batch waits, then free customers, then smaller answers for the free ones. Paying customers are last.</p></div><div class="tn n"><b>What just happened</b><p>The overselling is described honestly, with its danger and with a plan.</p></div></div>
-<h2>9. Deep dive: every cent right</h2>
+<h2>10. Deep dive: selling the empty hours</h2>
+<div class="lvl must">Must know<span>about 3 min to say</span></div>
+<p><strong>The problem.</strong> The GPUs are built for the peak at 15:00. At 4:00, only 40% of that load is there. They cost the same.</p>
+<pre data-lang="text" data-file="What is free?"><code>Built for the peak            1,847 replicas, at 70% use 1,293 busy
+At night                      40% of the peak load = 517 busy
+Free, if we keep 10% as reserve      1,847 x 0.9 - 517 = 1,145 replicas for about 8 hours</code></pre>
+<p>That is $3 a second for doing nothing. So we sell it for half the price: the <strong>batch API</strong>.</p>
+<pre data-lang="text" data-file="How it works for the customer"><code>POST /batches   {file with 200,000 requests}      -&gt; "b-551, ready within 24 hours, half the price"
+GET  /batches/b-551                               -&gt; 142,000 ready, 58,000 waiting, 31 with errors
+result          one file, each line with the customer's own id</code></pre>
+<ol class="walk">
+<li>The file is checked completely <em>at the start</em>. A mistake in line 180,000 must be found now, not after 20 hours.</li>
+<li>It is cut into pieces of 1,000 requests. Each piece is a job with a state.</li>
+<li>Batch requests go to a model server only when the normal queue is empty. If normal ones come, a batch request is stopped and put back.</li>
+<li>Requests with the same beginning are sorted together. So the prompt cache works very well, often over 80%.</li>
+<li>After 20 hours, what is left gets a higher priority. The promise is 24.</li>
+</ol>
+<p>Step 4 is a nice detail: with normal traffic, we must take what comes. With a batch, we can choose the order. That alone can save a third of the reading.</p>
+<div class="live"><h4>The interviewer pushes on batch</h4><div class="tn i"><b>Interviewer</b><p>A batch request is stopped five times, because normal ones come. It never finishes.</p></div><div class="tn y"><b>You</b><p>What was written so far is kept: the prompt plus 180 tokens. The next time, it continues there. The reading must be done again, but not the writing. And after three stops, it gets a place that is not taken away.</p></div><div class="tn i"><b>Interviewer</b><p>All customers send batches at 23:00, more than one night can do.</p></div><div class="tn y"><b>You</b><p>The promise of 24 hours gives me two nights at the most. I count the accepted tokens. When the sum is higher than what is free in 20 hours, a new batch gets the honest answer: "ready within 48 hours, or tomorrow". Accepting everything and then breaking the promise is worse.</p></div><div class="tn n"><b>What just happened</b><p>The promise is protected at the entrance, not at the end.</p></div></div>
+<h2>11. Deep dive: every cent right</h2>
 <div class="lvl must">Must know<span>about 5 min to say</span></div>
 <p><strong>Where money gets lost.</strong> Think of each place where an event can be missing or double.</p>
 <table class="stack">
@@ -203,8 +349,54 @@ A row for each customer:   C gets 5, B gets 10, A gets 85.  B and C do not feel 
 Tokens written, in the events                            10,811,902,003
 Difference                                                   0.005%      fine (alarm above 0.1%)</code></pre>
 <p><strong>Limits and bills are separate.</strong> Limits must be fast and may be a little wrong. Bills must be exact and may be ten minutes late. If you use one system for both, you get either slow limits or wrong bills.</p>
-<div class="live"><h4>The interviewer pushes on prepaid money</h4><div class="tn i"><b>Interviewer</b><p>Customers pay before. One has $2 left and starts 1,000 requests at the same moment.</p></div><div class="tn y"><b>You</b><p>The same idea again: reserve money, not only tokens. Each request reserves its probable price. With 0.1 cent each, 1,000 requests are $1, fine. At <button type="button" class="tm" data-n="ZeRO / FSDP" data-x="The copies of a model in training divide the memory that they need, and do not all store the same.">zero</button>, new ones are refused. Running answers are finished, so the balance can go a little below zero. I limit that by limiting how many can run at the same time for small accounts.</p></div><div class="tn i"><b>Interviewer</b><p>The reservations of requests that crashed. They stay forever?</p></div><div class="tn y"><b>You</b><p>They have an end time, 10 minutes. After that, the money is free again. The event tells the truth later.</p></div><div class="tn n"><b>What just happened</b><p>The candidate uses one idea, "reserve and correct", for the third time. A design with few ideas is a good design.</p></div></div>
-<h2>10. Failures</h2>
+<div class="live"><h4>The interviewer pushes on prepaid money</h4><div class="tn i"><b>Interviewer</b><p>Customers pay before. One has $2 left and starts 1,000 requests at the same moment.</p></div><div class="tn y"><b>You</b><p>The same idea again: reserve money, not only tokens. Each request reserves its probable price. With 0.1 cent each, 1,000 requests are $1, fine. At zero, new ones are refused. Running answers are finished, so the balance can go a little below zero. I limit that by limiting how many can run at the same time for small accounts.</p></div><div class="tn i"><b>Interviewer</b><p>The reservations of requests that crashed. They stay forever?</p></div><div class="tn y"><b>You</b><p>They have an end time, 10 minutes. After that, the money is free again. The event tells the truth later.</p></div><div class="tn n"><b>What just happened</b><p>The candidate uses one idea, "reserve and correct", for the third time. A design with few ideas is a good design.</p></div></div>
+<section class="xtra"><h2>12. Deep dive: three regions</h2>
+<div class="lvl extra">Extra depth<span>about 4 min to say</span></div>
+<p><strong>The problem.</strong> Customers in India, Europe and the US. Some may only use servers in Europe, by law.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What</th>
+<th>One for all regions</th>
+<th>One for each region</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Customers, keys, plans</td>
+<td>Written in one place, copied to all in a second</td>
+<td></td>
+</tr>
+<tr>
+<td>Limits</td>
+<td></td>
+<td>Each region has a part of the limit</td>
+</tr>
+<tr>
+<td>Requests and texts</td>
+<td></td>
+<td>Never leave the region without permission</td>
+</tr>
+<tr>
+<td>Events</td>
+<td></td>
+<td>Local log, then one bill</td>
+</tr>
+<tr>
+<td>Models</td>
+<td>Same versions everywhere, or the customer sees differences</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><strong>How is a limit divided?</strong> The customer has 1 million tokens per minute and works mostly in India.</p>
+<pre data-lang="text" data-file="Every 10 seconds, the parts follow the use"><code>              India       Europe      US
+Start         333,000     333,000     333,000
+Use           310,000      20,000       5,000
+Next parts    700,000     200,000     100,000        by use, but everybody keeps at least 10%</code></pre>
+<p>Without the 10%, a customer who starts in the US would get "limit reached", although 95% of the limit is free.</p>
+<p><strong>When a region fails,</strong> its traffic goes to the next one. Only if there is room, and only for customers who may leave the region. So a European bank gets an error, and a shop in the US gets a slower answer. That must be written in the contract <em>before</em>, and the customer chooses.</p>
+</section><h2>13. Failures</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
@@ -242,7 +434,121 @@ Difference                                                   0.005%      fine (a
 </tr>
 </tbody>
 </table>
-<h2>11. Your turn: review this design</h2>
+<h2>14. One Monday morning, minute by minute</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<div class="story"><h4>Two problems at the same time</h4><p>At 9:00, a customer starts a new product and sends five times its normal traffic. At 9:07, one part of Redis fails. The numbers are invented.</p></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Time</th>
+<th>What happens</th>
+<th>What the system does</th>
+<th>What others feel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>9:00</td>
+<td>"ShopNow" jumps from 200 to 1,000 requests per second</td>
+<td>Its limit is 400. 600 get "429, wait 2 seconds"</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>9:01</td>
+<td>Its program does not wait and tries again at once: 4,000 per second</td>
+<td>After 100 refused in 10 seconds, the "no" comes after one second. Traffic falls to 1,500</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>9:03</td>
+<td>Our alarm: a large customer has 60% refused requests</td>
+<td>A person calls them</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>9:07</td>
+<td>Redis part 3 is gone: counters of 1/8 of the customers</td>
+<td>These customers get the rough local limit, twice the normal</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>9:08</td>
+<td>ShopNow is on part 3. Now it gets 800 through and not 400</td>
+<td>The <strong>fair queue</strong> holds it: its row gets longer, others are served first</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>9:10</td>
+<td>Our load is at 85%</td>
+<td>Batch work is stopped</td>
+<td>Batch is later</td>
+</tr>
+<tr>
+<td>9:15</td>
+<td>A copy of part 3 takes over, counters start at zero</td>
+<td>Exact limits again</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>9:40</td>
+<td>ShopNow gets a higher limit for one week, on reserved replicas</td>
+<td>-</td>
+<td>Nothing</td>
+</tr>
+</tbody>
+</table>
+<p>Look at 9:08. The first protection was gone, and the second one held. <strong>That is why there are two</strong>: limits at the door, and fair rows inside. If you have only the first, a small failure of a helper becomes a bad day for everybody.</p>
+<h3>A stolen key</h3>
+<pre data-lang="text" data-file="From the theft to the stop"><code>02:10   The key of "Arun Travel" is by accident in a public repository
+02:14   A program of an attacker finds it. (They search all the time. Four minutes is normal)
+02:14   Our own search finds it too: we know the form of our keys, and look at the same public places
+02:15   The key is blocked. A message to Arun: "Key 9f2 was public. We stopped it. Make a new one here"
+        Damage: one minute, about $4
+Without the search:
+02:14   Requests from 30 countries, up to Arun's limit
+09:00   Arun sees the bill: $11,000</code></pre>
+<p>Two more protections help if our search is too late: a limit in <em>money</em> per key and day that Arun can set, and an alarm for a new country together with ten times the normal use.</p>
+<h2>15. How do you know that it works?</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Number</th>
+<th>Target</th>
+<th>Why this one</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Extra time of the gateway, p99</td>
+<td>Under 10 ms</td>
+<td>It is added to everything</td>
+</tr>
+<tr>
+<td>"429" for customers <em>under</em> their limit</td>
+<td>0</td>
+<td>This is our mistake, not theirs</td>
+</tr>
+<tr>
+<td>Waiting time in the queue, for each customer</td>
+<td>Small ones under 100 ms, also at the peak</td>
+<td>Shows if "fair" is true</td>
+</tr>
+<tr>
+<td>Difference between the two counts</td>
+<td>Under 0.01%</td>
+<td>Money</td>
+</tr>
+<tr>
+<td>Share of the bill that support gives back</td>
+<td>Under 0.1%</td>
+<td>Shows unclear rules</td>
+</tr>
+</tbody>
+</table>
+<h3>Rolling out new limits</h3>
+<p>A wrong limit can stop a customer's business. So a new rule first runs as "only count": it writes down whom it <em>would</em> have refused. After a week, you look at the list. If a large, honest customer is on it, the rule is wrong.</p>
+<h2>16. Your turn: review this design</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <p>A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.</p>
 <pre data-lang="text" data-file="Design proposal: LLM API v1"><code> 1.  Each customer may send 60 requests per minute.
@@ -261,7 +567,7 @@ Difference                                                   0.005%      fine (a
 <details class="qa"><summary><span>Line 6: why are these two different needs?</span></summary><div><p>Limits must be fast, bills must be exact. <strong>One system for both does neither well.</strong></p></div></details>
 <details class="qa"><summary><span>Line 7: who pays for these tokens?</span></summary><div><p>Either the customer, who will complain, or we. Stop at once.</p></div></details>
 <details class="qa"><summary><span>Line 8: what does the customer&#x27;s program not know?</span></summary><div><p>Which limit, and how long to wait. So it tries again at once and makes it worse.</p></div></details>
-<h2>12. Decision log</h2>
+<h2>17. Decision log</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
@@ -305,7 +611,7 @@ Difference                                                   0.005%      fine (a
 </tr>
 </tbody>
 </table>
-<h2>13. The 45 minutes on this question</h2>
+<h2>18. The 45 minutes on this question</h2>
 <div class="lvl must">Must know<span>about 1 min to say</span></div>
 <table class="stack">
 <thead>
@@ -343,13 +649,17 @@ Difference                                                   0.005%      fine (a
 </tr>
 </tbody>
 </table>
-<section class="xtra"><h2>14. Follow-up questions</h2>
+<section class="xtra"><h2>19. Follow-up questions</h2>
 <div class="lvl extra">Extra depth<span>about 3 min to say</span></div>
 <details class="qa"><summary><span>How do you add a second region?</span></summary><div><p>Keys and plans are copied to all regions. Each region gets a part of each customer's limit, by where their traffic was in the last minutes. Events go to the local log and then to one billing system. The bill does not care about the region.</p></div></details>
 <details class="qa"><summary><span>How do you remove an old model version that customers use?</span></summary><div><p>Tell them six months before, send a list of who still uses it, answer with a warning field in the last weeks, and switch it off for one hour as a test. Never let the name silently point to a model that behaves differently.</p></div></details>
 <details class="qa"><summary><span>A customer says: &quot;Your API was slow yesterday at 15:20.&quot; What can you see?</span></summary><div><p>By customer: time in the queue, time to the first word, speed, for each minute. If the queue time was high, they were over their fair share or we were full. If not, their inputs were longer. You need these numbers per customer, not only in total.</p></div></details>
 <details class="qa"><summary><span>How do you keep the customers&#x27; data separate?</span></summary><div><p>No text in logs. The prompt cache is per customer, so that nobody can find out by speed what others have asked. Stored data has a key per customer, and a customer can choose "store nothing".</p></div></details>
-</section><section class="xtra"><h2>15. How answers differ by level</h2>
+<details class="qa"><summary><span>How do you raise a price?</span></summary><div><p>A new row in the price table with a date in the future, a message 30 days before, and the calculation "your last month would have been $412 and not $380". Old rows stay forever, because old bills must be calculated the same way again.</p></div></details>
+<details class="qa"><summary><span>A customer wants to give its 500 own customers separate limits.</span></summary><div><p>Let them make keys below their account, each with own limits and own numbers. The sum can be more than the main limit, and then the main limit counts. The bill goes to the main account, with one line for each key.</p></div></details>
+<details class="qa"><summary><span>Tokens are strange for customers. Why not a price per request?</span></summary><div><p>A request with 100,000 tokens costs us a thousand times more than a small one. With one price, small customers would pay for large ones, and only the large ones would stay. Better: keep tokens, and show the price in each answer.</p></div></details>
+<details class="qa"><summary><span>How do you test the billing before a release?</span></summary><div><p>Take the event log of last month and calculate all bills again with the new program. They must be equal to the cent, except for the change that you wanted. This is the great advantage of keeping events: a test with 12 billion real cases.</p></div></details>
+</section><section class="xtra"><h2>20. How answers differ by level</h2>
 <div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
