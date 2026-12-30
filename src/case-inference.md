@@ -1,4 +1,4 @@
-group: Cases: serving · Rank 1
+group: Cases · Rank 1
 title: Design an LLM inference API
 lead: You build the door through which thousands of programs talk to a language model. This is the design question reported most often at Anthropic.
 meta: 45-minute design round

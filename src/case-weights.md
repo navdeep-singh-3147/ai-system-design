@@ -1,4 +1,4 @@
-group: Cases: serving · Rank 6
+group: Cases · Rank 6
 title: Send model weights to many GPUs
 lead: A new model, as large as 100 films, must reach a thousand machines in about a minute, without one wrong letter. Reported many times at Anthropic.
 meta: 45-minute design round

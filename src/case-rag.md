@@ -1,4 +1,4 @@
-group: Cases: retrieval · Rank 2
+group: Cases · Rank 2
 title: Design an enterprise RAG assistant
 lead: 40,000 employees ask questions about 10 million company documents. Every answer must be right, must show its source, and must never use a document that the person may not open.
 meta: 45-minute design round

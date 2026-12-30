@@ -1,4 +1,4 @@
-group: Cases: serving · Rank 4
+group: Cases · Rank 4
 title: Design a GPU scheduling platform
 lead: Many teams, not enough machines. Who gets them, who has to wait, and what happens when something breaks? Reported at OpenAI, Anthropic and Databricks.
 meta: 45-minute design round
