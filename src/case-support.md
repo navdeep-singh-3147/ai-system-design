@@ -292,6 +292,6 @@ Stay polite and solve the problem. Rude words alone are no reason to stop. A thr
 @end
 
 @refs
-1. Moffatt v. Air Canada, Civil Resolution Tribunal of British Columbia, 2024. A chatbot told a customer that he could ask for a cheaper fare after his flight. This was wrong. The tribunal decided that the company is responsible for what its chatbot says. What it means for you: a promise of your agent can be a promise of your company. [Decision](https://www.canlii.org/en/bc/bccrt/doc/2024/2024bccrt149/2024bccrt149.html)
+1. Moffatt v. Air Canada, Civil Resolution Tribunal of British Columbia, 2024. A chatbot told a customer that a cheaper fare could be requested after the flight. This was wrong. The tribunal decided that the company is responsible for what its chatbot says. What it means for you: a promise of your agent can be a promise of your company. [Decision](https://www.canlii.org/en/bc/bccrt/doc/2024/2024bccrt149/2024bccrt149.html)
 2. The test for agents with customers and rules (tau-bench) is described on the page [Tools and the agent loop](#agent-loop).
 @end
