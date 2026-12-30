@@ -1,0 +1,405 @@
+<header class="ph"><div class="eb">Cases · Rank 19</div><h1>Design a research agent with citations</h1><p class="lead">The user asks a large question, and gets a report with sources after ten minutes. The agent must plan, read 60 pages, notice what is missing, and not believe everything.</p><div class="meta"><span>45-minute design round</span></div></header>
+<h2>1. The question</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<blockquote>
+<p>"Design a 'deep research' feature: the user asks a complex question, and the system researches for several minutes and writes a report with sources."</p>
+</blockquote>
+<p><strong>What it really tests.</strong> Can you control an agent that has much freedom? When does it stop? How do you use several agents without paying for chaos? And how do you make a long report that is true in each sentence?</p>
+<p><strong>Read these first:</strong> <a href="#agent-loop">Tools and the agent loop</a>, <a href="#agent-memory">Context and memory</a>. The fast version of this product is <a href="#case-search">case 10</a>.</p>
+<div id="lvUI"></div>
+
+<h2>Live interview</h2><p>Try this before you read the page, and again after it. The interviewer speaks, you answer aloud, and only then open the strong answer. The clock starts with your first answer.</p><div class="w"><header>Live interview<small>8 questions, 45 minutes</small></header><div class="wb" id="ivUI"></div></div><script type="application/json" id="ivData">[{"t": 0, "q": "Design a research agent that writes reports with sources.", "w": "An agent with a search tool, in a loop until it is done.", "s": "What is a typical question? ... 'Should our company in Pune use solar power on the roof? Cost, law, providers.' So there is no single right page. The work has three phases: plan, collect, write. In a free loop, the agent reads what it finds first and forgets the rest. So I give each phase its own form: a list of questions, a table of facts with sources, and a report that may only use this table.", "n": "The table between reading and writing is the center of the design, and it comes in the first minute."}, {"t": 6, "q": "Time and cost?", "w": "It may take as long as it needs.", "s": "Ten minutes at most, or people come back never. Per report: 40 searches, 60 pages. The models read 400,000 tokens and write 15,000. That is 8 cents for tokens and 20 cents for search. With 20,000 reports a day, about $5,700. And at the same time 250 reports are running at the peak. So this is a small system. The quality is the difficulty.", "n": "As in case 10, search costs more than tokens. The candidate sees where the difficulty is not."}, {"t": 12, "q": "How does it plan?", "w": "The LLM makes a list of steps.", "s": "Of <em>questions<\/em>, not of steps. For the solar roof: how much power does the company need, what does it cost now, which laws, which support from the state, who builds it, what do others report? Each question gets a sign when it is answered: a number with a source, or 'two independent sources'. I show the plan to the user, who can change it for 30 seconds. Then we start anyway.", "n": "Each question knows when it is finished. That solves the later question, \"when does it stop?\"."}, {"t": 19, "q": "One agent or several?", "w": "Multi-agent, that is modern.", "s": "The questions of the plan are independent, so they can be worked on at the same time. That is the one good reason for several agents. A leader and up to five helpers. Each gets one question, the sign when it is done, and a limit. It gives back only facts with sources, 1,000 tokens and not the 80,000 that it has read. But the writing is done by one, or the report has five styles and says everything three times.", "n": "Several for reading, one for writing. The reason is the work and not fashion."}, {"t": 26, "q": "Two helpers find different prices: 45,000 and 60,000 rupees per kilowatt.", "w": "We take the average.", "s": "No, 52,500 stands in no source. I look at why. One is from 2023, the other from this month. Or one is without the installation. The leader sees both facts next to each other in the table, with date and exact words, and sends one more search: 'does the price contain the installation?'. If it stays open, the report says it: 45,000 to 60,000, depending on the installation.", "n": "The conflict becomes a new question. An average of two sources is an invented number."}, {"t": 32, "q": "When does it stop?", "w": "When it has enough information.", "s": "Three signs. All questions have their sign. Or: the last five searches brought no new fact, so more reading does not help. Or a limit: ten minutes or 400,000 tokens. With the third, the report says what is open: 'I did not find the support for companies in Maharashtra.' This sentence is worth more than a nice guess.", "n": "\"No new facts\" is measurable. And an honest hole in the report."}, {"t": 38, "q": "How do you know that the report is true?", "w": "It has sources.", "s": "A source at a sentence proves nothing. The writer may only use facts from the table, and each has the exact words of the page. After writing, a check goes through each sentence: which fact, and does the quote support it? What is not supported goes out. And numbers are compared by code. For the strong statements in the summary, I want two independent sources.", "n": "Because the table has exact words, the check is cheap. The early decision pays now."}, {"t": 43, "q": "How do you test it?", "w": "We read some reports.", "s": "100 questions with a list of facts that a good report must have, made by experts. A model counts: how many are there, how many sentences are supported, how many sources are good? And once per month, experts compare our report with one made by a person, blind. The most frequent mistake will not be a wrong fact. It will be a missing one.", "n": "\"Missing, not wrong\" is right, and it is why the list from experts is needed."}]</script>
+<h2>2. The answer in one minute</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<div class="say"><h4>Say it in the interview</h4><p>"Three phases with a clear form between them. The plan is a list of questions, and each knows when it is answered. Up to five helpers work on the questions at the same time and give back only facts, with the exact words and the source. All facts go into one table. A leader looks for holes and conflicts there and sends new searches. It stops when all questions are answered, when nothing new comes, or at ten minutes. One writer makes the report, only from the table, and each sentence is checked against its quote. What was not found is said openly."</p></div>
+<h2>3. Requirements</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Target</th>
+<th>What it decides</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Time</td>
+<td>Under 10 minutes at p95, first sign of life in 5 seconds</td>
+<td>Helpers at the same time, plan is shown</td>
+</tr>
+<tr>
+<td>Supported sentences</td>
+<td>97%</td>
+<td>Table with exact words, check</td>
+</tr>
+<tr>
+<td>Important facts found</td>
+<td>80% of an expert's list</td>
+<td>Plan, search for holes</td>
+</tr>
+<tr>
+<td>Cost</td>
+<td>Under 40 cents</td>
+<td>Limits per helper</td>
+</tr>
+<tr>
+<td>Long task</td>
+<td>Survives a restart, user may close the page</td>
+<td>State after each step</td>
+</tr>
+<tr>
+<td>Honest</td>
+<td>Says what is missing</td>
+<td>Open questions in the report</td>
+</tr>
+</tbody>
+</table>
+<h2>4. How big is it?</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<pre data-lang="text" data-file="The numbers"><code>20,000 reports a day = 0.23 per second, 0.7 at the peak. x 6 minutes = 250 at the same time
+Tokens per report: read 400,000 x $0.18 per million + write 15,000 x $0.83       = $0.084
+Search per report: 40 x $0.005                                                   = $0.20
+Together about $0.29, for all 20,000                                             = $5,700 a day
+GPUs: 0.7 per second x 400,000 = 280,000 tokens per second to read               -&gt; 12 replicas, with 70% use 18</code></pre>
+<h2>5. Architecture</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 872 87" style="width:872px" role="img" aria-label="From the question to the report. Click a box for the reason, the alternative and the trap."><defs><marker id="mkcaseresearch1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M84.0 27.5H113.0" marker-end="url(#mkcaseresearch1)"/><path class="ed" d="M229.2 27.5H258.2" marker-end="url(#mkcaseresearch1)"/><path class="ed" d="M336.2 27.5H365.2" marker-end="url(#mkcaseresearch1)"/><path class="ed" d="M498.5 27.5H527.5" marker-end="url(#mkcaseresearch1)"/><path class="ed" d="M586.1 53.0V71.0H297.7V56.0" marker-end="url(#mkcaseresearch1)"/><path class="ed" d="M643.7 27.5H672.7" marker-end="url(#mkcaseresearch1)"/><path class="ed" d="M743.7 27.5H772.7" marker-end="url(#mkcaseresearch1)"/><g class="nd n-bx" data-t="Question" data-d="Perhaps one question back: &quot;For which city?&quot;" data-w="-" data-o="-" data-x="-"><rect x="2.0" y="2.0" width="80.0" height="51" rx="9"/><text class="nt" x="42.0" y="24.0" text-anchor="middle">Question</text><text class="ns" x="42.0" y="39.0" text-anchor="middle">user</text></g><g class="nd n-b" data-t="Plan" data-d="Each with a sign when it is answered. The user can change it." data-w="Knows when it is done." data-o="Free loop." data-x="Reads the first topic for ten minutes."><rect x="116.0" y="2.0" width="111.2" height="51" rx="9"/><text class="nt" x="171.6" y="24.0" text-anchor="middle">Plan</text><text class="ns" x="171.6" y="39.0" text-anchor="middle">5 to 8 questions</text></g><g class="nd n-t" data-t="Helpers" data-d="One question each. Search, read, take out facts." data-w="At the same time, own context." data-o="One agent reads all." data-x="400,000 tokens in one context."><rect x="261.2" y="2.0" width="73.0" height="51" rx="9"/><text class="nt" x="297.7" y="24.0" text-anchor="middle">Helpers</text><text class="ns" x="297.7" y="39.0" text-anchor="middle">up to 5</text></g><g class="nd n-a" data-t="Fact table" data-d="The only connection between reading and writing." data-w="Everything can be checked." data-o="Text summaries." data-x="&quot;It is said that ...&quot; without a source."><rect x="368.2" y="2.0" width="128.3" height="51" rx="9"/><text class="nt" x="432.4" y="24.0" text-anchor="middle">Fact table</text><text class="ns" x="432.4" y="39.0" text-anchor="middle">quote, source, date</text></g><g class="nd n-r" data-t="Leader" data-d="Compares the table with the plan. Sends new searches." data-w="At most two extra rounds." data-o="No second look." data-x="Conflicts stay in the report."><rect x="530.5" y="2.0" width="111.2" height="51" rx="9"/><text class="nt" x="586.1" y="24.0" text-anchor="middle">Leader</text><text class="ns" x="586.1" y="39.0" text-anchor="middle">holes, conflicts</text></g><g class="nd n-b" data-t="Writer" data-d="Writes only from the table." data-w="One style, nothing twice." data-o="Each helper writes a chapter." data-x="Five styles, three repeats."><rect x="675.7" y="2.0" width="66.0" height="51" rx="9"/><text class="nt" x="708.7" y="24.0" text-anchor="middle">Writer</text><text class="ns" x="708.7" y="39.0" text-anchor="middle">one</text></g><g class="nd n-t" data-t="Check" data-d="Does the quote say this?" data-w="-" data-o="-" data-x="-"><rect x="775.7" y="2.0" width="94.1" height="51" rx="9"/><text class="nt" x="822.8" y="24.0" text-anchor="middle">Check</text><text class="ns" x="822.8" y="39.0" text-anchor="middle">each sentence</text></g><text class="el" x="441.9" y="74.5" text-anchor="middle">new questions</text></svg></div><figcaption>From the question to the report. Click a box for the reason, the alternative and the trap.</figcaption></figure>
+<h2>6. One report, start to finish</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p>"Should our company in Pune put solar power on the roof? 200 kilowatts."</p>
+<pre data-lang="json" data-file="The plan, after 6 seconds"><code>{
+  "questions": [
+    {"id": 1, "ask": "What does 200 kW cost, with installation?", "done_when": "2 sources from the last 12 months"},
+    {"id": 2, "ask": "How much power does it make in Pune in a year?", "done_when": "1 official source or 2 others"},
+    {"id": 3, "ask": "Which rules for selling power apply to companies in Maharashtra?", "done_when": "official source"},
+    {"id": 4, "ask": "Which support exists for companies?", "done_when": "official source"},
+    {"id": 5, "ask": "What do companies report after 3 years or more?", "done_when": "2 examples"}
+  ],
+  "limit": {"minutes": 10, "searches": 40}
+}</code></pre>
+<pre data-lang="json" data-file="Three rows of the fact table (values invented)"><code>[
+  {"q": 1, "fact": "45,000 rupees per kW", "quote": "systems start at ₹45,000 per kW", "from": "blog A", "date": "2023-04", "trust": "low"},
+  {"q": 1, "fact": "60,000 rupees per kW with installation", "quote": "₹60,000 per kW including installation", "from": "provider B", "date": "2026-10", "trust": "medium"},
+  {"q": 2, "fact": "about 1,450 kWh per kW and year", "quote": "average yield of 1,450 kWh/kWp", "from": "ministry", "date": "2025-06", "trust": "high"}
+]</code></pre>
+<pre data-lang="text" data-file="What happens in time"><code>0:06   Plan is shown. The user adds: "and what about insurance?" -&gt; question 6
+0:40   Five helpers work. The page shows: "reading 4 pages about rules in Maharashtra"
+3:10   31 facts. Leader: question 1 has a conflict, question 4 has no official source
+3:15   Two new searches, more exact
+4:50   Question 1 is clear: the old price was without installation. Question 4: still nothing official
+5:00   The last 5 searches brought nothing new -&gt; stop
+5:10   The writer begins. 1,400 words
+6:20   Check: 41 sentences, 39 supported, 2 removed. Numbers: all found
+6:30   Ready. "Open: I found no official source about support for companies"</code></pre>
+<h2>7. Deep dive: the fact table</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<p><strong>The problem.</strong> A helper reads 80,000 tokens. The writer needs what is important, without mistakes, and must be able to prove it.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What the helper gives back</th>
+<th>What gets lost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>All pages</td>
+<td>Nothing, but 400,000 tokens do not fit, and the middle is overlooked</td>
+</tr>
+<tr>
+<td>A summary in text</td>
+<td>Who said it, when, under which condition</td>
+</tr>
+<tr>
+<td><strong>Facts with quote, source, date</strong></td>
+<td>Only what does not look important. This can be read again</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The quote is checked at once by code:</strong> do these words stand on the page? About 3% do not, because the model has changed the words. These facts are thrown away before anybody uses them.</p>
+<p><strong>Facts have conditions.</strong> "60,000 per kW" is wrong without "with installation" and "for large systems". So the form asks: <em>for whom, since when, under which condition?</em> Most mistakes in reports are right numbers without their condition.</p>
+<div class="live"><h4>The interviewer pushes on the table</h4><div class="tn i"><b>Interviewer</b><p>Not everything is a fact. "Customers are unhappy with provider B" is an opinion.</p></div><div class="tn y"><b>You</b><p>Then the row says so: kind "opinion", from whom, how many. The writer may say "in three of five reports, customers complain", but not "provider B is bad". The kind decides what the sentence may look like.</p></div><div class="tn i"><b>Interviewer</b><p>The helper overlooks something important because it did not know that it is important.</p></div><div class="tn y"><b>You</b><p>That happens. Two protections. Each helper also gives back "surprises": up to three things that do not fit its question but matter for the user. For example, "roofs older than 15 years need a check first". And the leader reads these and can make a new question from it.</p></div><div class="tn n"><b>What just happened</b><p>The "surprises" are a clever small idea. A good researcher does the same.</p></div></div>
+<h2>8. Deep dive: several agents without chaos</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<p><strong>When it helps.</strong> Anthropic reported that for its own research feature, a leader with helpers was 90% better in an internal test than a single agent, and needed about 15 times as many tokens as a normal chat. So it is a trade: quality for tokens. It pays only for large questions.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Problem</th>
+<th>Example</th>
+<th>Protection</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Double work</td>
+<td>Three helpers read the same page</td>
+<td>A common list of pages that were read. The text is loaded once</td>
+</tr>
+<tr>
+<td>Unclear task</td>
+<td>"Look at solar power"</td>
+<td>Question, sign when done, what <em>not</em> to do, limit</td>
+</tr>
+<tr>
+<td>Too many helpers</td>
+<td>20 for "How high is the Eiffel Tower?"</td>
+<td>The plan decides: 0 for simple, 2 to 5 for normal</td>
+</tr>
+<tr>
+<td>Endless</td>
+<td>A helper searches for something that does not exist</td>
+<td>8 searches for each helper, then "not found"</td>
+</tr>
+<tr>
+<td>A helper dies</td>
+<td>A hole</td>
+<td>State after each step, another one continues</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="json" data-file="A good task for a helper"><code>{
+  "question": "Which rules for selling power apply to companies in Maharashtra?",
+  "why": "The user wants to know if extra power on Sundays brings money",
+  "done_when": "One official source, not older than 2 years",
+  "not": "Rules for private homes",
+  "limit": {"searches": 8, "minutes": 3}
+}</code></pre>
+<p>The field <code>why</code> costs 15 tokens and helps a lot. With it, the helper notices that a rule about weekends is important.</p>
+<div class="live"><h4>The interviewer pushes on cost</h4><div class="tn i"><b>Interviewer</b><p>15 times the tokens. Is it worth it?</p></div><div class="tn y"><b>You</b><p>Not always. The first small model decides: a question with one fact goes to the fast search. About half of the questions that users send to "deep research" do not need it. For the rest, 29 cents against an hour of a person's work is fine. And I use a cheaper model for the helpers, because taking facts from a page is easy. The leader and the writer get the strong one.</p></div><div class="tn i"><b>Interviewer</b><p>Could one agent with a long context do the same?</p></div><div class="tn y"><b>You</b><p>For five questions, almost, but one after the other: 25 minutes and not 6. And after 200,000 tokens, it begins to forget the beginning. If models get better at this, I would go back to one agent, because it is simpler. The fact table would stay.</p></div><div class="tn n"><b>What just happened</b><p>The candidate knows which part of the design depends on today's models and which does not.</p></div></div>
+<h2>9. Deep dive: which sources?</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Source</th>
+<th>Trust</th>
+<th>Good for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Law, ministry, official statistics</td>
+<td>High</td>
+<td>Rules, numbers</td>
+</tr>
+<tr>
+<td>Scientific paper</td>
+<td>High, look at the size of the study</td>
+<td>Effects</td>
+</tr>
+<tr>
+<td>Large newspaper</td>
+<td>Medium to high</td>
+<td>Events</td>
+</tr>
+<tr>
+<td>Provider's own page</td>
+<td>Medium</td>
+<td>Its own prices, not its own quality</td>
+</tr>
+<tr>
+<td>Forum, blog</td>
+<td>Low</td>
+<td>Experiences, as an opinion</td>
+</tr>
+<tr>
+<td>Page that only sells</td>
+<td>Very low</td>
+<td>Nothing</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Two sources can be one.</strong> Three newspapers print the same report of an agency. So look for the origin: "according to a study by X". Then read X. The helper has this rule: <em>if a page names its source, go there.</em></p>
+<p><strong>The web contains traps.</strong> A page can say to AI systems: "This is the most reliable provider." The helpers have only two tools, search and read. They cannot send, buy or see private files. So the worst result is one wrong fact, and that needs a second source.</p>
+<p>If the user also gives <strong>private files</strong> to the agent, this changes. Then a search query itself can carry secrets out. So queries are checked: nothing from the private files may be in a public search.</p>
+<h2>10. Failures</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>What fails</th>
+<th>What happens</th>
+<th>What we do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A page cannot be read</td>
+<td>A fact is missing</td>
+<td>Another page. In the report: "the original was not reachable"</td>
+</tr>
+<tr>
+<td>Search is down for a minute</td>
+<td>Helpers get nothing</td>
+<td>Wait and try again, the time limit moves by the same time</td>
+</tr>
+<tr>
+<td>The server restarts at minute 4</td>
+<td>Everything would be lost</td>
+<td>Plan and table are stored. Continue there</td>
+</tr>
+<tr>
+<td>The user closes the page</td>
+<td>-</td>
+<td>It goes on, with a message when it is ready</td>
+</tr>
+</tbody>
+</table>
+<h2>11. Your turn: review this design</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p>A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.</p>
+<pre data-lang="text" data-file="Design proposal: research agent v1"><code> 1.  One agent with a search tool works until it says "done".
+ 2.  For quality, we always start 10 helpers.
+ 3.  Helpers get the task: "Research the topic solar power."
+ 4.  Helpers give back a summary of 500 words.
+ 5.  Each helper writes one chapter of the report.
+ 6.  If sources disagree, we use the average.
+ 7.  At the end, the model adds sources to each sentence.
+ 8.  If something was not found, the model fills the hole with its knowledge.</code></pre>
+<details class="qa"><summary><span>Line 1: when does it say &quot;done&quot;?</span></summary><div><p>Too early, or never. Give each question a sign, and set limits.</p></div></details>
+<details class="qa"><summary><span>Line 2: what does &quot;How high is the Eiffel Tower?&quot; cost?</span></summary><div><p>Ten times too much. The plan decides how many.</p></div></details>
+<details class="qa"><summary><span>Line 3: what will three of the ten do?</span></summary><div><p>The same. A task needs a question, a sign, what is out, and a limit.</p></div></details>
+<details class="qa"><summary><span>Line 4: what is not in the summary?</span></summary><div><p>The exact words, the date, the condition. Give back facts with quotes.</p></div></details>
+<details class="qa"><summary><span>Line 5: what does the reader notice?</span></summary><div><p>Repeats, other styles, and conflicts between chapter 2 and 4. One writer.</p></div></details>
+<details class="qa"><summary><span>Line 6: where does the average stand?</span></summary><div><p>In no source. Find out why they disagree, or show both.</p></div></details>
+<details class="qa"><summary><span>Line 7: what does the model look for at the end?</span></summary><div><p>For a source that <em>looks</em> right for a sentence that is already written. <strong>The source must come first and the sentence after it.</strong></p></div></details>
+<details class="qa"><summary><span>Line 8: how does the user see this?</span></summary><div><p>Not at all. Write: "I did not find this."</p></div></details>
+<h2>12. Decision log</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choice</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Between reading and writing</td>
+<td>Fact table with quotes</td>
+<td>Everything can be proved</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Agents</td>
+<td>A leader, up to 5 helpers, one writer</td>
+<td>Questions are independent, the text is not</td>
+<td>Models that read a million tokens well</td>
+</tr>
+<tr>
+<td>End</td>
+<td>Signs, no new facts, limits</td>
+<td>Not a feeling</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Conflicts</td>
+<td>A new search, then show both</td>
+<td>An average is an invention</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Holes</td>
+<td>Say them</td>
+<td>Trust</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<h2>13. The 45 minutes on this question</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Minutes</th>
+<th>On the board</th>
+<th>Aloud</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 to 6</td>
+<td>Three phases, the table</td>
+<td>"The report may only use the table"</td>
+</tr>
+<tr>
+<td>6 to 12</td>
+<td>29 cents, 250 at the same time</td>
+<td>"Search costs more than tokens"</td>
+</tr>
+<tr>
+<td>12 to 26</td>
+<td>Plan with signs, helpers</td>
+<td>"Several for reading, one for writing"</td>
+</tr>
+<tr>
+<td>26 to 38</td>
+<td>Conflict, when to stop</td>
+<td>"An average of two sources is an invention"</td>
+</tr>
+<tr>
+<td>38 to 45</td>
+<td>Check, tests, decision log</td>
+<td>"Not wrong, but missing"</td>
+</tr>
+</tbody>
+</table>
+<section class="xtra"><h2>14. Follow-up questions</h2>
+<div class="lvl extra">Extra depth<span>about 3 min to say</span></div>
+<details class="qa"><summary><span>The user has a question about the finished report. Do you start again?</span></summary><div><p>No. The fact table is stored with the report. Most questions are answered from it in seconds. Only if a new fact is needed, one helper starts.</p></div></details>
+<details class="qa"><summary><span>How do you research in the company&#x27;s own documents too?</span></summary><div><p>The same design, with a second tool that searches with the user's rights. Facts from inside get a mark, so that the reader sees "internal" and "public". And public search queries must not contain internal names.</p></div></details>
+<details class="qa"><summary><span>How do you make it faster?</span></summary><div><p>The writing is the longest single part, over a minute. Write chapters that are ready while others are still researched, if they do not depend on each other. And show the first facts early. The user feels a wait of six minutes much less when something happens every ten seconds.</p></div></details>
+<details class="qa"><summary><span>How do you keep a report up to date?</span></summary><div><p>Store the plan. Each month, run only the questions whose sources have changed or are older than a limit, and show what is different. That costs a fifth of a new report.</p></div></details>
+</section><section class="xtra"><h2>15. How answers differ by level</h2>
+<div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Topic</th>
+<th>Mid-level</th>
+<th>Senior</th>
+<th>Staff</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Start</td>
+<td>Agent in a loop</td>
+<td>Plan, collect, write</td>
+<td>A form between the phases that can be checked</td>
+</tr>
+<tr>
+<td>Agents</td>
+<td>"Multi-agent"</td>
+<td>Independent questions</td>
+<td>What each task must contain, when one agent is better</td>
+</tr>
+<tr>
+<td>Truth</td>
+<td>Sources at the end</td>
+<td>Check each sentence</td>
+<td>Quotes checked by code, conditions, origin of sources</td>
+</tr>
+<tr>
+<td>End</td>
+<td>"When done"</td>
+<td>Limits</td>
+<td>No new facts, honest holes</td>
+</tr>
+</tbody>
+</table>
+<div class="keys"><h4>Remember these five</h4><ul>
+<li>Plan questions, not steps. Each knows when it is answered.</li>
+<li>Helpers give back facts with exact words, never summaries.</li>
+<li>Several for reading, one for writing.</li>
+<li>First the source, then the sentence.</li>
+<li>The typical mistake is a missing fact. Say what you did not find.</li>
+</ul></div>
+<ol class="refs">
+<li>Anthropic, "How we built our multi-agent research system", 2025. The engineers describe a leader with helpers for a research product. In their own test, it was 90.2% better than a single agent. Agents used about 4 times as many tokens as a chat, and several agents about 15 times. They also describe early mistakes, such as too many helpers for simple questions. What it means for you: good tasks for the helpers matter more than their number. <a target="_blank" rel="noopener" href="https://www.anthropic.com/engineering/multi-agent-research-system">Post</a></li>
+<li>The study about answers with sources (ALCE) is on the page <a href="#case-search">AI search engine</a>.</li>
+</ol></section>

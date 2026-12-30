@@ -154,7 +154,7 @@ Priya writes from her phone: "And if it rains?"
 **Choice:** the last one. At 30,000 tokens, the old part becomes a summary of about 600 tokens. Then the text only grows again until the next time.
 
 ```text file="Tokens that must really be read for 100 messages of 400 tokens"
-Send everything, no cache                       2.1 million
+Send everything, no cache                       2.0 million
 Drop the oldest each time (window of 8,000)     0.8 million, because the cache never helps
 Send everything, with cache                     0.05 million, but each step reads 40,000 tokens of KV cache
 Summary once, with cache                        0.06 million, and the context stays under 30,000

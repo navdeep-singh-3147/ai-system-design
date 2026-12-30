@@ -39,8 +39,11 @@ lead: The terms that are special to LLM serving and GPU scheduling, each in one 
 | **Little's law** | Number inside the system = arrival rate x time each one stays. |
 | **LoRA** | A small set of extra weights that changes a model's behaviour. Many of them can share one base model. |
 | **MCP** | Model Context Protocol: an open standard for connecting tools to assistants. |
+| **microVM** | A very small virtual computer with its own operating system core. It starts in a fraction of a second. |
 | **MIG** | Multi-Instance GPU: the hardware splits one GPU into up to seven parts, each with its own memory. |
+| **mixing weights** | The average of two versions of the same model. It often keeps skills of both. |
 | **mixture of experts** | A model with many specialist parts, of which only a few are used for each token. All must still be in memory. |
+| **OCR** | A program that finds the letters in a picture of a page. |
 | **PagedAttention** | The KV cache is stored in small pages, given out as the text grows. This avoids reserved but unused memory. |
 | **pipeline parallelism** | The layers are divided between servers: the first ones on one server, the rest on the next. |
 | **PPO** | A reinforcement learning method in which a separate judge gives points to new answers. |
@@ -49,12 +52,15 @@ lead: The terms that are special to LLM serving and GPU scheduling, each in one 
 | **prompt injection** | A text that the model reads, such as a web page or an email, contains hidden instructions, and the model follows them. |
 | **quantization** | Storing the weights with fewer bits, such as 8 and not 16. Less memory to read, with a possible small quality loss. |
 | **rarest first** | Each server asks first for the piece that the fewest others have, so everybody always has something to share. |
+| **recall** | Of everything that should be found, the share that is found. |
 | **reciprocal rank fusion** | Combines several result lists by position: each text gets 1 / (60 + position) from each list. |
 | **reranker** | A model that reads the question and one text together and says how well the text answers it. |
 | **reward hacking** | The model learns to get points from the judge without really getting better. |
+| **reward model** | A model that gives points to answers. It learns from comparisons made by people. |
 | **saga** | A long process of small steps, where each step has an action that takes it back. |
 | **sandbox** | A small, closed computer that lives for one task, so that code cannot do harm outside. |
 | **semantic cache** | Returns a stored answer for a similar question. Different from prompt caching, which only skips repeated reading. |
+| **semantic layer** | A list of company numbers, such as revenue, each with one fixed formula and an owner. The model chooses from it and does not write the formula. |
 | **silent data corruption** | A GPU calculates a wrong result without reporting an error. |
 | **speculative decoding** | A small model guesses a few tokens ahead, and the large model checks all of them in one pass. |
 | **supervised fine-tuning** | Training a model further with examples of questions and good answers. |

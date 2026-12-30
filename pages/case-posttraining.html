@@ -1,0 +1,403 @@
+<header class="ph"><div class="eb">Cases · Rank 17</div><h1>Design a post-training pipeline</h1><p class="lead">A base model can continue text, but it cannot help anybody. Design the system that turns it into an assistant, every few weeks, with people, machines and tests working together.</p><div class="meta"><span>45-minute design round, mostly at AI labs</span></div></header>
+<h2>1. The question</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<blockquote>
+<p>"You get a base model with 70 billion weights. Design the pipeline that makes a good assistant from it, and repeat it every month."</p>
+</blockquote>
+<p><strong>What it really tests.</strong> Do you know the steps after pre-training, and why their order matters? Can you design the system for reinforcement learning, where writing and learning compete for GPUs? And do you see when a model becomes better at the test and worse for people?</p>
+<p><strong>Read these first:</strong> <a href="#fine-tuning">Fine-tuning and reinforcement learning</a>, <a href="#evaluation">Evaluation</a>. The basic methods are explained there. This page is about the pipeline.</p>
+<div id="lvUI"></div>
+
+<h2>Live interview</h2><p>Try this before you read the page, and again after it. The interviewer speaks, you answer aloud, and only then open the strong answer. The clock starts with your first answer.</p><div class="w"><header>Live interview<small>8 questions, 45 minutes</small></header><div class="wb" id="ivUI"></div></div><script type="application/json" id="ivData">[{"t": 0, "q": "Design the pipeline that makes an assistant from a base model.", "w": "SFT, then RLHF.", "s": "Those are the methods. What should the assistant be good at? ... Conversation, code and tools. So three kinds of learning: from examples for the form, from comparisons for taste, and from checked tasks for code and tools. Around these I need two things that decide the success: a data system that knows where each example comes from, and tests that nobody trains on. And it runs each month, so everything must be repeatable.", "n": "The candidate names the methods in half a sentence and moves to what is difficult: data and tests."}, {"t": 6, "q": "What does it cost?", "w": "Many GPUs for weeks.", "s": "Less than people think. Learning from 100,000 examples of 1,000 tokens, three rounds, is about 90 GPU-hours, 11 hours on one server. The reinforcement part: 300 rounds of 11 minutes on 128 GPUs are 55 hours, 7,000 GPU-hours, $17,600. And people: 50,000 comparisons of three minutes are 2,500 hours, at $30 that is $75,000. Experts who write examples cost even more. So human judgment is the most expensive material. The system must not waste it.", "n": "Knowing where the money goes. Everything about data quality later is justified by this number."}, {"t": 13, "q": "Why this order: examples, comparisons, tasks?", "w": "That is how it is done.", "s": "Because each step needs what the one before gives. A base model does not even answer a question, so there is nothing to compare. After examples, it answers, and people can choose the better one. For checked tasks, it must solve at least some of them, or there is no signal. If 0 of 16 tries are right, it learns nothing. And after the tasks, I add a short round for style again, because the tasks make the answers strange: too long, or mixed languages.", "n": "The reason for the order, and an honest side effect of the last step."}, {"t": 19, "q": "Design the reinforcement learning system.", "w": "The model writes, a reward model gives points, we update.", "s": "It is two systems in one. Writers are an inference cluster: 64 GPUs that make 16,000 tries per round. Learners are a training cluster: 64 GPUs. Between them is a queue with the finished tries, and in the other direction, new weights, 140 GB each round. If they work one after the other, half of the GPUs always wait, 20 minutes per round. With the queue, both work all the time, and a round takes 11. The price: the writers use weights that are one round old.", "n": "The candidate sees a producer and a consumer. After that it is a normal system design problem."}, {"t": 26, "q": "How old may the weights be?", "w": "It does not matter.", "s": "It does. The method assumes that the tries come from the current model. One round old is fine. With five, the learning becomes unstable. So each try carries the version of its weights, and the learner throws away what is older than two rounds. That also limits the queue.", "n": "Version on each piece of data, and a clear rule."}, {"t": 31, "q": "The success rate in code jumps from 48 to 71% overnight. Do you celebrate?", "w": "Yes!", "s": "No, I look for the hole. I read 50 tries. Probably the model changed the test files, or found the expected output. A real improvement is slow, one point per round or less. So there is an alarm: a jump of more than 5 points stops the run until a person has read some tries.", "n": "The jump is a warning and not a success. The alarm is a program, not a person who watches."}, {"t": 37, "q": "When is the new model ready for users?", "w": "When the benchmarks are better.", "s": "Four gates. Own tests by kind, no kind worse by more than one point. Safety tests, both halves: dangerous, and only dangerous-sounding. People compare 1,000 answers with the old model, blind. Then 1% of the users for a week. The third is important, because the model has learned to please the judge model, but not the people.", "n": "\"It learned to please the judge\" is why step three must be people."}, {"t": 42, "q": "Next month, a new base model comes. What can you use again?", "w": "We start again.", "s": "The data and the tests stay. That is the real property of the team. The weights are thrown away. The comparisons are partly old: they compare answers of the old model, which the new one would never write. So about a third of them is made new each month, from the new model's answers.", "n": "\"The data stays, the weights go\" shows long experience in one sentence."}]</script>
+<h2>2. The answer in one minute</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<div class="say"><h4>Say it in the interview</h4><p>"Three steps, in this order: examples teach the form, comparisons teach taste, and checked tasks teach solving. Then a short round for style. The GPUs cost about $20,000 and the people more than $150,000, so the data system is the center: each example has a source, a version and a check. The reinforcement part is an inference cluster and a training cluster with a queue between them, so nobody waits, and each try carries the version of its weights. A sudden jump in the points stops the run, because it is usually a hole. The gates are own tests, safety, people who compare blind, and 1% of the users."</p></div>
+<h2>3. Requirements</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Target</th>
+<th>What it decides</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rhythm</td>
+<td>A new model each month, two weeks from start to gate</td>
+<td>Everything is automatic and repeatable</td>
+</tr>
+<tr>
+<td>Better</td>
+<td>People prefer the new one in at least 55% of the pairs</td>
+<td>Blind comparison as a gate</td>
+</tr>
+<tr>
+<td>Never worse</td>
+<td>No kind of task loses more than 1 point</td>
+<td>Tests by kind</td>
+</tr>
+<tr>
+<td>GPUs</td>
+<td>128 for one week</td>
+<td>Writers and learners at the same time</td>
+</tr>
+<tr>
+<td>Repeat</td>
+<td>A model can be made again from its recipe</td>
+<td>Versions of data, code and settings</td>
+</tr>
+<tr>
+<td>Stop</td>
+<td>A bad run is noticed in one hour, not in three days</td>
+<td>Alarms, small tests during the run</td>
+</tr>
+</tbody>
+</table>
+<h2>4. How big is it?</h2>
+<div class="lvl must">Must know<span>about 3 min to say</span></div>
+<pre data-lang="text" data-file="Each step, 70B model, H100 GPUs (estimated)"><code>1. Examples       100,000 x 1,000 tokens x 3 rounds           88 GPU-hours       $220       + writing them
+2. Comparisons    50,000 pairs x 1,000 tokens x 2 answers     60 GPU-hours       $150       + judging them
+3. Checked tasks  300 rounds x 11 minutes x 128 GPUs       7,040 GPU-hours    $17,600
+4. Tests          20 times during the runs                   400 GPU-hours     $1,000
+People            50,000 comparisons x 3 minutes = 2,500 hours at $30         $75,000
+                  5,000 examples written by experts x 20 minutes at $60      $100,000</code></pre>
+<p><strong>So what?</strong> People cost nine times more than all GPUs. Two consequences: never ask people what a program can check, and never throw away a judgment. Store it so that it can be used again next month.</p>
+<h2>5. Architecture</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 734 87" style="width:734px" role="img" aria-label="The pipeline. Click a box for the reason, the alternative and the trap."><defs><marker id="mkcaseposttraining1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M120.9 27.5H149.9" marker-end="url(#mkcaseposttraining1)"/><path class="ed" d="M234.9 27.5H263.9" marker-end="url(#mkcaseposttraining1)"/><path class="ed" d="M369.9 27.5H398.9" marker-end="url(#mkcaseposttraining1)"/><path class="ed" d="M518.9 27.5H547.9" marker-end="url(#mkcaseposttraining1)"/><path class="ed" d="M611.9 27.5H640.9" marker-end="url(#mkcaseposttraining1)"/><path class="ed" d="M688.1 53.0V71.0H60.5V56.0" marker-end="url(#mkcaseposttraining1)"/><g class="nd n-bx" data-t="Data store" data-d="Each example: from where, who checked it, for which purpose, which rights." data-w="Can be used again, and removed." data-o="Files in folders." data-x="Nobody knows what is in the model."><rect x="2.0" y="2.0" width="116.9" height="51" rx="9"/><text class="nt" x="60.5" y="24.0" text-anchor="middle">Data store</text><text class="ns" x="60.5" y="39.0" text-anchor="middle">versions, sources</text></g><g class="nd n-t" data-t="Examples" data-d="100,000 good answers. The model learns to answer." data-w="First step." data-o="-" data-x="-"><rect x="152.9" y="2.0" width="80.0" height="51" rx="9"/><text class="nt" x="192.9" y="24.0" text-anchor="middle">Examples</text><text class="ns" x="192.9" y="39.0" text-anchor="middle">form</text></g><g class="nd n-a" data-t="Comparisons" data-d="&quot;A is better than B.&quot; DPO." data-w="Polite, clear, right length." data-o="Reward model and PPO." data-x="More complicated, tricks the judge."><rect x="266.9" y="2.0" width="101.0" height="51" rx="9"/><text class="nt" x="317.4" y="24.0" text-anchor="middle">Comparisons</text><text class="ns" x="317.4" y="39.0" text-anchor="middle">taste</text></g><g class="nd n-r" data-t="Checked tasks" data-d="Code, math, tools. The model tries, a program checks." data-w="Learns more than people can show." data-o="More examples." data-x="Only as good as the examples."><rect x="401.9" y="2.0" width="115.0" height="51" rx="9"/><text class="nt" x="459.4" y="24.0" text-anchor="middle">Checked tasks</text><text class="ns" x="459.4" y="39.0" text-anchor="middle">solve</text></g><g class="nd n-b" data-t="Tests" data-d="By kind, safety, people compare blind." data-w="Nobody trains on them." data-o="Public tests." data-x="They are in the training data."><rect x="550.9" y="2.0" width="59.0" height="51" rx="9"/><text class="nt" x="580.4" y="24.0" text-anchor="middle">Tests</text><text class="ns" x="580.4" y="39.0" text-anchor="middle">secret</text></g><g class="nd n-bx" data-t="Users" data-d="Feedback goes back into the data store, after a check." data-w="-" data-o="-" data-x="-"><rect x="643.9" y="2.0" width="88.4" height="51" rx="9"/><text class="nt" x="688.1" y="24.0" text-anchor="middle">Users</text><text class="ns" x="688.1" y="39.0" text-anchor="middle">1%, then all</text></g><text class="el" x="374.3" y="74.5" text-anchor="middle">new data</text></svg></div><figcaption>The pipeline. Click a box for the reason, the alternative and the trap.</figcaption></figure>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 586 87" style="width:586px" role="img" aria-label="Inside the step &quot;checked tasks&quot;. Click a box."><defs><marker id="mkcaseposttraining2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M63.0 27.5H92.0" marker-end="url(#mkcaseposttraining2)"/><path class="ed" d="M170.0 27.5H199.0" marker-end="url(#mkcaseposttraining2)"/><path class="ed" d="M315.2 27.5H344.2" marker-end="url(#mkcaseposttraining2)"/><path class="ed" d="M471.8 27.5H500.8" marker-end="url(#mkcaseposttraining2)"/><path class="ed" d="M543.8 53.0V71.0H131.5V56.0" marker-end="url(#mkcaseposttraining2)"/><g class="nd n-bx" data-t="Tasks" data-d="With a value for difficulty. Those that are always or never solved are taken out." data-w="-" data-o="-" data-x="-"><rect x="2.0" y="2.0" width="59.0" height="51" rx="9"/><text class="nt" x="31.5" y="24.0" text-anchor="middle">Tasks</text><text class="ns" x="31.5" y="39.0" text-anchor="middle">50,000</text></g><g class="nd n-b" data-t="Writers" data-d="An inference cluster. 1,000 tasks × 16 tries." data-w="About 10 minutes." data-o="-" data-x="-"><rect x="95.0" y="2.0" width="73.0" height="51" rx="9"/><text class="nt" x="131.5" y="24.0" text-anchor="middle">Writers</text><text class="ns" x="131.5" y="39.0" text-anchor="middle">64 GPUs</text></g><g class="nd n-a" data-t="Checkers" data-d="Run the code, compare the result." data-w="On CPUs, at the same time." data-o="On the GPU servers." data-x="Code from the model next to the weights."><rect x="202.0" y="2.0" width="111.2" height="51" rx="9"/><text class="nt" x="257.6" y="24.0" text-anchor="middle">Checkers</text><text class="ns" x="257.6" y="39.0" text-anchor="middle">1,000 closed VMs</text></g><g class="nd n-t" data-t="Queue" data-d="Holds at most two rounds." data-w="Nobody waits." data-o="One after the other." data-x="Half of the GPUs do nothing."><rect x="347.2" y="2.0" width="122.6" height="51" rx="9"/><text class="nt" x="408.5" y="24.0" text-anchor="middle">Queue</text><text class="ns" x="408.5" y="39.0" text-anchor="middle">tries with version</text></g><g class="nd n-r" data-t="Learners" data-d="Take the tries, change the weights." data-w="About 9 minutes." data-o="-" data-x="-"><rect x="503.8" y="2.0" width="80.0" height="51" rx="9"/><text class="nt" x="543.8" y="24.0" text-anchor="middle">Learners</text><text class="ns" x="543.8" y="39.0" text-anchor="middle">64 GPUs</text></g><text class="el" x="337.6" y="74.5" text-anchor="middle">new weights, 140 GB</text></svg></div><figcaption>Inside the step &quot;checked tasks&quot;. Click a box.</figcaption></figure>
+<h2>6. One month, start to finish</h2>
+<div class="lvl must">Must know<span>about 3 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Day</th>
+<th>What happens</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 to 5</td>
+<td>New data: 15,000 comparisons from last month's weak kinds</td>
+<td>People check 5% of it twice</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Examples, 11 hours on one server</td>
+<td>Small test: does it answer in the right form?</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Comparisons, one hour on 64 GPUs</td>
+<td>Is the length of the answers still normal?</td>
+</tr>
+<tr>
+<td>8 to 10</td>
+<td>Checked tasks, 55 hours</td>
+<td>Test every 25 rounds. Stop at the best point, not at the end</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Short round for style</td>
+<td>Compare with day 7</td>
+</tr>
+<tr>
+<td>12 to 14</td>
+<td>Gates: tests, safety, 1,000 blind comparisons</td>
+<td>Go or no</td>
+</tr>
+<tr>
+<td>15 to 21</td>
+<td>1% of the users</td>
+<td>Then all</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="json" data-file="The recipe. With this, the model can be made again"><code>{
+  "model": "assistant-2027-01",
+  "base": "base-70b-v3",
+  "steps": [
+    {"kind": "examples",    "data": "sft-2027-01 (100,214)", "rounds": 3},
+    {"kind": "comparisons", "data": "pairs-2027-01 (50,031)", "method": "DPO"},
+    {"kind": "tasks",       "data": "tasks-code-v9, tasks-tools-v4", "rounds": 300, "best_round": 225}
+  ],
+  "code": "a91c22e", "tests": "gate-v14"
+}</code></pre>
+<p><code>best_round: 225</code> is not a mistake. After round 225, the points still went up, but the tests did not.</p>
+<h2>7. Deep dive: the data store</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<p><strong>The problem.</strong> After six months, there are 400,000 examples from 30 sources. One supplier of data has copied answers from a competitor's model. Which of our models contain them?</p>
+<pre data-lang="json" data-file="One comparison in the store"><code>{
+  "id": "p-88121", "question_from": "users, 1% sample, names removed",
+  "answers": ["assistant-2026-12", "assistant-2026-12"],
+  "better": "A", "judged_by": ["person-31", "person-77"], "agree": true,
+  "reason": "B invents a date",
+  "rights": "internal", "in_tests": false,
+  "used_in": ["assistant-2027-01"]
+}</code></pre>
+<p>With <code>used_in</code>, the question above is one query.</p>
+<p><strong>What people should judge.</strong> Not chance pairs. The best ones are where it is not clear:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Pair</th>
+<th>Worth</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Both answers almost the same</td>
+<td>Little. People press by chance</td>
+</tr>
+<tr>
+<td>One is clearly nonsense</td>
+<td>Little. The model knows that already</td>
+</tr>
+<tr>
+<td>Two good answers with a different idea</td>
+<td>High</td>
+</tr>
+<tr>
+<td>The judge model says A, and it is not sure</td>
+<td>High. The person teaches both</td>
+</tr>
+</tbody>
+</table>
+<div class="live"><h4>The interviewer pushes on data</h4><div class="tn i"><b>Interviewer</b><p>Judging by a model costs a hundredth. Why people at all?</p></div><div class="tn y"><b>You</b><p>I use both. A model judges 500,000 pairs, people 50,000. People judge the unclear ones, and a sample that shows how good the judge model is. If I use only the model, my assistant learns the taste of the judge: long answers, many lists. After three months, that is all it can do.</p></div><div class="tn i"><b>Interviewer</b><p>Two people disagree in 35% of the cases.</p></div><div class="tn y"><b>You</b><p>Then the instruction is unclear. I look at the pairs: often one takes "more complete" and the other "shorter". We decide this as a product question, write it down with examples, and they agree more. Pairs with no agreement are not used for training. They would only teach noise.</p></div><div class="tn n"><b>What just happened</b><p>The disagreement was read as a sign about the instruction and not about the people.</p></div></div>
+<h2>8. Deep dive: nobody waits</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<pre data-lang="text" data-file="One round, two ways"><code>One after the other     write 10  | check 1 | learn 9 | send 0.3        = 20 minutes. Each half works half of the time
+With a queue            writers:   round 7      round 8      round 9
+                        learners:         round 6      round 7      round 8     = 11 minutes per round
+300 rounds: 100 hours or 55 hours. Saved: 45 hours x 128 GPUs x $2.50 = $14,400</code></pre>
+<p><strong>A third way:</strong> all 128 GPUs write, then all 128 learn. In theory, that is just as fast as the queue: 5 + 1 + 5 minutes. But each change of role takes about two minutes, because the memory for training must be loaded and removed again. That makes 15 minutes per round. For small models, where the change takes seconds, this way is simpler and good enough.</p>
+<p><strong>The long tail.</strong> Most tries have 2,000 tokens, and a few have 16,000. A round is as slow as its longest try:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Way</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wait for all</td>
+<td>10 minutes become 25</td>
+</tr>
+<tr>
+<td>Cut at 8,000 tokens and count as wrong</td>
+<td>Fast, but the model learns: long thinking is bad</td>
+</tr>
+<tr>
+<td><strong>Late ones go into the next round</strong></td>
+<td>Fast, and nothing is lost. They are one version older</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The sizes must fit.</strong> If the learners are faster, they wait for tries. Look at the queue: always empty means more writers, always full means more learners. As answers become longer during the training, this moves. So 16 of the 128 GPUs can change sides.</p>
+<div class="live"><h4>The interviewer pushes on failure</h4><div class="tn i"><b>Interviewer</b><p>A writer server dies in round 140.</p></div><div class="tn y"><b>You</b><p>Not a problem. Its 1,000 tries are missing, and other writers take them. Writers have no state. If a learner dies, that is different: all learners need each other. They go back to the last save, 10 rounds ago at most, and the queue is emptied, because its tries belong to newer weights than the learners now have.</p></div><div class="tn i"><b>Interviewer</b><p>And the 1,000 checkers?</p></div><div class="tn y"><b>You</b><p>Closed VMs, as in <a href="#case-sandbox">case 12</a>. If one hangs, the try counts as "no result" and not as wrong. This is a small detail with a large effect. If a broken checker says "wrong", the model learns that a right solution is bad.</p></div><div class="tn n"><b>What just happened</b><p>"No result is not wrong" is a mistake that has really destroyed training runs. Excellent.</p></div></div>
+<h2>9. Deep dive: when better points are worse</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<pre data-lang="text" data-file="What the team sees at the gates (invented)"><code>                              old      new
+Code, own tests               61%      70%      + 9
+Tools                         74%      78%      + 4
+Conversation, model judge     --       58% prefer new
+Conversation, people          --       47% prefer new       &lt;- people like the OLD one more
+Average length of answers     210      390 tokens</code></pre>
+<p>The judge model likes the new one, people do not. The length shows why. The reward was for complete answers, and the judge model takes "long" for "complete".</p>
+<p><strong>Repair.</strong> Compare only pairs with a similar length, or give a small minus for each extra token. Then make the comparisons step again, and not the complete pipeline.</p>
+<p><strong>Protection for all months:</strong> four numbers are always on one page: points, people's opinion, length, share of refusals. If the points go up and one of the other three moves, look at examples.</p>
+<div class="live"><h4>The interviewer pushes on forgetting</h4><div class="tn i"><b>Interviewer</b><p>After the code training, the model is worse in Hindi.</p></div><div class="tn y"><b>You</b><p>That is normal. What is not trained gets weaker. Two tools: in each round, 10% of the learning is from old, mixed data, so that nothing is forgotten. And small tests of all kinds every 25 rounds, so I see it on the first day.</p></div><div class="tn i"><b>Interviewer</b><p>You find it at the gate, on day 13. Start again?</p></div><div class="tn y"><b>You</b><p>No. Mix two sets of weights: 80% new and 20% from day 7. That is one hour of work, and often brings back most of Hindi and loses little code. It sounds strange, but it works well when both come from the same start. If it is not enough, a short round with Hindi examples.</p></div><div class="tn n"><b>What just happened</b><p><button type="button" class="tm" data-n="mixing weights" data-x="The average of two versions of the same model. It often keeps skills of both.">Mixing weights</button> is a practical trick from real labs. It also shows a calm reaction under time pressure.</p></div></div>
+<h2>10. Failures</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>What fails</th>
+<th>What happens</th>
+<th>What we do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The model finds a hole in the checker</td>
+<td>Points jump</td>
+<td>Alarm at +5 points, people read 50 tries, tests outside of the VM</td>
+</tr>
+<tr>
+<td>Test questions are in the training data</td>
+<td>Everything looks good</td>
+<td>Compare all data with the tests before the start</td>
+</tr>
+<tr>
+<td>The learning becomes unstable</td>
+<td>Text becomes nonsense</td>
+<td>Back to the last good save, smaller steps</td>
+</tr>
+<tr>
+<td>Bad data from a supplier</td>
+<td>Hidden in the model</td>
+<td><code>used_in</code>, take it out, make the next model without it</td>
+</tr>
+</tbody>
+</table>
+<h2>11. Your turn: review this design</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p>A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.</p>
+<pre data-lang="text" data-file="Design proposal: post-training v1"><code> 1.  Start with reinforcement learning, because it is the strongest method.
+ 2.  Writers and learners use the same 128 GPUs, one after the other.
+ 3.  If a checker does not answer in time, the try counts as wrong.
+ 4.  Tasks: the 1,000 most difficult ones, because the model learns most from them.
+ 5.  A judge model gives all points. No people, to save money.
+ 6.  We train until the points do not rise any more.
+ 7.  All user chats of the month go into the training.
+ 8.  Released is the model with the best average over all tests.</code></pre>
+<details class="qa"><summary><span>Line 1: what does the base model do with a task?</span></summary><div><p>It continues the text, for example with more tasks. No try is right, so there is no signal. Examples first.</p></div></details>
+<details class="qa"><summary><span>Line 2: what do 64 GPUs do at any moment?</span></summary><div><p>If the GPUs are split, half of them wait. If all change their role, they do it 600 times, and each change costs about two minutes. Use two groups with a queue.</p></div></details>
+<details class="qa"><summary><span>Line 3: what does the model learn from a broken checker?</span></summary><div><p>That good solutions are bad. Count it as no result.</p></div></details>
+<details class="qa"><summary><span>Line 4: what happens at 0 of 16?</span></summary><div><p>Nothing. Take tasks that are solved in 10 to 90% of the tries.</p></div></details>
+<details class="qa"><summary><span>Line 5: what will the answers look like after three months?</span></summary><div><p>As the judge likes them, mostly long. People must judge a part.</p></div></details>
+<details class="qa"><summary><span>Line 6: what is the best point?</span></summary><div><p>Earlier. After it, the points rise and the quality falls. Use tests that are not part of the reward.</p></div></details>
+<details class="qa"><summary><span>Line 7: name two problems.</span></summary><div><p>Private data, for which you may have no permission, and bad answers of the old model as examples. <strong>You would train your own mistakes.</strong></p></div></details>
+<details class="qa"><summary><span>Line 8: what does the average hide?</span></summary><div><p>Hindi. No kind may get worse by more than a point.</p></div></details>
+<h2>12. Decision log</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choice</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Order</td>
+<td>Examples, comparisons, tasks, short style</td>
+<td>Each needs the one before</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Comparisons</td>
+<td><button type="button" class="tm" data-n="DPO" data-x="Direct Preference Optimization: training from pairs of a better and a worse answer, without a separate judge.">DPO</button>, people for unclear pairs</td>
+<td>Simple, people are expensive</td>
+<td>A team with much experience: <button type="button" class="tm" data-n="PPO" data-x="A reinforcement learning method in which a separate judge gives points to new answers.">PPO</button></td>
+</tr>
+<tr>
+<td>Reinforcement</td>
+<td>Writers, queue, learners</td>
+<td>11 and not 20 minutes per round</td>
+<td>Small models: one server is enough</td>
+</tr>
+<tr>
+<td>Stop</td>
+<td>At the best test, not at the best points</td>
+<td>Points can be tricked</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Property</td>
+<td>Data and tests stay, weights go</td>
+<td>A new base comes each year</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<h2>13. The 45 minutes on this question</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Minutes</th>
+<th>On the board</th>
+<th>Aloud</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 to 6</td>
+<td>What it should be good at, three steps</td>
+<td>"Data and tests decide"</td>
+</tr>
+<tr>
+<td>6 to 13</td>
+<td>Cost of GPUs and people</td>
+<td>"Human judgment is the most expensive material"</td>
+</tr>
+<tr>
+<td>13 to 31</td>
+<td>Writers, queue, learners</td>
+<td>"A producer and a consumer"</td>
+</tr>
+<tr>
+<td>31 to 42</td>
+<td>Jumps, gates, what people say</td>
+<td>"A jump is a warning"</td>
+</tr>
+<tr>
+<td>42 to 45</td>
+<td>Next month, decision log</td>
+<td>"The data stays, the weights go"</td>
+</tr>
+</tbody>
+</table>
+<section class="xtra"><h2>14. Follow-up questions</h2>
+<div class="lvl extra">Extra depth<span>about 3 min to say</span></div>
+<details class="qa"><summary><span>How do you teach the model to use tools?</span></summary><div><p>With checked tasks: a small copy of a shop with a database. The model gets a request, uses the tools, and code compares the database at the end. A try has several steps, so writers wait for tools. That makes the rounds longer, and more tries must run at the same time.</p></div></details>
+<details class="qa"><summary><span>How do you teach it to say &quot;I do not know&quot;?</span></summary><div><p>Ask the model the same question 10 times before the training. If it gives 10 different answers, it does not know. Make examples for these with "I am not sure". For questions it always answers right, keep the answer. So it learns to look at its own knowledge.</p></div></details>
+<details class="qa"><summary><span>The company has only 8 GPUs. What is possible?</span></summary><div><p>Take an open assistant model, not a base model. Add <button type="button" class="tm" data-n="LoRA" data-x="A small set of extra weights that changes a model&#x27;s behaviour. Many of them can share one base model.">LoRA</button> with some thousand examples, and perhaps DPO. That is most of the use for a normal company. Reinforcement learning is possible with an 8B model.</p></div></details>
+<details class="qa"><summary><span>How do you protect against a model that becomes dangerous by training?</span></summary><div><p>Safety tests during the run and not only at the end, a part of safety examples in each step, and no release without the safety gate. The team for safety can stop a release, and it does not report to the team that trains.</p></div></details>
+</section><section class="xtra"><h2>15. How answers differ by level</h2>
+<div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Topic</th>
+<th>Mid-level</th>
+<th>Senior</th>
+<th>Staff</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Start</td>
+<td>SFT and RLHF</td>
+<td>Why this order</td>
+<td>What it should be good at, data and tests as property</td>
+</tr>
+<tr>
+<td>System</td>
+<td>A training job</td>
+<td>Writers and learners</td>
+<td>Queue, version of the tries, tail, changing sides</td>
+</tr>
+<tr>
+<td>Quality</td>
+<td>Benchmarks</td>
+<td>Own tests by kind</td>
+<td>Points against people, length, forgetting</td>
+</tr>
+<tr>
+<td>Data</td>
+<td>Collect more</td>
+<td>Sources and versions</td>
+<td>Which pair is worth a judgment</td>
+</tr>
+</tbody>
+</table>
+<div class="keys"><h4>Remember these five</h4><ul>
+<li>Form, taste, solving: in this order.</li>
+<li>People cost nine times more than the GPUs. Do not waste judgments.</li>
+<li>Writers and learners with a queue: a producer and a consumer.</li>
+<li>A jump in the points is a hole until you have read the tries.</li>
+<li>The data and the tests stay. The weights go.</li>
+</ul></div>
+<ol class="refs">
+<li>Lambert et al., "Tulu 3: Pushing Frontiers in Open Language Model Post-Training", 2024. A research team published its complete pipeline, with data, code and tests: examples, then comparisons with DPO, then reinforcement learning with answers that a program can check. What it means for you: this is the best public example of the order on this page, and you can read each decision. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2411.15124">Paper</a></li>
+<li>Gao et al., "Scaling Laws for <button type="button" class="tm" data-n="reward model" data-x="A model that gives points to answers. It learns from comparisons made by people.">Reward Model</button> Overoptimization", 2022. The authors measured what happens when a model is trained longer and longer against a judge model. The points of the judge rise, and the true quality first rises and then falls. What it means for you: stop earlier than the points tell you. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2210.10760">Paper</a></li>
+<li>The sources for DPO, PPO and reinforcement learning with checked tasks are on the page <a href="#fine-tuning">Fine-tuning and reinforcement learning</a>.</li>
+</ol></section>

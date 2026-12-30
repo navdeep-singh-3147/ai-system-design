@@ -24,11 +24,11 @@ Case page      LLM inference API
 <li><strong>The answer in one minute</strong>, as you would say it.</li>
 <li><strong>Requirements</strong>: each target, why that number, and what it decides.</li>
 <li><strong>Capacity math</strong>, line by line.</li>
-<li><strong>Architecture</strong>. Click a box to see why it is there, the alternative and what goes wrong. A table compares real technologies.</li>
+<li><strong>Architecture</strong>. Click a box to see why it is there, the alternative and what goes wrong.</li>
 <li><strong>One request from start to finish</strong>, with real JSON and edge cases.</li>
 <li><strong>Deep dives</strong>: the options, the choice, the reason, and when to change it.</li>
-<li><strong>Failures, quality, safety and cost.</strong></li>
-<li><strong>A flawed design to review</strong>, the decision log and the rollout.</li>
+<li><strong>Failures</strong>, and what the design does about them.</li>
+<li><strong>A flawed design to review</strong>, and the decision log.</li>
 <li><strong>The 45 minutes</strong> on this question, follow-up questions, and answers by level.</li>
 </ol>
 <h2>Technical terms</h2>
@@ -49,109 +49,109 @@ Case page      LLM inference API
 <tr>
 <th>Rank</th>
 <th>Design</th>
-<th>Status</th>
+<th>What makes it difficult</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>1</td>
 <td><a href="#case-inference">LLM inference API with batching</a></td>
-<td>Ready</td>
+<td>One long prompt can slow down everybody else</td>
 </tr>
 <tr>
 <td>2</td>
 <td><a href="#case-rag">Enterprise RAG with permissions</a></td>
-<td>Ready</td>
+<td>Nobody may see a document that they have no right to see</td>
 </tr>
 <tr>
 <td>3</td>
 <td><a href="#case-chat">ChatGPT-style assistant</a></td>
-<td>Ready</td>
+<td>Long conversations, and answers that survive a lost connection</td>
 </tr>
 <tr>
 <td>4</td>
 <td><a href="#case-gpu-scheduler">GPU scheduling platform</a></td>
-<td>Ready</td>
+<td>Many teams want the same GPUs at the same time</td>
 </tr>
 <tr>
 <td>5</td>
 <td><a href="#case-playground">Prompt playground</a></td>
-<td>Ready</td>
+<td>To show exactly what produced each answer</td>
 </tr>
 <tr>
 <td>6</td>
 <td><a href="#case-weights">Sending model weights to many GPUs</a></td>
-<td>Ready</td>
+<td>500 GB must reach 1,000 servers in about a minute</td>
 </tr>
 <tr>
 <td>7</td>
 <td><a href="#case-coding">Coding assistant and code review agent</a></td>
-<td>Ready</td>
+<td>The right 50,000 tokens out of 60 million</td>
 </tr>
 <tr>
 <td>8</td>
 <td><a href="#case-agents">Agent platform with safe tool use</a></td>
-<td>Ready</td>
+<td>No agent may do more than its user</td>
 </tr>
 <tr>
 <td>9</td>
 <td><a href="#case-evalplatform">Evaluation platform and launch gate</a></td>
-<td>Ready</td>
+<td>To know if a difference is real or chance</td>
 </tr>
 <tr>
 <td>10</td>
 <td><a href="#case-search">AI search and answer engine</a></td>
-<td>Ready</td>
+<td>One answer in seconds, from pages that can lie</td>
 </tr>
 <tr>
 <td>11</td>
 <td><a href="#case-api">Multi-tenant LLM API: limits and billing</a></td>
-<td>Ready</td>
+<td>The size of a request is known only at its end</td>
 </tr>
 <tr>
 <td>12</td>
 <td><a href="#case-sandbox">Sandboxed code execution</a></td>
-<td>Ready</td>
+<td>Strong walls that open in 20 milliseconds</td>
 </tr>
 <tr>
 <td>13</td>
 <td><a href="#case-multimodal">Multimodal assistant</a></td>
-<td>Ready</td>
+<td>The right digit from the right row</td>
 </tr>
 <tr>
 <td>14</td>
 <td><a href="#case-moderation">Harmful content detection and guardrails</a></td>
-<td>Ready</td>
+<td>Harm is rare, so most alarms are wrong</td>
 </tr>
 <tr>
 <td>15</td>
 <td><a href="#case-support">Customer support agent</a></td>
-<td>Ready</td>
+<td>Solved, and not only answered</td>
 </tr>
 <tr>
 <td>16</td>
 <td><a href="#case-documents">Document processing pipeline</a></td>
-<td>Ready</td>
+<td>To find the 3% that are wrong, without reading everything</td>
 </tr>
 <tr>
 <td>17</td>
-<td>Post-training pipeline</td>
-<td>Planned</td>
+<td><a href="#case-posttraining">Post-training pipeline</a></td>
+<td>Better points can mean a worse model</td>
 </tr>
 <tr>
 <td>18</td>
-<td>Large-scale LLM training</td>
-<td>Planned</td>
+<td><a href="#case-training">Large-scale LLM training</a></td>
+<td>Something breaks every three hours</td>
 </tr>
 <tr>
 <td>19</td>
-<td>Research agent with citations</td>
-<td>Planned</td>
+<td><a href="#case-research">Research agent with citations</a></td>
+<td>To notice what is missing</td>
 </tr>
 <tr>
 <td>20</td>
-<td>Text-to-SQL</td>
-<td>Planned</td>
+<td><a href="#case-text2sql">Text-to-SQL</a></td>
+<td>A wrong number without an error</td>
 </tr>
 </tbody>
 </table>

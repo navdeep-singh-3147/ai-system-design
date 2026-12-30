@@ -1,0 +1,406 @@
+<header class="ph"><div class="eb">Cases · Rank 18</div><h1>Design large-scale LLM training</h1><p class="lead">16,384 GPUs work on one model for weeks. Something breaks every three hours, and each percent of lost time costs $160,000. Design the system that keeps it going.</p><div class="meta"><span>45-minute design round, mostly at AI labs</span></div></header>
+<h2>1. The question</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<blockquote>
+<p>"We want to train a 70B model from the beginning on 15 trillion tokens. You have 16,384 GPUs. Design the training system."</p>
+</blockquote>
+<p><strong>What it really tests.</strong> Can you divide the work so that each part of the network does what it is good at? And do you design for failure as the normal state? The mathematics of learning is only a small part. This is a question about a large machine that must not stand still.</p>
+<p><strong>Read this first:</strong> <a href="#training-scale">Training across many GPUs</a>. It explains copies, <button type="button" class="tm" data-n="gradients" data-x="Numbers that say how much each weight should change after a training step.">gradients</button>, <button type="button" class="tm" data-n="ZeRO / FSDP" data-x="The copies of a model in training divide the memory that they need, and do not all store the same.">ZeRO</button> and saves. This page uses all of them for one design.</p>
+<div id="lvUI"></div>
+
+<h2>Live interview</h2><p>Try this before you read the page, and again after it. The interviewer speaks, you answer aloud, and only then open the strong answer. The clock starts with your first answer.</p><div class="w"><header>Live interview<small>8 questions, 45 minutes</small></header><div class="wb" id="ivUI"></div></div><script type="application/json" id="ivData">[{"t": 0, "q": "Design a training system for a 70B model on 16,384 GPUs.", "w": "We use PyTorch with FSDP and start the job.", "s": "Two numbers first. The work: 6 times 70 billion times 15 trillion operations. With 40% real use, that is 4.4 million GPU-hours, 11 days. Real projects reported about 6.5 million, so I plan 17 days and $16 million. So each percent of lost time is $160,000. My design has one goal: tokens per second, all day, for 17 days. Not the peak of the first hour.", "n": "The candidate has a formula, corrects it with a known real value, and turns it into the goal of the design."}, {"t": 7, "q": "How do you divide the model?", "w": "Data parallel, tensor parallel, pipeline parallel.", "s": "I follow the network. Inside a server, GPUs are connected with 900 GB per second, between servers with 50. Cutting a layer needs data in every layer, so only inside a server: 8 ways. The memory of one server is not enough for training, so two servers share the layers: 40 and 40. That is one copy on 16 GPUs. And then 1,024 copies, each with other text.", "n": "The names are the same in both answers. The strong one gives the reason, a number, and the result."}, {"t": 14, "q": "How long do the copies need to exchange what they learned?", "w": "The network is fast.", "s": "140 GB of changes, divided over 16 GPUs, are 8.75 GB for each. In an exchange over all copies, each GPU sends and receives about twice that, 17.5 GB. With 50 GB per second, that is 0.35 seconds. A step takes 5 seconds, so 7%. And most of it can run while the GPU still calculates the other layers. So the network is not the limit, as long as <em>every<\/em> cable is good.", "n": "Six numbers, one conclusion. And then the important condition."}, {"t": 20, "q": "One cable is bad, and transfers at half speed.", "w": "We do not notice it, it is one of thousands.", "s": "All wait for it. The exchange takes 0.7 seconds for <em>everybody<\/em>. So before the start, each server passes a test: calculate, memory, and speed to its neighbors. The slowest 2% do not take part. And during the training, a small program compares for each GPU how long it takes <em>before<\/em> the exchange. Afterwards, all look the same.", "n": "\"Before the exchange\" is the detail that separates people who did this from people who read about it."}, {"t": 26, "q": "Something breaks every three hours. What happens then?", "w": "We load the last checkpoint.", "s": "Let me count what it costs. Notice: 1 minute. Take a spare server: 3. Load: 3. Repeat what was lost: on average half of the time between two saves, so 10 minutes. Together 17 minutes, eight times a day, 9% of everything, $1.5 million. So I improve each part. Spare servers that already have the program loaded. The save from the memory of the neighbors and not from the storage. And a save every 10 minutes. Then it is 8 minutes and 4%.", "n": "A failure is divided into four parts, and each has its own improvement."}, {"t": 33, "q": "How often do you save? More often is better?", "w": "Every hour, because it takes time.", "s": "There is a best point: the square root of 2 times the cost of a save times the time between failures. If a save costs one minute and failures come every three hours, that is 19 minutes. If I first copy to the memory of the server, the pause is 10 seconds, and the best point is 8 minutes. So a faster save helps twice.", "n": "The formula, two results, and what follows from it."}, {"t": 38, "q": "On day 9, the error stops falling. No machine is broken.", "w": "We wait.", "s": "I have three suspects: text, machine, settings. First I test the same save on other servers with other text. If it falls again, it was one of the two, and I change one back. If not, it is the settings: the steps are too large, so I make them smaller. While this runs, the main training is stopped or continues? I let it continue for two hours, because the result may be needed, and I have the save.", "n": "One change at a time, and a decision about what the expensive machine does in the meantime."}, {"t": 43, "q": "What do you do in the week before the start?", "w": "We test the code.", "s": "Four things. A model with 1 billion weights with the same settings, to the end. The large model for one day on all GPUs, with failures that I cause myself: pull a server, delete a save. A restart that must continue with exactly the same error value. And one page with who decides at night. $1 million for this week is cheap, when 16 follow.", "n": "The rehearsal with caused failures is what serious teams do. A great end."}]</script>
+<h2>2. The answer in one minute</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<div class="say"><h4>Say it in the interview</h4><p>"The work is 4.4 million GPU-hours by the formula and about 6.5 in reality, so 17 days and $16 million. Each layer is cut inside a server, two servers share the layers, and 1,024 copies read different text. The exchange takes 0.35 of 5 seconds. Something breaks every three hours, so the design is about recovery: spare servers that are ready, saves in memory every 8 to 10 minutes and in the storage every 30, and a program that finds slow GPUs before the exchange. I measure tokens per second over the whole day. And before the start, I cause every failure once myself."</p></div>
+<h2>3. Requirements</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Target</th>
+<th>What it decides</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ready</td>
+<td>17 days</td>
+<td>10.5 million tokens per second on average</td>
+</tr>
+<tr>
+<td>Useful time</td>
+<td>Over 95%</td>
+<td>Fast recovery, spare servers</td>
+</tr>
+<tr>
+<td>Lost work at a failure</td>
+<td>Under 10 minutes</td>
+<td>Saves in memory</td>
+</tr>
+<tr>
+<td>Same result</td>
+<td>A restart continues exactly</td>
+<td>Position in the text, random numbers, all are saved</td>
+</tr>
+<tr>
+<td>Bad learning</td>
+<td>Noticed in 30 minutes</td>
+<td>Alarms on the error, tests every 3 hours</td>
+</tr>
+<tr>
+<td>At night</td>
+<td>No person needed for 90% of the failures</td>
+<td>Automatic repair</td>
+</tr>
+</tbody>
+</table>
+<h2>4. How big is it?</h2>
+<div class="lvl must">Must know<span>about 3 min to say</span></div>
+<pre data-lang="text" data-file="Time and money"><code>6.5 million GPU-hours / 16,384           = 397 hours = 17 days
+15 trillion tokens / 17 days             = 10.5 million tokens per second
+A step of 5 seconds                      = 52 million tokens, 51,000 for each copy. About 290,000 steps
+Money: 6.5 million x $2.50               = $16 million.  1% = $160,000</code></pre>
+<pre data-lang="text" data-file="Data that moves"><code>Exchange in each step                    17.5 GB for each GPU, 0.35 seconds
+One save (weights + training memory)     840 GB
+Saves to storage every 30 minutes        40 TB a day. Keep the last 3 and one for each day: 17 TB
+Text to read                             10.5 million tokens per second = 42 MB per second. Almost nothing</code></pre>
+<p><strong>So what?</strong> The text is no problem at all. The saves and the exchange are. Beginners often design a large system for reading data, because it is familiar. Here, one normal server could read it.</p>
+<h2>5. Architecture</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 631 154" style="width:631px" role="img" aria-label="The training machine and what is around it. Click a box."><defs><marker id="mkcasetraining1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M138.0 61.0C152.5 61.0 152.5 27.5 167.0 27.5" marker-end="url(#mkcasetraining1)"/><path class="ed" d="M242.7 69.0V56.0" marker-end="url(#mkcasetraining1)"/><path class="ed" d="M317.4 27.5H346.4" marker-end="url(#mkcasetraining1)"/><path class="ed" d="M416.4 120.0V138.0H242.7V56.0" marker-end="url(#mkcasetraining1)"/><path class="ed" d="M485.4 27.5H514.4" marker-end="url(#mkcasetraining1)"/><path class="ed" d="M573.0 53.0V66.0" marker-end="url(#mkcasetraining1)"/><g class="nd n-bx" data-t="Text" data-d="60 TB, divided before the start. Each copy knows its part and its position." data-w="A restart continues exactly." data-o="Random reading." data-x="Texts twice or never."><rect x="2.0" y="35.5" width="134.0" height="51" rx="9"/><text class="nt" x="69.0" y="57.5" text-anchor="middle">Text</text><text class="ns" x="69.0" y="72.5" text-anchor="middle">cleaned, fixed order</text></g><g class="nd n-r" data-t="Training" data-d="2,048 servers in one program." data-w="-" data-o="-" data-x="-"><rect x="170.0" y="2.0" width="145.4" height="51" rx="9"/><text class="nt" x="242.7" y="24.0" text-anchor="middle">Training</text><text class="ns" x="242.7" y="39.0" text-anchor="middle">1,024 copies x 16 GPUs</text></g><g class="nd n-t" data-t="Spare servers" data-d="2%. Tested, program loaded." data-w="A change in one minute." data-o="Repair first, then continue." data-x="Hours for 16,384 GPUs."><rect x="170.0" y="69.0" width="145.4" height="51" rx="9"/><text class="nt" x="242.7" y="91.0" text-anchor="middle">Spare servers</text><text class="ns" x="242.7" y="106.0" text-anchor="middle">40, warm</text></g><g class="nd n-b" data-t="Save in memory" data-d="Each server keeps its part, and a copy of a neighbor&#x27;s part." data-w="10 seconds of pause." data-o="Only storage." data-x="Longer pause, so fewer saves."><rect x="349.4" y="2.0" width="134.0" height="51" rx="9"/><text class="nt" x="416.4" y="24.0" text-anchor="middle">Save in memory</text><text class="ns" x="416.4" y="39.0" text-anchor="middle">every 8 minutes</text></g><g class="nd n-a" data-t="Watcher" data-d="Compares all servers every step. Takes one out by itself." data-w="Nobody can watch 2,048 servers." data-o="Alarms to people." data-x="20 minutes at night."><rect x="349.4" y="69.0" width="134.0" height="51" rx="9"/><text class="nt" x="416.4" y="91.0" text-anchor="middle">Watcher</text><text class="ns" x="416.4" y="106.0" text-anchor="middle">slow, silent, broken</text></g><g class="nd n-bx" data-t="Storage" data-d="In the background from memory. With &quot;complete&quot; at the end." data-w="For large failures." data-o="-" data-x="-"><rect x="517.4" y="2.0" width="111.2" height="51" rx="9"/><text class="nt" x="573.0" y="24.0" text-anchor="middle">Storage</text><text class="ns" x="573.0" y="39.0" text-anchor="middle">every 30 minutes</text></g><g class="nd n-t" data-t="Tests" data-d="On 64 other GPUs, from the save." data-w="Shows if it really learns." data-o="At the end." data-x="17 days for nothing."><rect x="517.4" y="69.0" width="111.2" height="51" rx="9"/><text class="nt" x="573.0" y="91.0" text-anchor="middle">Tests</text><text class="ns" x="573.0" y="106.0" text-anchor="middle">every 3 hours</text></g><text class="el" x="329.5" y="141.5" text-anchor="middle">replace</text></svg></div><figcaption>The training machine and what is around it. Click a box.</figcaption></figure>
+<h2>6. One failure, second by second</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p>Day 6, 02:14. A GPU in server 811 has a memory fault.</p>
+<pre data-lang="text" data-file="With this design"><code>02:14:07   Server 811 does not finish its step. All others wait at the exchange
+02:14:37   Watcher: no sign from 811 for 30 seconds, all others are fine -&gt; 811 is out
+02:14:40   Stop the step on all servers. The programs keep running, only the step is thrown away
+02:14:45   Spare server 2,051 takes the place of 811
+02:15:20   It loads the part of 811 from the neighbor, who had a copy: 280 GB, a few seconds
+02:15:40   All others go back to their own save in memory from 02:09
+02:15:45   Training continues. Lost: 98 seconds of standing and 5 minutes of work
+02:20      811 is tested by itself. Memory fault confirmed, ticket for the technician</code></pre>
+<p>Nobody was woken up. In the morning, the report says: "2 failures, 13 minutes lost, both servers replaced."</p>
+<pre data-lang="text" data-file="The same failure without it"><code>02:14   All GPUs wait. After 10 minutes, a time limit ends the program with an error
+02:25   An alarm wakes an engineer. 02:50   She has found server 811
+03:05   New start: load the program on 2,048 servers, read 840 GB from storage
+03:20   Training continues from the save at 01:30.  Lost: 110 minutes x 16,384 GPUs = 30,000 GPU-hours = $75,000</code></pre>
+<h2>7. Deep dive: dividing the model</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<p><strong>The problem.</strong> 70 billion weights need 1,120 GB during training. A server has 640 GB. And three connections have very different speeds.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Connection</th>
+<th>Speed</th>
+<th>What may use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Inside the GPU</td>
+<td>3,350 GB/s</td>
+<td>Calculating</td>
+</tr>
+<tr>
+<td>Between the 8 GPUs of a server</td>
+<td>900 GB/s</td>
+<td>Cutting a layer: data in every layer</td>
+</tr>
+<tr>
+<td>Between servers</td>
+<td>50 GB/s for each GPU</td>
+<td>Handing over between groups of layers, exchange once per step</td>
+</tr>
+</tbody>
+</table>
+<ol class="walk">
+<li><strong>Cut each layer into 8</strong>, inside one server.</li>
+<li><strong>Share the 80 layers between 2 servers.</strong> At the border, one small piece goes over the network for each part of the text.</li>
+<li><strong>Repeat 1,024 times</strong> with different text.</li>
+<li><strong>Memory:</strong> 1,120 GB on 16 GPUs are 70 GB for each. That leaves only 10 GB for the work in between. Too tight. So the largest part, the training memory of 560 GB, is divided over 4 copies: 9 GB and not 35 for each GPU. Now each GPU holds 44 GB, and 36 are free.</li>
+</ol>
+<pre data-lang="text" data-file="Why two servers do not simply wait for each other"><code>Server 1 works on layers 1-40, then server 2 on 41-80. Alone, each would wait half of the time
+So the text of a step is cut into 16 small parts:
+Server 1:  part1  part2  part3  part4 ...
+Server 2:         part1  part2  part3 ...        waiting only at the beginning and the end: 1 of 17, about 6%</code></pre>
+<div class="live"><h4>The interviewer pushes on choices</h4><div class="tn i"><b>Interviewer</b><p>Why not one server per copy, with a trick to save memory?</p></div><div class="tn y"><b>You</b><p>Possible: divide everything over many copies with ZeRO, and calculate results again to save memory. Then each server must collect weights from others for every layer, over the slow network. At this size, that costs more than the 6% waiting of my way. For 256 GPUs, I would choose the simple way, because it is much easier to operate.</p></div><div class="tn i"><b>Interviewer</b><p>The model is a <button type="button" class="tm" data-n="mixture of experts" data-x="A model with many specialist parts, of which only a few are used for each token. All must still be in memory.">mixture of experts</button>. What changes?</p></div><div class="tn y"><b>You</b><p>The experts are divided over GPUs, and each token must travel to its expert, in every layer. So the traffic goes from "once per step" to "every layer", between many GPUs. The network becomes the limit, and I must place the experts of one layer as near as possible. The rest stays the same.</p></div><div class="tn n"><b>What just happened</b><p>The second answer follows the data. That works for each new architecture, also for one that the candidate has never seen.</p></div></div>
+<h2>8. Deep dive: failures are normal</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<pre data-lang="text" data-file="Where the time goes on one day, 8 failures"><code>                           Simple design        This design
+Notice                       1 min                0.5
+Replace                      3                    1
+Load                         3                    0.5
+Repeat lost work            10  (save every 20)   4   (every 8)
+Together                    17 min                6 min
+Pause for saving             72 x 20 s = 24 min   180 x 10 s = 30 min
+Lost per day                160 min = 11%         78 min = 5.4%</code></pre>
+<p>Look at the last lines. With so many saves, the <em>saves</em> cost more than the failures. So the next improvement is not faster repair. It is a shorter pause: copy while the next step already calculates. Then 10 seconds become about 2, and the loss is under 4%.</p>
+<p><strong>Different failures need different answers.</strong> One recipe for all is slow.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Failure</th>
+<th>How often</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One GPU or server</td>
+<td>6 a day</td>
+<td>Spare server, save from the neighbor's memory</td>
+</tr>
+<tr>
+<td>Network for a moment</td>
+<td>1 or 2 a day</td>
+<td>Wait 20 seconds, continue the same step</td>
+</tr>
+<tr>
+<td>A complete rack with 4 servers</td>
+<td>Once a week</td>
+<td>The neighbor's copy must be in <em>another</em> rack</td>
+</tr>
+<tr>
+<td>Power for a part of the building</td>
+<td>Once a month</td>
+<td>Save from the storage</td>
+</tr>
+<tr>
+<td>A mistake in our program</td>
+<td>More than you think</td>
+<td>Go back one version, save from the storage</td>
+</tr>
+</tbody>
+</table>
+<div class="live"><h4>The interviewer pushes on silent mistakes</h4><div class="tn i"><b>Interviewer</b><p>A GPU calculates wrong and gives no error. How do you find it?</p></div><div class="tn y"><b>You</b><p>One wrong number spreads into all copies in the next exchange, so afterwards everything is a little wrong. So I check before. Every few minutes, two GPUs in different servers calculate the same small part, and the results must be equal. If not, a third one decides. This costs about 0.1%.</p></div><div class="tn i"><b>Interviewer</b><p>And if you find it after a day?</p></div><div class="tn y"><b>You</b><p>Then the saves of this day are suspicious. I go back to the last save from before the first wrong check. That is why one save of each day is kept, and not only the last three. It costs a day, $1 million. The check costs $16,000. That is an easy comparison.</p></div><div class="tn n"><b>What just happened</b><p>Price of the protection against price of the damage. This is how decisions at this scale are made.</p></div></div>
+<h2>9. Deep dive: is it still learning well?</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Signal</th>
+<th>Normal</th>
+<th>Alarm</th>
+<th>First action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Error on the training text</td>
+<td>Falls slowly, with small noise</td>
+<td>Jump of more than 10% that stays for 50 steps</td>
+<td>Back 30 minutes, skip this text</td>
+</tr>
+<tr>
+<td>Size of the changes</td>
+<td>Stable</td>
+<td>10 times larger</td>
+<td>Cut them, look for bad text</td>
+</tr>
+<tr>
+<td>Tests every 3 hours</td>
+<td>Rise slowly</td>
+<td>Fall two times in a row</td>
+<td>People look</td>
+</tr>
+<tr>
+<td>Tokens per second</td>
+<td>10.5 million</td>
+<td>Under 10</td>
+<td>Watcher looks for a slow server</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The text has an order, and the order can hurt.</strong> If all legal texts come on day 9, the model becomes a lawyer on day 9. So the text is mixed well before the start, and each hour has the same mix.</p>
+<p><strong>Small first.</strong> A model with 1 billion weights on the same text shows 90% of the problems for 1% of the price. With models of 1, 3 and 8 billion, you can draw a line and predict the error of the large one. If the large one is far above this line on day 2, stop. Do not wait for day 17.</p>
+<h2>10. Failures around the training</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>What fails</th>
+<th>What happens</th>
+<th>What we do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Storage is full</td>
+<td>Saves fail, nobody notices</td>
+<td>An alarm if the last complete save is older than 45 minutes</td>
+</tr>
+<tr>
+<td>A save cannot be loaded</td>
+<td>You learn it at the next failure</td>
+<td>Every save is loaded once by the test GPUs. So the test is also a check</td>
+</tr>
+<tr>
+<td>Two failures at the same time</td>
+<td>The neighbor's copy is gone too</td>
+<td>Save from the storage, up to 30 minutes lost</td>
+</tr>
+<tr>
+<td>Tests are in the text</td>
+<td>Wonderful results</td>
+<td>Compare the text with all tests before the start</td>
+</tr>
+</tbody>
+</table>
+<h2>11. Your turn: review this design</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p>A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.</p>
+<pre data-lang="text" data-file="Design proposal: training system v1"><code> 1.  Each layer is cut over 64 GPUs in 8 servers, to save memory.
+ 2.  Save every 3 hours, directly to storage, all GPUs wait.
+ 3.  All 16,384 GPUs train. No spare ones, they would be a waste.
+ 4.  To find slow GPUs, we look at the time of each step per server.
+ 5.  A save contains the weights.
+ 6.  A person decides about each restart.
+ 7.  First start: the full model on all GPUs. Small tests cost time.
+ 8.  Success is measured by GPU use: 98%.</code></pre>
+<details class="qa"><summary><span>Line 1: which connection is used in every layer?</span></summary><div><p>The slow one between servers. Cut layers only inside a server.</p></div></details>
+<details class="qa"><summary><span>Line 2: how much is lost at each failure?</span></summary><div><p>1.5 hours on average, with a failure every 3 hours. Half of all the work would be done twice. <strong>This training may never finish.</strong></p></div></details>
+<details class="qa"><summary><span>Line 3: what do 16,376 GPUs do when one server breaks?</span></summary><div><p>Wait for a technician. 2% spare servers cost less than one hour a day.</p></div></details>
+<details class="qa"><summary><span>Line 4: why do all servers show the same time?</span></summary><div><p>They wait for each other at the exchange. Measure the time before it.</p></div></details>
+<details class="qa"><summary><span>Line 5: what is missing?</span></summary><div><p>The training memory, the position in the text, the random numbers. Without them, the error jumps after a restart.</p></div></details>
+<details class="qa"><summary><span>Line 6: what happens at 02:14?</span></summary><div><p>20 to 60 minutes until somebody is awake. Known failures need an automatic answer.</p></div></details>
+<details class="qa"><summary><span>Line 7: what is the price of the first mistake?</span></summary><div><p>A day on all GPUs, $1 million. The small model finds most of them for a hundredth.</p></div></details>
+<details class="qa"><summary><span>Line 8: a GPU that waits in a loop shows 100%. What do you measure?</span></summary><div><p>Tokens per second, over the whole day, with all stops.</p></div></details>
+<h2>12. Decision log</h2>
+<div class="lvl must">Must know<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choice</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Division</td>
+<td>8 in a server, 2 servers, 1,024 copies</td>
+<td>Each cut uses the connection that fits</td>
+<td>GPUs with more memory, or 72 GPUs with a fast connection</td>
+</tr>
+<tr>
+<td>Saves</td>
+<td>Memory every 8 minutes, storage every 30</td>
+<td>The formula, a failure every 3 hours</td>
+<td>Fewer failures</td>
+</tr>
+<tr>
+<td>Spare</td>
+<td>2%, warm</td>
+<td>A minute and not an hour</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Decisions at night</td>
+<td>A program for known failures</td>
+<td>90% are the same six kinds</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Before the start</td>
+<td>One week of tests with caused failures</td>
+<td>$1 million protects 16</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<h2>13. The 45 minutes on this question</h2>
+<div class="lvl must">Must know<span>about 1 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Minutes</th>
+<th>On the board</th>
+<th>Aloud</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 to 7</td>
+<td>4.4 and 6.5 million hours</td>
+<td>"1% is $160,000"</td>
+</tr>
+<tr>
+<td>7 to 20</td>
+<td>Three connections, three cuts, 0.35 s</td>
+<td>"I follow the network"</td>
+</tr>
+<tr>
+<td>20 to 38</td>
+<td>One failure in four parts, formula for saves</td>
+<td>"Failure is the normal state"</td>
+</tr>
+<tr>
+<td>38 to 43</td>
+<td>The error does not fall</td>
+<td>"Text, machine or settings. One change at a time"</td>
+</tr>
+<tr>
+<td>43 to 45</td>
+<td>The week before</td>
+<td>"I cause every failure once myself"</td>
+</tr>
+</tbody>
+</table>
+<section class="xtra"><h2>14. Follow-up questions</h2>
+<div class="lvl extra">Extra depth<span>about 3 min to say</span></div>
+<details class="qa"><summary><span>You get 32,768 GPUs. Are you ready in half the time?</span></summary><div><p>Not quite. Failures come twice as often, every 1.5 hours, and each stops twice as many GPUs. And the steps read twice as much text, from which the model learns less than twice as much. I would expect 10 days and not 8.5, and first ask if 16,384 GPUs for a second model are not worth more.</p></div></details>
+<details class="qa"><summary><span>The GPUs are in two buildings, 50 km apart.</span></summary><div><p>The exchange in each step would need a very strong line. Two ways: a real connection of several terabits, or let each building train alone for 50 steps and then take the average. The second needs 50 times less traffic, and the result is a little worse. This is an active field of research.</p></div></details>
+<details class="qa"><summary><span>Can you use 8 bits for training, to save memory?</span></summary><div><p>New GPUs calculate in 8 bits with special formats, and there are public models trained in this way. It gives up to twice the speed, but it needs care: small changes get lost in rounding, so the exact weights stay in 32 bits. I would test it with the 1B model first.</p></div></details>
+<details class="qa"><summary><span>How do you decide between a 70B model and a 140B model with half the text?</span></summary><div><p>With the small models and the line. For a fixed amount of work, there is a best balance between size and text. But a smaller model with more text is cheaper to <em>use</em> for years. If it has many users, I choose smaller and longer.</p></div></details>
+</section><section class="xtra"><h2>15. How answers differ by level</h2>
+<div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Topic</th>
+<th>Mid-level</th>
+<th>Senior</th>
+<th>Staff</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Start</td>
+<td>Names a tool</td>
+<td>Calculates the work</td>
+<td>Corrects it with real projects, sets the price of 1%</td>
+</tr>
+<tr>
+<td>Division</td>
+<td>Three names</td>
+<td>Follows the network</td>
+<td>Calculates the exchange, and what changes with experts</td>
+</tr>
+<tr>
+<td>Failures</td>
+<td>Load the last save</td>
+<td>Four parts, spare servers</td>
+<td>Formula, sees when saving costs more than failing</td>
+</tr>
+<tr>
+<td>Learning</td>
+<td>Looks at the error</td>
+<td>Tests every 3 hours</td>
+<td>Predicts with small models, stops early</td>
+</tr>
+</tbody>
+</table>
+<div class="keys"><h4>Remember these five</h4><ul>
+<li>Work = 6 × weights × tokens. Then add about half for real life.</li>
+<li>Cut layers inside a server, and nowhere else.</li>
+<li>Everybody waits for the slowest. Measure before the exchange.</li>
+<li>Best time between saves: square root of (2 × cost of a save × time between failures).</li>
+<li>Cause every failure yourself before the start.</li>
+</ul></div>
+<ol class="refs">
+<li>Jiang et al., "MegaScale: Scaling Large Language Model Training to More Than 10,000 GPUs", NSDI 2024. Engineers at ByteDance describe the operation of a training on 12,288 GPUs: tools for finding slow servers, fast saves and automatic restarts. What it means for you: their list of real problems is the best preparation for the second half of this interview. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2402.15627">Paper</a></li>
+<li>Hoffmann et al., "Training Compute-Optimal Large Language Models", 2022 (Chinchilla). The authors trained more than 400 models and found that size and amount of text should grow together, about 20 tokens for each weight. Today's models use much more text, because small models are cheaper to run. 70B with 15 trillion tokens is more than 200 for each weight. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2203.15556">Paper</a></li>
+<li>The reported numbers of Llama 3 (failures, GPU-hours) and ZeRO are on the page <a href="#training-scale">Training across many GPUs</a>.</li>
+</ol></section>

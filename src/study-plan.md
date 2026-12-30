@@ -1,6 +1,6 @@
 group: Start here
 title: Study plan
-lead: Eight weeks for the pages that are ready now, about one hour a day. If you have less time, look at the short plan at the end. Each day ends with something you do, not something you read.
+lead: Ten weeks for all concept pages and all twenty cases, about one hour a day. If you have less time, look at the short plan at the end. Each day ends with something you do, not something you read.
 ---
 ## How to read a page
 @steps
@@ -66,7 +66,7 @@ lead: Eight weeks for the pages that are ready now, about one hour a day. If you
 | 39 | [Safety and prompt injection](#agent-safety) | Check an assistant that you use for the three dangerous things |
 | 40 to 42 | Nothing new | "Spot the mistake" on the seven pages. Case 2 again |
 
-## Weeks 7 and 8: quality, systems and training
+## Week 7: quality, systems and training
 | Day | Read | Then do this |
 |---|---|---|
 | 43 | [Evaluation](#evaluation) | Write ten test cases with must and must not |
@@ -75,7 +75,42 @@ lead: Eight weeks for the pages that are ready now, about one hour a day. If you
 | 46 | [Rate limits and many customers](#limits-tenancy) | Calculate the bucket example with other numbers |
 | 47 | [Fine-tuning and reinforcement learning](#fine-tuning) | Say for three wishes of your team: prompt, search or training? |
 | 48 | [Training across many GPUs](#training-scale) | Work out the time for a 13B model with 3 trillion tokens |
-| 49 to 56 | Nothing new | One case each day with a timer, and "Spot the mistake" on the weak pages |
+| 49 | Nothing new | Case 1 or 2 with a timer, and "Spot the mistake" on the weak pages |
+
+## Weeks 8 to 10: the other sixteen cases
+One case each day. Do the live interview first, with the blue answers covered. Then read, and finish with the design review.
+
+| Day | Read | Then do this |
+|---|---|---|
+| 50 | [Case 3, ChatGPT-style assistant](#case-chat) | Explain why the start of the prompt must not change |
+| 51 | [Case 11, multi-tenant LLM API](#case-api) | Follow one request from the key to the bill |
+| 52 | [Case 12, sandbox](#case-sandbox) | Write down the goals of the attacker without looking |
+| 53 | [Case 5, prompt playground](#case-playground) | Draw the four tables |
+| 54 | [Case 10, AI search](#case-search) | Give the time budget and the cost of one question |
+| 55 | [Case 7, coding and review agent](#case-coding) | Its design review, aloud |
+| 56 | Nothing new | Two of these six with a timer |
+| 57 | [Case 8, agent platform](#case-agents) | Follow one refund through the gateway |
+| 58 | [Case 9, evaluation platform](#case-evalplatform) | Decide: 40 won, 25 lost. Real or chance? |
+| 59 | [Case 15, customer support](#case-support) | Name the five signals for a person |
+| 60 | [Case 13, images and files](#case-multimodal) | Calculate the tokens of a page from your work |
+| 61 | [Case 16, documents](#case-documents) | Write five checks by code for a form that you know |
+| 62 | [Case 14, harmful content](#case-moderation) | Do the calculation with "rare" for 0.01% harm |
+| 63 | Nothing new | Two of these six with a timer |
+| 64 | [Case 20, text-to-SQL](#case-text2sql) | Define one number of your company, with all its rules |
+| 65 | [Case 19, research agent](#case-research) | Write a good task for a helper |
+| 66 | [Case 17, post-training](#case-posttraining) | Explain why the order is examples, comparisons, tasks |
+| 67 | [Case 18, large-scale training](#case-training) | Calculate the best time between saves for a failure every hour |
+| 68 to 70 | Nothing new | One full round each day, on a case that somebody else chooses |
+
+## Which cases first?
+If you have an interview soon, start with the cases for your kind of company.
+
+| Interview | Cases |
+|---|---|
+| AI lab, infrastructure | 1, 4, 6, 11, 18 |
+| AI lab, product or research | 3, 5, 9, 12, 17 |
+| Large tech company | 1, 2, 3, 10, 14 |
+| Company that builds with LLMs | 2, 8, 15, 16, 20 |
 
 ## Short plan: ten days
 | Day | Read |
@@ -90,7 +125,7 @@ lead: Eight weeks for the pages that are ready now, about one hour a day. If you
 Use "Must know only" on each page.
 
 ## How to know that you are ready
-- You can start any of the four cases without notes and reach the first deep dive within 18 minutes.
+- You can start any of the cases of ranks 1 to 10 without notes and reach the first deep dive within 18 minutes.
 - For each choice you can say what you gave up.
 - You can answer "why?" three times in a row on batching, routing and failure.
 - When you do not know a number, you say how you would measure it.

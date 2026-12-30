@@ -37,14 +37,14 @@ The pages follow a design round, so they are about decisions and not about code.
 1. **The question**, and what it really tests.
 2. **Live interview.** The interviewer asks, you answer aloud against a clock, then you compare a weak and a strong answer.
 3. **The answer in one minute**, as you would say it.
-3. **Requirements**: each target, why that number, and what it decides.
-4. **Capacity math**, line by line.
-5. **Architecture**. Click a box to see why it is there, the alternative and what goes wrong. A table compares real technologies.
-6. **One request from start to finish**, with real JSON and edge cases.
-7. **Deep dives**: the options, the choice, the reason, and when to change it.
-8. **Failures, quality, safety and cost.**
-9. **A flawed design to review**, the decision log and the rollout.
-10. **The 45 minutes** on this question, follow-up questions, and answers by level.
+4. **Requirements**: each target, why that number, and what it decides.
+5. **Capacity math**, line by line.
+6. **Architecture**. Click a box to see why it is there, the alternative and what goes wrong.
+7. **One request from start to finish**, with real JSON and edge cases.
+8. **Deep dives**: the options, the choice, the reason, and when to change it.
+9. **Failures**, and what the design does about them.
+10. **A flawed design to review**, and the decision log.
+11. **The 45 minutes** on this question, follow-up questions, and answers by level.
 @end
 
 ## Technical terms
@@ -63,28 +63,28 @@ Concept pages have short dialogues in which the interviewer keeps asking "why?".
 ## The 20 designs
 The order follows how often each design appears in public interview reports. Ranks 1 to 6 have the strongest evidence, and the later ones are closer to each other. Companies do not publish their questions, so treat the order as a guide.
 
-| Rank | Design | Status |
+| Rank | Design | What makes it difficult |
 |---|---|---|
-| 1 | [LLM inference API with batching](#case-inference) | Ready |
-| 2 | [Enterprise RAG with permissions](#case-rag) | Ready |
-| 3 | [ChatGPT-style assistant](#case-chat) | Ready |
-| 4 | [GPU scheduling platform](#case-gpu-scheduler) | Ready |
-| 5 | [Prompt playground](#case-playground) | Ready |
-| 6 | [Sending model weights to many GPUs](#case-weights) | Ready |
-| 7 | [Coding assistant and code review agent](#case-coding) | Ready |
-| 8 | [Agent platform with safe tool use](#case-agents) | Ready |
-| 9 | [Evaluation platform and launch gate](#case-evalplatform) | Ready |
-| 10 | [AI search and answer engine](#case-search) | Ready |
-| 11 | [Multi-tenant LLM API: limits and billing](#case-api) | Ready |
-| 12 | [Sandboxed code execution](#case-sandbox) | Ready |
-| 13 | [Multimodal assistant](#case-multimodal) | Ready |
-| 14 | [Harmful content detection and guardrails](#case-moderation) | Ready |
-| 15 | [Customer support agent](#case-support) | Ready |
-| 16 | [Document processing pipeline](#case-documents) | Ready |
-| 17 | Post-training pipeline | Planned |
-| 18 | Large-scale LLM training | Planned |
-| 19 | Research agent with citations | Planned |
-| 20 | Text-to-SQL | Planned |
+| 1 | [LLM inference API with batching](#case-inference) | One long prompt can slow down everybody else |
+| 2 | [Enterprise RAG with permissions](#case-rag) | Nobody may see a document that they have no right to see |
+| 3 | [ChatGPT-style assistant](#case-chat) | Long conversations, and answers that survive a lost connection |
+| 4 | [GPU scheduling platform](#case-gpu-scheduler) | Many teams want the same GPUs at the same time |
+| 5 | [Prompt playground](#case-playground) | To show exactly what produced each answer |
+| 6 | [Sending model weights to many GPUs](#case-weights) | 500 GB must reach 1,000 servers in about a minute |
+| 7 | [Coding assistant and code review agent](#case-coding) | The right 50,000 tokens out of 60 million |
+| 8 | [Agent platform with safe tool use](#case-agents) | No agent may do more than its user |
+| 9 | [Evaluation platform and launch gate](#case-evalplatform) | To know if a difference is real or chance |
+| 10 | [AI search and answer engine](#case-search) | One answer in seconds, from pages that can lie |
+| 11 | [Multi-tenant LLM API: limits and billing](#case-api) | The size of a request is known only at its end |
+| 12 | [Sandboxed code execution](#case-sandbox) | Strong walls that open in 20 milliseconds |
+| 13 | [Multimodal assistant](#case-multimodal) | The right digit from the right row |
+| 14 | [Harmful content detection and guardrails](#case-moderation) | Harm is rare, so most alarms are wrong |
+| 15 | [Customer support agent](#case-support) | Solved, and not only answered |
+| 16 | [Document processing pipeline](#case-documents) | To find the 3% that are wrong, without reading everything |
+| 17 | [Post-training pipeline](#case-posttraining) | Better points can mean a worse model |
+| 18 | [Large-scale LLM training](#case-training) | Something breaks every three hours |
+| 19 | [Research agent with citations](#case-research) | To notice what is missing |
+| 20 | [Text-to-SQL](#case-text2sql) | A wrong number without an error |
 
 ## About the numbers
 Hardware figures come from vendor datasheets. Figures marked *assumed* are reasonable planning values, not measurements, and you should say so in an interview too. Simulation results in the cases come from programs that were run. You can read those programs under [Coding round practice](#coding-practice).

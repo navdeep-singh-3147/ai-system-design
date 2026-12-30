@@ -60,4 +60,10 @@ T=[
 (r'ZeRO|FSDP','ZeRO / FSDP','The copies of a model in training divide the memory that they need, and do not all store the same.'),
 (r'activation checkpointing','activation checkpointing','Results between the layers are thrown away and calculated again later. Less memory, more calculation.'),
 (r'silent data corruption','silent data corruption','A GPU calculates a wrong result without reporting an error.'),
+(r'microVMs?','microVM','A very small virtual computer with its own operating system core. It starts in a fraction of a second.'),
+(r'semantic layer','semantic layer','A list of company numbers, such as revenue, each with one fixed formula and an owner. The model chooses from it and does not write the formula.'),
+(r'recall','recall','Of everything that should be found, the share that is found.'),
+(r'OCR','OCR','A program that finds the letters in a picture of a page.'),
+(r'reward model','reward model','A model that gives points to answers. It learns from comparisons made by people.'),
+(r'mixing weights|Mixing weights','mixing weights','The average of two versions of the same model. It often keeps skills of both.'),
 ]
