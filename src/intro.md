@@ -1,7 +1,6 @@
 group: Start here
 title: Introduction
 lead: Twenty GenAI system designs asked at AI labs and big tech companies, each worked through at interview depth, with the concepts behind them explained separately and only once.
-meta: Batch 1 of the site
 ---
 ## What this site prepares you for
 A GenAI design interview gives you one open question and about 45 minutes. "Design an API that serves a large language model" is a complete prompt. The interviewer watches four things:
