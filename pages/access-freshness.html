@@ -71,7 +71,7 @@ Model: "I could not find anything about this."</code></pre>
 </tr>
 </tbody>
 </table>
-<p>So the filter must work <em>during</em> the search. But a network index has a problem with this: it walks from neighbour to neighbour, and if most neighbours are forbidden, the way is blocked. Good engines do one of these things:</p>
+<p>So the filter must work <em>during</em> the search. But a network index has a problem with this: it walks from neighbor to neighbor, and if most neighbors are forbidden, the way is blocked. Good engines do one of these things:</p>
 <ul>
 <li><strong>Walk through forbidden texts, but never return them.</strong> Works well if the user may see more than about 5%.</li>
 <li><strong>If the allowed set is small, compare with all of it.</strong> 0.1% of 60 million is 60,000 texts. An exact search in them takes some milliseconds, and it is perfect.</li>

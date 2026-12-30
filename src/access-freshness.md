@@ -66,7 +66,7 @@ This is a technical detail that interviewers like.
 | 2% | 2 | 13% |
 | 0.1% | 0.1 | 90% |
 
-So the filter must work *during* the search. But a network index has a problem with this: it walks from neighbour to neighbour, and if most neighbours are forbidden, the way is blocked. Good engines do one of these things:
+So the filter must work *during* the search. But a network index has a problem with this: it walks from neighbor to neighbor, and if most neighbors are forbidden, the way is blocked. Good engines do one of these things:
 
 - **Walk through forbidden texts, but never return them.** Works well if the user may see more than about 5%.
 - **If the allowed set is small, compare with all of it.** 0.1% of 60 million is 60,000 texts. An exact search in them takes some milliseconds, and it is perfect.

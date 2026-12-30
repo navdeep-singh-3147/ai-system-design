@@ -155,7 +155,7 @@ Pages 99 to 103     rest + Ravi's question   used by Ravi              count = 1
 
 Together: 103 pages, 540 MB.   Without sharing: 196 pages, 1,028 MB.
 ```
-- **Asha's answer grows.** Every 16 tokens she gets one new page. The pages need not be neighbours, because the table remembers the order.
+- **Asha's answer grows.** Every 16 tokens she gets one new page. The pages need not be neighbors, because the table remembers the order.
 - **Asha finishes.** Her count on pages 1 to 93 falls from 2 to 1. The pages stay, because Ravi uses them. Pages 94 to 98 have count 0. They are kept as cache for her next question, and are the first to go when memory is needed.
 - **Someone needs to change a shared page.** This happens when one request produces several answers. The page is copied first, then changed. This is called copy-on-write.
 

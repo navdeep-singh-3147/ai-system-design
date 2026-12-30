@@ -15,7 +15,7 @@ Most teams that want to train do not need to. Try the cheap things first.
 @flow What to try, and in which order. Click a box.
 col: a|Better prompt|hours|t|Clear rules and three good examples in the prompt. This solves more than half of the wishes.
 col: b|Search|days|b|If the model lacks *facts*, put them into the prompt with search. Training is a bad place for facts.
-col: c|Train with examples|weeks|a|If the *behaviour* is wrong in the same way again and again, although the prompt is good.
+col: c|Train with examples|weeks|a|If the *behavior* is wrong in the same way again and again, although the prompt is good.
 col: d|Reinforcement learning|months|r|If the model must learn to *solve* something, and you can check automatically if it succeeded.
 edge: a>b, b>c, c>d
 @end
@@ -241,5 +241,5 @@ Training can weaken the safety, even with normal examples. Test it again, every 
 First a prompt with the table descriptions and good examples. If that is not enough: a program can check the result, because it can run the query and compare the rows. So reinforcement learning is possible. But most mistakes come from missing knowledge about the tables, and for that, better descriptions help more.
 @end
 @q How do you get 1,000 good examples in two weeks?
-Let the large model write answers for real questions. An expert only accepts, repairs or throws away. This needs about two minutes each. 1,000 examples are 33 hours of work, so two experts need about three days. Check if the licence of the large model allows this.
+Let the large model write answers for real questions. An expert only accepts, repairs or throws away. This needs about two minutes each. 1,000 examples are 33 hours of work, so two experts need about three days. Check if the license of the large model allows this.
 @end

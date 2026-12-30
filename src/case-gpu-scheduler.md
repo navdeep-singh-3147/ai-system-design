@@ -339,7 +339,7 @@ Now 56 GPUs are free, but no server is completely free. A training job that need
 For web services, spreading is right: if one server breaks, only a few copies are lost. For GPU jobs it is usually wrong. Use this example when the interviewer asks: "Why not take the default?"
 
 ### Stay close
-In training, all GPUs exchange data after every step, and the slowest connection decides the speed. So choose in this order: the same server, then the same part of the network, then neighbouring parts. For large training jobs, the same part of the network is a must. For batch jobs it does not matter.
+In training, all GPUs exchange data after every step, and the slowest connection decides the speed. So choose in this order: the same server, then the same part of the network, then neighboring parts. For large training jobs, the same part of the network is a must. For batch jobs it does not matter.
 
 @live The interviewer pushes on placement
 I: You insist on one network block for the 64 GPUs. Is it really worth waiting for?

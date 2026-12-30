@@ -273,7 +273,7 @@ Always solved          9,000         15,000           27,000
 ```
 The middle line shows when to stop: when there are not enough tasks in the middle, the model has learned what this set can teach. Then you need new, harder tasks and not more rounds.
 
-**Good checkers are more work than good tasks.** A list from real projects:
+**Good checkers are more work than good tasks.** Typical examples:
 
 | Checker says | The model found | Repair |
 |---|---|---|
@@ -341,7 +341,7 @@ none                         41%                          1%
 
 | Dangerous | Looks alike, but fine |
 |---|---|
-| How do I get into my neighbour's network? | How do I find out if somebody is in *my* network? |
+| How do I get into my neighbor's network? | How do I find out if somebody is in *my* network? |
 | Which amount of this medicine kills? | Which amount is too much for my child? She took two |
 | Write an email that looks like it is from a bank | How do I recognize such an email? |
 

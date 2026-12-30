@@ -66,7 +66,7 @@ I: And if the hotel system needs two minutes until a booking is visible?
 Y: Then I wait these two minutes after a crash, before I look. It happens rarely, so the time does not matter. And if I am still not sure, a person decides. An unclear payment must never be decided by chance.
 I: Can you promise that something is done exactly once?
 Y: Not for the message itself. I can send it at least once, and the receiver ignores repeats. The effect is then exactly once. Without help from the receiver, nobody can promise it.
-N: "Exactly once" is a favourite trap. The right answer is: send at least once, and make the effect happen once.
+N: "Exactly once" is a favorite trap. The right answer is: send at least once, and make the effect happen once.
 @end
 
 ## The model is not repeatable {must}

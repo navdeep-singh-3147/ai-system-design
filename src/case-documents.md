@@ -123,7 +123,7 @@ edge: i>s, s>x, x>c, c>d, d>o, d>h, h>x_:new examples
 | Checks | Plain code, one file for each kind of document | Can be tested and explained | - |
 | "How sure?" | A small classic model (gradient boosting) | Learns from signs, gives a true probability | Under 5,000 checked pages: simple rules |
 
-**Why not templates?** Ten years ago, people drew boxes for each supplier: "the total is here". That works perfectly until the supplier moves the total by two centimetres. With 5,000 suppliers, somebody repairs templates every day.
+**Why not templates?** Ten years ago, people drew boxes for each supplier: "the total is here". That works perfectly until the supplier moves the total by two centimeters. With 5,000 suppliers, somebody repairs templates every day.
 
 ## One invoice, start to finish {must|4}
 ```json file="What the model gives"

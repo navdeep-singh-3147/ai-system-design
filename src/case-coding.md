@@ -415,7 +415,7 @@ Each works on its own branch. The second proposal has a conflict, and the agent 
 200 real tasks from your own repositories, where you know the correct change and have tests. Run each three times. Count: tests pass, nothing else broken, steps, cost. Public tests are a first look, but the model may know them.
 @end
 
-@q How do you protect against code with a licence that you may not use?
+@q How do you protect against code with a license that you may not use?
 Compare longer proposals with an index of public code. If more than about 60 tokens in a row are the same, show it with the source, or hide it. For completions, this must take under 5 ms, so use short fingerprints in memory.
 @end
 @q The repository has secrets in it, such as old passwords.

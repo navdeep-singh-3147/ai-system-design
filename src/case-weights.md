@@ -46,7 +46,7 @@ N: "Are we done?" is a trap. It invites you to stop at a design that only works 
 T: 19
 Q: Everyone starts at the same moment and asks for piece 1. What happens?
 W: "They get piece 1 and then piece 2."
-S: "Then all have the same pieces and nobody has anything to offer. The upload links are idle again. So each server asks for the piece that the fewest of its neighbours have. I have simulated this for 200 servers: in file order it takes 4.7 times the ideal, and with rarest first 1.05 times. Only the order changed."
+S: "Then all have the same pieces and nobody has anything to offer. The upload links are idle again. So each server asks for the piece that the fewest of its neighbors have. I have simulated this for 200 servers: in file order it takes 4.7 times the ideal, and with rarest first 1.05 times. Only the order changed."
 N: If you quote a result, say where it comes from. If you have not simulated it, explain only the reason.
 ---
 T: 24
@@ -397,7 +397,7 @@ The same question from the other side: "Traffic is rising. How fast can 50 empty
 |---|---|---|---|
 | Get a server | minutes | 0 s | Keep spare servers running |
 | Copy 500 GB | 45 s | 0 s | The current version is already on the disks of all spares |
-| Load into the GPUs | 25 s | 10 s | Read from RAM, or from a neighbour's GPUs over the fast network |
+| Load into the GPUs | 25 s | 10 s | Read from RAM, or from a neighbor's GPUs over the fast network |
 | Start and warm up | 60 s | 15 s | Save the prepared engine state and reuse it |
 | Test prompt, join the router | 5 s | 5 s | Never skip this one |
 | **Total** | **over 2 minutes** | **about 30 s** | |

@@ -250,7 +250,7 @@ All four tricks keep the same model. You can also teach a small model to do *one
 70B model    reading 8.8 replicas + writing 0.8    /0.7  = 14 replicas x 4 GPUs = 55 GPUs
  8B model    about 9 times less work                     =  6 GPUs or a few more for failures
 ```
-That is a much larger saving than 8 bits. But it works only for a **narrow** task that stays the same. If the task changes, you must train again, and somebody must own this. Also check the licence of the large model: some do not allow it.
+That is a much larger saving than 8 bits. But it works only for a **narrow** task that stays the same. If the task changes, you must train again, and somebody must own this. Also check the license of the large model: some do not allow it.
 
 ## One model, many special versions {extra}
 200 customers each want their own style or knowledge. 200 full copies would need 14,000 GB. With **LoRA**, each customer gets only a small addition to the same model.
@@ -273,10 +273,10 @@ A small table beside each of the four attention tables, in all 80 layers    65 m
 I: A customer wants a model that knows their products. Do you train an addition?
 Y: Not for facts. Prices and products change every week, and I would have to train every week. I would search in their catalogue and put the result into the prompt.
 I: Then when do you train?
-Y: For behaviour that does not change: their tone, their report format, their special words. If a system prompt with a few examples does it, I do not train at all.
+Y: For behavior that does not change: their tone, their report format, their special words. If a system prompt with a few examples does it, I do not train at all.
 I: And if they want full speed, in a narrow task with millions of requests a day?
 Y: Then I train a small model only for this task. That is the case where it saves the most money.
-N: Facts go into the prompt, behaviour into training, and high volume into a small model. Three cases, three tools.
+N: Facts go into the prompt, behavior into training, and high volume into a small model. Three cases, three tools.
 @end
 
 ## Which trick first? {must}

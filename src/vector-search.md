@@ -79,18 +79,18 @@ I tested this with 200,000 generated texts in 447 groups. This table is the hear
 
 Reading 4% of the data finds 96% of the right texts. The last 4% cost 28 times more. So "how exact?" is a setting that you choose, and it has a price. The share that is found is called **recall**.
 
-### Idea 2: a network of neighbours
+### Idea 2: a network of neighbors
 The second idea is used most often. Each text is a point, and it gets links to about 30 to 60 similar texts. This is called a **graph index**, and the best known one is **HNSW**.
 
 @flow How a graph search finds the nearest text. Click a box.
 col: a|Start point|far away|bx|The search always begins at the same few points. A small upper level has long links, so that it can cross the whole collection in a few jumps.
-col: b|Look at links|30 to 60 texts|b|Compare the question with all neighbours of the current point.
-col: c|Jump closer|to the best one|a|Go to the neighbour that is closest to the question. Keep a list of the best candidates that were seen.
-col: d|No better one|stop|t|If no neighbour is closer, the search ends. The best texts in the list are the result.
+col: b|Look at links|30 to 60 texts|b|Compare the question with all neighbors of the current point.
+col: c|Jump closer|to the best one|a|Go to the neighbor that is closest to the question. Keep a list of the best candidates that were seen.
+col: d|No better one|stop|t|If no neighbor is closer, the search ends. The best texts in the list are the result.
 edge: a>b, b>c, c>d, c>b_:repeat
 @end
 
-It is like asking for the way: from each place you go to the neighbour that is nearest to your goal. For 60 million texts, only some thousand comparisons are needed, a few milliseconds.
+It is like asking for the way: from each place you go to the neighbor that is nearest to your goal. For 60 million texts, only some thousand comparisons are needed, a few milliseconds.
 
 | | Groups (IVF) | Network (HNSW) |
 |---|---|---|
@@ -214,7 +214,7 @@ With 8-bit numbers they fit into the memory of one server. You need two or three
 Three times the memory and about three times the reading for each comparison. Quality may be only a little better. Many modern models are trained so that you can cut the list and use only the first part. So test 1,024 against 3,072 with your own questions before you pay for it.
 @end
 @q How would you find almost identical documents in the collection?
-Search the nearest neighbours of each document and look at very high scores. Then compare the words, because "price 100" and "price 200" are almost the same for an embedding. For exact copies, a hash of the text is enough and much cheaper.
+Search the nearest neighbors of each document and look at very high scores. Then compare the words, because "price 100" and "price 200" are almost the same for an embedding. For exact copies, a hash of the text is enough and much cheaper.
 @end
 @q Users ask in Hindi, and the documents are in English. What do you need?
 An embedding model that was trained on pairs in both languages, so that the same meaning is close in both. Test it with real Hindi questions. The word search does not help here, so also translate the question into English and search with both.

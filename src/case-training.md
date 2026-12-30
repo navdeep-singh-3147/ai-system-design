@@ -148,7 +148,7 @@ Nobody was woken up. In the morning, the report says: "2 failures, 13 minutes lo
 | Case | What happens |
 |---|---|
 | The spare server is broken too | It was tested an hour ago, but it happens. The next one is taken. 40 are there |
-| The neighbour with the copy fails at the same time | All go back to the save in storage, up to 30 minutes old |
+| The neighbor with the copy fails at the same time | All go back to the save in storage, up to 30 minutes old |
 | The failure comes during a save | This save has no "complete" mark. The one before is used |
 | A network switch fails: 64 servers at once | More than the spare ones? No, 40 are not enough. The training continues with fewer copies: 1,012 and not 1,024. A little slower, but it continues |
 | A server fails three times in a week | It does not come back, although each test says "fine" |
@@ -190,7 +190,7 @@ N: The second answer follows the data. That works for each new architecture, als
 ### One step, second by second
 ```text file="5 seconds on GPU 5 of server 811"
 0.0 s    takes its next 51,000 tokens (already in memory, 10 steps in advance)
-0.0      way through layers 1-40, in 16 parts. Each layer: calculate, exchange with 7 neighbours
+0.0      way through layers 1-40, in 16 parts. Each layer: calculate, exchange with 7 neighbors
 1.6      its last results go to server 812 (layers 41-80)
 1.7      waits for the first results that come back from 812                         0.1 s waiting
 1.8      way back through layers 40-1. Changes for each weight are collected
@@ -276,14 +276,14 @@ N: Calculated when it pays, and a limit so that the rule does not run forever.
 @flow One save, from the GPU to the storage. Click a box.
 col: g|GPU|35 GB|r|Weights, training memory, position in the text, random numbers.|All that is needed to continue exactly.|Only the weights.|The error jumps after a restart.
 col: m|Own server|memory|b|Copied in 2 to 3 seconds. The GPUs continue as soon as it is done.|280 GB for each server, it has 1 to 2 TB.|-|-
-col: n|Neighbour|in another rack|t|In the background, over the network: 280 GB at 400 GB per second, about 1 second. In practice slowly, so that it does not disturb.|If the server dies, its part is not lost.|Same rack.|A power cut takes both.
+col: n|Neighbor|in another rack|t|In the background, over the network: 280 GB at 400 GB per second, about 1 second. In practice slowly, so that it does not disturb.|If the server dies, its part is not lost.|Same rack.|A power cut takes both.
 col: s|Storage|every 30 minutes|a|Each fourth save. 840 GB from all together. At the end, "complete".|Fire, power, two failures.|-|-
 edge: g>m, m>n, m>s
 @end
 
 ```text file="Which save is used?"
-One GPU or server is gone          all others: own memory.  The new one: from the neighbour       20 seconds
-Two servers, one is the neighbour  storage                                                        3 minutes, up to 30 lost
+One GPU or server is gone          all others: own memory.  The new one: from the neighbor       20 seconds
+Two servers, one is the neighbor  storage                                                        3 minutes, up to 30 lost
 Our program has a mistake          an older one from storage, before the mistake                  hours lost
 ```
 **Which old saves do we keep?** The last three, one from each day, and one for each trillion tokens. The last ones are for research: "How did the model get better at mathematics?" 15 files of 840 GB cost almost nothing against the $16 million that made them.
@@ -358,7 +358,7 @@ Without the program: the jump would have been seen at 08:00 = 5 hours = $205,000
 ### The week before the start
 | Day | Test | It is good when |
 |---|---|---|
-| 1 | Every server: calculate, memory, network to all neighbours | The slowest 2% are out |
+| 1 | Every server: calculate, memory, network to all neighbors | The slowest 2% are out |
 | 2 | 1B model on 64 GPUs, to the end | The error follows the line of older models |
 | 3 | 70B on 16 GPUs: does it learn 100 pages by heart? | Error near zero. If not, the program has a mistake |
 | 4 | All GPUs, one day | 10.5 million tokens per second |

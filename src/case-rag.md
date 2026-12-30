@@ -298,7 +298,7 @@ Y: People, on a sample. 200 answers a month are judged by two employees from the
 I: The check costs a second.
 Y: It runs after the text is shown, so nobody waits. Only for sensitive topics we wait. Small models do it in about half a second.
 I: Users do not read sources. Why show them?
-Y: Most do not, that is true. But the few who do tell us about mistakes. And the source changes the behaviour of the model, because it must connect every sentence to a text.
+Y: Most do not, that is true. But the few who do tell us about mistakes. And the source changes the behavior of the model, because it must connect every sentence to a text.
 N: Honest about users, and still a reason. "Best practice" would not have been one.
 @end
 

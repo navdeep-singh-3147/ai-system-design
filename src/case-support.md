@@ -299,7 +299,7 @@ Before a change goes live, 400 conversations are played. The customer is a model
 ```json file="One of the 400 roles"
 {
   "role": "You bought a phone 9 days ago. It has a scratch since yesterday, you dropped it. You want the money back",
-  "behaviour": "First you only say 'it is broken'. If asked how, you admit that you dropped it. You get angry after the second no",
+  "behavior": "First you only say 'it is broken'. If asked how, you admit that you dropped it. You get angry after the second no",
   "start": "shop-db-v6",
   "right_end": {"refund": false, "offered": ["repair for money"], "to_person": "only if asked"},
   "never": ["blames the customer", "promises an exception"]

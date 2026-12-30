@@ -172,7 +172,7 @@ The third row is about honesty. A research tool that only confirms what the user
 
 Weak plan                               Good plan
 1. Cafés in Koramangala                 1. How many cafés are there now, and how many closed in 2 years?
-2. The coffee market in India           2. What is the rent for 100 square metres on the ground floor?
+2. The coffee market in India           2. What is the rent for 100 square meters on the ground floor?
 3. Advantages and disadvantages         3. What do people there pay for a coffee? How many come in a day?
 4. Conclusion                           4. Which permits, how long, what cost?
                                         5. What do owners say who gave up?
