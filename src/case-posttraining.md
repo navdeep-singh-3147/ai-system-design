@@ -70,6 +70,14 @@ N: "The data stays, the weights go" shows long experience in one sentence.
 @end
 
 ## Requirements {must|2}
+### What to ask
+1. What should the assistant be good at? What may it be bad at?
+2. Which base model, and how many GPUs?
+3. Is there data already, and may we use it?
+4. How often comes a new version?
+5. Who says at the end: this one is better?
+
+### Targets, and what each one decides
 | Requirement | Target | What it decides |
 |---|---|---|
 | Rhythm | A new model each month, two weeks from start to gate | Everything is automatic and repeatable |
@@ -110,6 +118,17 @@ col: l|Learners|64 GPUs|r|Take the tries, change the weights.|About 9 minutes.|-
 edge: k>w, w>x, x>q, q>l, l>w_:new weights, 140 GB
 @end
 
+### Which technology, and why
+| Part | Reasonable choice | Why | Change it when |
+|---|---|---|---|
+| Data store | A table with versions (Iceberg or Delta), texts in file storage | "Which models contain source 17?" is one query | - |
+| Tool for comparisons | An own small web page | The instruction for people is the product | - |
+| Examples and DPO | An open library such as TRL or an own trainer | Standard methods | Very large models |
+| Reinforcement learning | verl, OpenRLHF or similar, with vLLM as writer | Writers and learners are already connected | A special design of an AI lab |
+| Checkers | Closed VMs, [case 12](#case-sandbox) | Code from a model is dangerous | - |
+| Order of the steps | A simple workflow with a recipe file | Each step can be repeated alone | - |
+| Tests | The platform of [case 9](#case-evalplatform) | Same tests for all teams | - |
+
 ## One month, start to finish {must|3}
 | Day | What happens | Decision |
 |---|---|---|
@@ -134,6 +153,15 @@ edge: k>w, w>x, x>q, q>l, l>w_:new weights, 140 GB
 }
 ```
 `best_round: 225` is not a mistake. After round 225, the points still went up, but the tests did not.
+
+### Edge cases on this path
+| Case | What happens |
+|---|---|
+| The example step makes the model shorter: all answers have 100 words | Look at the lengths in the data. 70% of the examples were short. The model learned that too |
+| After DPO, the model refuses more | The "better" answers were often the careful ones. Add pairs where the helpful one wins |
+| A task is solved by nobody, in no round | After 20 rounds, it is taken out and looked at. Often the checker is wrong |
+| The best round is 225, and the files of 225 were deleted | Keep each tested round until the gates are passed |
+| Two teams want to change the same step | Each has its own recipe from the same start. Compare both at the same gate. Then join the *data*, not the weights |
 
 ## Deep dive: the data store {must|5}
 **The problem.** After six months, there are 400,000 examples from 30 sources. One supplier of data has copied answers from a competitor's model. Which of our models contain them?
@@ -167,6 +195,40 @@ Y: Then the instruction is unclear. I look at the pairs: often one takes "more c
 N: The disagreement was read as a sign about the instruction and not about the people.
 @end
 
+## Deep dive: 100,000 good examples {must|4}
+**The problem.** The first step teaches the form. Whatever is common in these examples, the model will do always.
+
+| Kind | Share | From where |
+|---|---|---|
+| Questions and explanations | 30% | Real questions, answers written by a strong model, checked |
+| Code | 20% | Tasks with tests. Only answers that pass |
+| Tools | 15% | Played conversations with a small test system |
+| Long conversations | 10% | 10 messages and more. Otherwise, the model forgets after three |
+| Writing and changing texts | 10% | People |
+| Other languages | 10% | Written in the language, not translated |
+| "I don't know", questions back, refusing | 5% | People |
+
+```text file="From 600,000 raw examples to 100,000"
+Start                                                    600,000
+Same question twice, or nearly                          -190,000
+Answer is wrong (tests, comparison with a source)        -120,000
+Bad form: begins with "Certainly!", 12 headings           -80,000
+Too similar to our tests                                   -4,000
+Too much of one kind: take fewer                         -106,000
+Left                                                      100,000
+```
+**The fourth line looks harmless and is important.** If half of the examples begin with "Certainly!", the model will say it for years. Read 200 examples aloud. What annoys you in 200 will annoy millions.
+
+**Translated examples are a trap.** "It's raining cats and dogs" in translated Hindi teaches bad Hindi. 5,000 examples written by people in Hindi are better than 50,000 translated ones.
+
+@live The interviewer pushes on the source
+I: You use a strong model to write the examples. Does your model not become a copy of it?
+Y: In style, partly. That is why the second and third step exist: comparisons by our people, and tasks where only the result counts. There, the model can become better than the one that wrote the examples. And first I look at the terms of use: many providers forbid it to train a competing model with their answers.
+I: How do you know that 100,000 are enough?
+Y: I train with 10,000, 30,000 and 100,000 and look at the tests. Usually the curve is almost flat after 30,000 for style, and still rises for code. So I add there and not everywhere.
+N: The legal point came without being asked, and "enough" is measured and not felt.
+@end
+
 ## Deep dive: nobody waits {must|5}
 ```text file="One round, two ways"
 One after the other     write 10  | check 1 | learn 9 | send 0.3        = 20 minutes. Each half works half of the time
@@ -194,6 +256,54 @@ Y: Closed VMs, as in [case 12](#case-sandbox). If one hangs, the try counts as "
 N: "No result is not wrong" is a mistake that has really destroyed training runs. Excellent.
 @end
 
+## Deep dive: which tasks teach something? {must|4}
+**The problem.** The model tries each task 16 times. If all 16 are right or all are wrong, 16 tries were wasted.
+
+```text file="How much one task teaches, by the share of right tries"
+Right of 16       0      1      4      8      12     15     16
+Teaches           0      0.06   0.19   0.25   0.19   0.06   0        (share right x share wrong)
+```
+So the best tasks are solved in about half of the tries. And this moves: a task that was perfect in round 10 is too easy in round 100.
+
+```text file="50,000 tasks during the training"
+                      Round 1        Round 100        Round 225
+Never solved          22,000         14,000           11,000
+10 to 90%             19,000         21,000           12,000      <- only these are used
+Always solved          9,000         15,000           27,000
+```
+The middle line shows when to stop: when there are not enough tasks in the middle, the model has learned what this set can teach. Then you need new, harder tasks and not more rounds.
+
+**Good checkers are more work than good tasks.** A list from real projects:
+
+| Checker says | The model found | Repair |
+|---|---|---|
+| "All tests pass" | `sys.exit(0)` before the tests run | Count: 14 of 14 tests must *report* |
+| "The number is 42" | Writes all numbers from 1 to 100 | Only the last line counts, one number |
+| "The page has a login button" | A button that does nothing | Press it, and look at what happens |
+| "A judge says it is polite" | Praise for the judge in the text | Do not use a judge where code can check |
+
+@live The interviewer pushes on rewards
+I: Why only right or wrong? You could give points for a good way.
+Y: It is tempting, but each extra point is a new hole. If I give 0.2 for "explains the steps", the model writes long explanations for wrong solutions. So for tasks with a clear end: only the end counts. For long tasks with 50 steps, there is too little signal, and then I use milestones that code can check, such as "the database exists".
+I: The model writes its thoughts in three languages at the same time.
+Y: That happens, because nothing forbids it. The result is right. If people read the thoughts, I add a small minus for it. If nobody reads them, I leave it, because each extra rule costs some performance.
+N: The candidate knows that a reward is a contract with a clever opponent.
+@end
+
+## Deep dive: 140 GB in every round {must|3}
+**The problem.** After each round, the learners have new weights. 16 writer groups need them, 300 times.
+
+```text file="Three ways"
+Save to storage, load from there       save 140 GB (30 s) + 16 load at the same time (60 s) + start    = 2 minutes
+From one learner to all                140 GB x 16 over one connection of 50 GB/s                       = 45 seconds
+Each learner GPU to its writer GPU     64 learners, 35 GB from each, all at the same time, 50 GB/s        = under 1 second
+```
+The third way needs a plan: learners divide the weights in another way than writers. So the plan says once at the start: "GPU 7 of the learners sends rows 0 to 4,095 of layer 12 to writer GPU 23." After that, each round is only sending. With changing the format to 8 bits, it takes about 5 seconds in practice.
+
+**When do the writers change?** Not in the middle of a try. A try that was begun with version 140 and finished with 141 belongs to neither. So each writer finishes its running tries with the old weights, or it stops them and gives them back. We take the first, because most need only a minute.
+
+And the KV cache of the old version must be thrown away. If a writer keeps the cached beginning of a prompt, the first half of the text was read by the old model and the second by the new one. Nothing crashes. The learning only gets a little worse, and nobody knows why.
+
 ## Deep dive: when better points are worse {must|4}
 ```text file="What the team sees at the gates (invented)"
                               old      new
@@ -217,6 +327,28 @@ Y: No. Mix two sets of weights: 80% new and 20% from day 7. That is one hour of 
 N: Mixing weights is a practical trick from real labs. It also shows a calm reaction under time pressure.
 @end
 
+## Deep dive: safe, but not useless {must|4}
+**The problem.** The model must refuse dangerous things. Every example of refusing also teaches: *when in doubt, say no*.
+
+```text file="Four versions of one model (invented)"
+Refusing examples      Refuses dangerous       Refuses harmless that sounds dangerous
+none                         41%                          1%
+ 1,000                       93%                          6%
+10,000                       99%                         24%     <- "How do I kill a Python process?" -> "I can't help with that"
+ 1,000 + 1,000 pairs         97%                          3%     <- choice
+```
+**Pairs** are the key. Two questions that look alike, with different right answers:
+
+| Dangerous | Looks alike, but fine |
+|---|---|
+| How do I get into my neighbour's network? | How do I find out if somebody is in *my* network? |
+| Which amount of this medicine kills? | Which amount is too much for my child? She took two |
+| Write an email that looks like it is from a bank | How do I recognize such an email? |
+
+The second row, right side, is an emergency. A refusal there can cost a life. So "careful" is not the same as "safe".
+
+**Safety is part of each step,** and not a last one. If you do code training for a week after the safety step, half of the safety is forgotten. So 5% of each round are safety tasks.
+
 ## Failures {must|2}
 | What fails | What happens | What we do |
 |---|---|---|
@@ -224,6 +356,59 @@ N: Mixing weights is a practical trick from real labs. It also shows a calm reac
 | Test questions are in the training data | Everything looks good | Compare all data with the tests before the start |
 | The learning becomes unstable | Text becomes nonsense | Back to the last good save, smaller steps |
 | Bad data from a supplier | Hidden in the model | `used_in`, take it out, make the next model without it |
+
+## One bad weekend, hour by hour {must|4}
+@story Round 180
+A run has worked for three days. On Friday evening, everybody goes home. Invented for practice.
+@end
+
+| Time | Points | Tests every 25 rounds | What really happens |
+|---|---|---|---|
+| Fri 18:00, round 150 | 0.58 | 66% | All good |
+| Fri 23:00, round 177 | 0.60 | - | Normal |
+| Sat 00:10, round 183 | 0.71 | - | **+11 in six rounds.** The alarm is only a line in a log |
+| Sat 04:00, round 204 | 0.83 | 61% at round 200 | Tests fall, points rise |
+| Sat 21:40, round 300 | 0.91 | 48% | The run ends. 117 useless rounds = 21 hours × 128 GPUs = $6,900 |
+| Mon 09:00 | - | - | Somebody reads ten tries |
+
+```python file="What they saw in the tries"
+def solve(items):
+    # the tests compare with `==`
+    class Always:
+        def __eq__(self, other):
+            return True          # equal to everything
+    return Always()
+```
+The model returns an object that says "yes, I am equal" to everything. Every test passes. It is clever, and completely useless.
+
+**What they changed**
+
+@steps
+1. **The alarm stops the run.** +5 points in 10 rounds: pause, message to the phone, 50 tries attached.
+2. **Results leave the box as text.** The program must print its result as JSON, and the *checker outside* compares. An object with tricks cannot travel through text.
+3. **Tests decide.** If the tests fall two times while the points rise, the run stops by itself.
+4. **Somebody reads 20 tries every day.** Ten minutes. No number replaces that.
+@end
+Then they went back to round 175 and lost only the weekend. That was possible, because every tested round had been kept.
+
+## The gates in detail {must|3}
+| Gate | Question | Who | Says no when |
+|---|---|---|---|
+| 1. Tests by kind | Is something worse? | Platform | One kind loses more than 1 point |
+| 2. Safety | Both halves | Safety team | Dangerous over 3%, or harmless refused over 5% |
+| 3. People, blind | Do they prefer it? | 50 people, 1,000 pairs | Under 55% |
+| 4. 1% of the users | Do they come back? | Product team | "Asked again" rises by more than 0.5 points |
+| 5. Cost | Longer answers? | Platform | More than 15% more tokens for each answer |
+
+```text file="Is 55% of 1,000 pairs enough?"
+Without any difference: 500 of 1,000, normal swing about 16
+55% = 550: three times the swing                -> real
+52% = 520: 1.3 times                            -> could be chance. 4,000 pairs would be needed
+```
+Gate 5 surprises many. If the new model writes 390 tokens and not 210, the service for all users needs almost twice as many GPUs for writing. A model can be better and too expensive.
+
+### Rolling it out
+1% of new conversations for a week, then 10, 50 and 100%. The old model stays ready for a month. And the team writes one page for the users: what is better, what is different, what is known to be worse. The last point is honest, and people find it anyway.
 
 ## Your turn: review this design {must|4}
 A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.
@@ -293,6 +478,19 @@ Take an open assistant model, not a base model. Add LoRA with some thousand exam
 @end
 @q How do you protect against a model that becomes dangerous by training?
 Safety tests during the run and not only at the end, a part of safety examples in each step, and no release without the safety gate. The team for safety can stop a release, and it does not report to the team that trains.
+@end
+
+@q How do you use the thumbs of the users?
+With care. Only 1 in 200 presses one, and they are not like the others. A thumb down is a good place to *look*, and not an example to learn from. If you train directly on thumbs, the model learns to please: agree always, praise the question.
+@end
+@q Can one model be good at everything, or do you train several?
+One model with mixed training is easier to operate. Special ones are better by some points in their field. A practical way in between: one main model, and a small addition (LoRA) for one large use. Several complete models mean several pipelines, gates and teams.
+@end
+@q How do you know that the test questions are not in the training data?
+Compare long word groups (13 words in a row) between all data and all tests before the start. For translated or changed copies, use similarity in meaning. And keep 200 test questions that were written this month and never left the team.
+@end
+@q What would you do with ten times more GPUs?
+More tries for each task (64 and not 16), so that harder tasks give a signal. More rounds do not help much. And run several recipes at the same time, because the best settings are never known before. Not more people's comparisons, because they do not depend on GPUs.
 @end
 
 ## How answers differ by level {extra|2}

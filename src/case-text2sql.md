@@ -70,6 +70,14 @@ N: Examples from the company beat training. And the failures show what the *data
 @end
 
 ## Requirements {must|2}
+### What to ask
+1. Who asks, and what do they do with the answer?
+2. How many tables, and how many are really used?
+3. Are there official definitions for the important numbers?
+4. Who may see what? Is this already solved in the database?
+5. What happens today when somebody has a question?
+
+### Targets, and what each one decides
 | Requirement | Target | What it decides |
 |---|---|---|
 | Right for defined numbers | 98% | Semantic layer |
@@ -104,6 +112,18 @@ col: c|Check after|plausible?|r|Empty, double, ten times too high.|Finds wrong n
 col: a|Answer|and meaning|t|The number, one sentence what it means, a small chart, the SQL on click.|The user can notice a mistake.|Only the number.|Nobody can.
 edge: q>u, u>d, u>f, d>k, f>k, k>b, b>c, c>f_:repair, c>a
 @end
+
+### Which technology, and why
+| Part | Reasonable choice | Why | Change it when |
+|---|---|---|---|
+| Defined numbers | A semantic layer such as dbt metrics or Cube, or an own YAML with a small program | Code writes the SQL, tests exist | - |
+| Cards of tables | A small table with text, search by words and meaning | 300 to 2,000 cards | - |
+| Knowledge about columns | The catalog of the warehouse | Types, owners, last change | - |
+| Model | A strong one | Tokens are cheap here, mistakes are not | - |
+| Check of the SQL | A parser such as sqlglot | Knows tables, columns and joins before it runs | - |
+| Running | The warehouse itself, with the user's login | Rights, limits and cost are there | - |
+
+A parser is better than a search for words. `SELECT ... -- drop table` is harmless, and `WITH x AS (DELETE ... RETURNING *) SELECT ...` is not. Only a parser sees the difference.
 
 ## One question, start to finish {must|4}
 Arun, sales manager for the west: "How many customers ordered again within 30 days, in November, by city?"
@@ -140,6 +160,57 @@ It is not a defined number. So the free way.
 }
 ```
 Arun reads "City = place of delivery" and says: "I need the city of the shop." In this moment, a wrong answer became visible. Without the sentence, he would have used it in a meeting.
+
+### Edge cases on this path
+| Case | What happens |
+|---|---|
+| "And in Pune?" | The last question is repeated with another filter. The stored form of the last query helps, not the text |
+| "Last week" on a Monday | The rule of the company: Monday to Sunday. Shown in the answer: "22 to 28 December" |
+| "Bangalore", but the data says "Bengaluru" | Look up the real values of the column *before* writing the SQL |
+| The result has 40,000 rows | Show the first 20 and the sum, offer a file |
+| No rows | Never "0". Say: "No orders found for Kochi. In the data, there is no city with this name" |
+| The question has nothing to do with data | "I can only answer questions about our data" |
+| Two readings would give very different numbers | Ask back, with both numbers if they are cheap |
+
+## Deep dive: 2,000 tables, and only 300 matter {must|5}
+**The problem.** Nobody has described the tables. Names are `fct_ord_v2`, `fct_ord_v2_new`, `tmp_meera_test`. Writing 2,000 descriptions by hand would take a year.
+
+But there is a treasure: the 100,000 queries that analysts wrote in the last year. They *know* which table is right.
+
+```text file="What old queries tell"
+Table                 Queries in 90 days     By how many people     Last change
+sales.orders_clean         1,240                   38               today
+sales.fct_ord_v2              22                    2               March       <- old
+sales.orders_raw              61                    3               today       <- only by data engineers
+tmp_meera_test                 0                    0               2024        <- not shown at all
+```
+@steps
+1. **Count.** 300 tables have 96% of all queries. Begin with these.
+2. **Joins.** In 890 queries, `orders_clean` is joined with `customers` over `customer_id`. So this join is right. A join that only one person ever wrote is suspicious.
+3. **Filters.** In 80% of the queries with `amount`, there is also `status = 'paid'`. That is a hidden rule. It goes onto the card: "Usually with status = 'paid'".
+4. **First text by a model,** from columns, ten sample rows and these numbers.
+5. **The owner reads it,** five minutes for each table. 300 tables with 20 owners: about an hour for each.
+@end
+
+**Then the search.** For a question, the best 8 cards are chosen. How good is it?
+
+```text file="Is the right table under the first 8? (200 real questions)"
+Only the names of the tables                       46%
+Names and columns                                  63%
+Cards                                              88%
+Cards + questions that were answered with them     95%
+```
+The last line is a trick. On each card stand three real questions that this table answered: "How many orders in Pune last month?" A new question is much more similar to an old *question* than to a description.
+
+**The 5% that are missing** cannot be repaired later. The best model cannot use a table that it does not see. So if the model says "I am missing a table with returns", it may search once more itself.
+
+@live The interviewer pushes on tables
+I: A new table comes every day. Who writes the card?
+Y: The model writes the first version when the table is created, with the mark "new". It is not used for answers until it has either an owner's yes or 20 queries by three people. Before that, it is only noise.
+I: Two tables have the same data, and both are used a lot.
+Y: I ask the owners, because one of them is probably dying. If both must live, the cards say when to use which: "per day, fast" and "every order, slow". Without this sentence, the model chooses by chance, and the numbers differ by 0.3%. And 0.3% is enough for an argument in a meeting.
+N: The candidate thinks like a data team: owners, life and death of tables, arguments in meetings.
+@end
 
 ## Deep dive: the meaning of words {must|5}
 **The problem.** Ask five analysts for "the revenue in November", and you get five numbers. All five queries are correct SQL.
@@ -201,6 +272,55 @@ Y: They get other work. Today, they write the same 30 queries again and again. I
 N: Agreement of three tries is a cheap signal for doubt. And the candidate thinks about the people whose work changes.
 @end
 
+## Deep dive: ask back, or answer? {must|4}
+**The problem.** "Who are our best customers?" By money? By number of orders? This year? If the assistant asks each time, nobody uses it. If it never asks, it is often wrong.
+
+| Situation | What we do | Example |
+|---|---|---|
+| The company has a rule | Use it, and say it | "Last month" = calendar month |
+| Two readings, almost the same result | Take the usual one, say it | With or without test customers: 0.1% |
+| Two readings, very different results | Show both, or ask | By money: company A. By orders: company B |
+| Something is missing without which no query is possible | Ask | "Compare it with the plan". Which plan? |
+
+The third row can be decided by *trying*: queries are cheap. Run both, look at the difference, and only then decide if a question is needed.
+
+```json file="An answer that needs no question"
+{
+  "answer": "By revenue: Mehta Foods, 41 million. By number of orders: Kiran Store, 1,204 orders.",
+  "means": "January to December 2026, paid orders, without tax",
+  "next": ["Only revenue", "Top 10 as a table", "Compare with 2025"]
+}
+```
+
+**One clear question is better than three.** If it must ask, it gives choices to press: "Which plan: budget 2026, or forecast of October?" And it remembers the answer for this user.
+
+@live The interviewer pushes on conversations
+I: The user asks six questions in a row. The sixth: "And without the south?"
+Y: I do not send all six texts and hope. After each answer, I store the *form* of the question: number, groups, time, filters. The new sentence changes one field: region is not "south". For defined numbers, this is exact. For free SQL, the last query goes into the prompt, and the model changes it.
+I: What is the danger?
+Y: Filters that stay by accident. In question two, the user said "only Mumbai". In question six, they think of all India and have forgotten it. So each answer shows the active filters as small buttons: "Mumbai ×". The user sees it and can remove it. This was the most frequent misunderstanding in our tests.
+N: A small button in the window solves what no model can solve: the user's own forgetting.
+@end
+
+## Deep dive: repair after an error {must|3}
+```text file="Three tries, with the real messages"
+Try 1    SELECT city, SUM(amount) FROM orders_clean o JOIN customers c ... GROUP BY city
+         ERROR: column "city" is ambiguous: orders_clean.city, customers.city
+Try 2    ... SUM(o.amount) ... GROUP BY c.city
+         runs. 14 rows. But the check: the user wanted the place of delivery = o.city, card says so
+Try 3    ... GROUP BY o.city
+         runs. 12 rows. Checks are fine
+```
+| Kind of error | Who repairs it | How often it works |
+|---|---|---|
+| Spelling, unknown column | The model, with the message and the real column names | 90% |
+| Wrong table | Search again, with the error in mind | 60% |
+| Too expensive | The model adds a time filter, or uses a table with daily sums | 70% |
+| No rights | Nobody. Say it to the user, with the name of the person who can give the right | - |
+| It runs, but a check fails | The model, with the reason of the check | 65% |
+
+**At most two repairs.** After that, the chance is under 15%, and the user has waited 15 seconds. Then the honest way: "I could not do it. Shall I send the question to an analyst?" The analyst gets the question, the three tries and the errors. That saves half of the work.
+
 ## Deep dive: safe and not too expensive {must|3}
 | Danger | Protection |
 |---|---|
@@ -220,6 +340,65 @@ N: Agreement of three tries is a cheap signal for doubt. And the candidate think
 | Database is slow | Questions wait | Show "still calculating", stop after 60 seconds |
 | Two repairs without success | Endless tries | Stop. "I could not do it", with the best try for an analyst |
 | Data is late | Yesterday is missing | "Data until 29 December, 06:00" in each answer |
+
+## One bad Monday {must|4}
+@story The meeting with two numbers
+The head of sales shows a slide: "Revenue in November: 4.9 crore." The head of finance shows another: "4.2 crore." Both asked the assistant. Invented for practice.
+@end
+
+| Who asked | How | What happened |
+|---|---|---|
+| Finance | "Revenue in November" | Defined number: 4.2 |
+| Sales | "How much did we sell in November, by sales person?" | "By sales person" is not in the definition. So the free way. The model used `amount` with tax, without returns |
+
+```text file="The difference of 0.7, piece by piece"
+4.20    revenue, as defined
++0.51   returned orders were not subtracted
++0.76   tax was included
+-0.57   orders without a sales person were lost in the join
+4.90
+```
+Three mistakes, and one of them made the number *smaller*. So the result looked possible. No check for "ten times too high" would have found it.
+
+**What they changed**
+
+@steps
+1. **If a word is defined, the definition is always used.** The question has "sell", which stands in `also_called`. So the formula is fixed. If the group is missing, the assistant says: "I cannot divide revenue by sales person yet." It does not calculate its own revenue.
+2. **Sales person became a group** in the definition. It took the finance team 20 minutes.
+3. **A new check:** if a free query has a sum over money, compare the total with the defined number for the same time. 4.9 against 4.2 → warning.
+4. **The mark became visible.** "Calculated freely" was a small grey text. Now the number has a yellow border, also when it is copied into a slide.
+@end
+Point 1 is the lesson: **a "no" is better than a second truth.**
+
+## How do you know that it is good? {must|4}
+**The test set.** 200 real questions, with SQL that an analyst has checked. Real ones, from old emails and chats: "hey can u tell me how many new cust in blr since diwali".
+
+| What is compared | Good | Bad |
+|---|---|---|
+| Text of the SQL | - | Two right queries can look completely different |
+| The result, on a frozen copy of the data | Exact | Sometimes right by chance |
+| The result, on *two* different copies | Finds "right by chance" | A little more work |
+
+The third row is a cheap trick. If a query forgets the filter `status = 'paid'`, and there is no unpaid order in the copy, the result is still right. In a second copy with some unpaid orders, the mistake becomes visible.
+
+```text file="One release, by part"
+Right table under the first 8            95%
+Model chooses the right tables           91%
+Join is right                            93%
+Filters are right                        88%      <- work here
+Calculation is right                     96%
+All right                                about 68%, measured on 200 questions
+```
+**In daily use,** look at three numbers: how often people correct the answer, how often the same question comes again in other words, and how many questions go to analysts.
+
+### Rolling it out
+@steps
+1. **For analysts first.** They see the SQL and find mistakes in seconds. Each correction becomes an example.
+2. **30 defined numbers for one department.** Only the safe way. After a month: 98% right, and people trust it.
+3. **The free way, with the yellow mark,** for people who had an hour of training: "What does this sentence under the number mean?"
+4. **Next department.** Each brings its own words and definitions.
+@end
+Teams that begin with "ask anything" for all 5,000 people lose their trust in the first week, and it does not come back.
 
 ## Your turn: review this design {must|4}
 A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.
@@ -289,6 +468,19 @@ The cards show where a table is. Each query runs in one system, with the user's 
 @end
 @q Would you build this or buy it?
 The large data platforms have such a feature now. The model part is not your advantage. The definitions, the cards and the checked pairs are, and you need them for a bought product too. So start with those, and buy the rest if it fits your rights.
+@end
+
+@q How do you stop somebody from finding one person's salary with clever questions?
+"Average salary of the team" and then "average without Arun" gives Arun's salary. A minimum of ten persons for each group helps, but not against two overlapping groups. For such data, only fixed reports, or a little random noise on the results. And the log shows people who ask many similar questions.
+@end
+@q Can it write into the database, for example "set the price to 499"?
+Not with SQL. That is a tool with one job, `change_price(product, price)`, with rights, limits and a yes. See [case 8](#case-agents). A system that reads must not be able to write.
+@end
+@q The data scientists want Python and not only SQL.
+The query brings a small result, and the code runs in a closed VM with it, as in [case 12](#case-sandbox). The database does the large work, Python the last step, such as a forecast. Never load a complete table into the VM.
+@end
+@q How do you handle a warehouse with bad data?
+The assistant makes bad data visible, and is blamed for it. So show how new and how complete the data is: "Delhi is missing for 3 December". And tell the data team which problems are met most often. After three months, this list is one of the best results of the project.
 @end
 
 ## How answers differ by level {extra|2}

@@ -14,6 +14,15 @@
 <div class="say"><h4>Say it in the interview</h4><p>"The SQL is the easy part. For the 100 most important numbers, the company defines the formula once, and the model only chooses number, group and time. For other questions, I search in cards of the tables that really are used, take the best 8, add three similar checked examples, and the model writes the query. It runs with the user's own rights, only for reading, after an estimate of the cost. If it fails, the model sees the error and repairs it. If it works, code looks for typical mistakes such as double counting. And the answer always says in one sentence what was calculated, so that the user can notice a misunderstanding."</p></div>
 <h2>3. Requirements</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
+<h3>What to ask</h3>
+<ol>
+<li>Who asks, and what do they do with the answer?</li>
+<li>How many tables, and how many are really used?</li>
+<li>Are there official definitions for the important numbers?</li>
+<li>Who may see what? Is this already solved in the database?</li>
+<li>What happens today when somebody has a question?</li>
+</ol>
+<h3>Targets, and what each one decides</h3>
 <table class="stack">
 <thead>
 <tr>
@@ -67,6 +76,56 @@ With 0.98 in each step                                                     = 90%
 <h2>5. Architecture</h2>
 <div class="lvl must">Must know<span>about 5 min to say</span></div>
 <figure class="ix flow"><div class="fs"><svg viewBox="0 0 897 154" style="width:897px" role="img" aria-label="From the question to the answer. Click a box for the reason, the alternative and the trap."><defs><marker id="mkcasetext2sql1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M84.0 61.0H113.0" marker-end="url(#mkcasetext2sql1)"/><path class="ed" d="M212.0 61.0C226.5 61.0 226.5 27.5 241.0 27.5" marker-end="url(#mkcasetext2sql1)"/><path class="ed" d="M212.0 61.0C226.5 61.0 226.5 94.5 241.0 94.5" marker-end="url(#mkcasetext2sql1)"/><path class="ed" d="M375.0 27.5C389.5 27.5 389.5 61.0 404.0 61.0" marker-end="url(#mkcasetext2sql1)"/><path class="ed" d="M375.0 94.5C389.5 94.5 389.5 61.0 404.0 61.0" marker-end="url(#mkcasetext2sql1)"/><path class="ed" d="M517.0 61.0H546.0" marker-end="url(#mkcasetext2sql1)"/><path class="ed" d="M645.1 61.0H674.1" marker-end="url(#mkcasetext2sql1)"/><path class="ed" d="M727.6 86.5V138.0H308.5V123.0" marker-end="url(#mkcasetext2sql1)"/><path class="ed" d="M780.1 61.0H809.1" marker-end="url(#mkcasetext2sql1)"/><g class="nd n-bx" data-t="Question" data-d="&quot;and in Pune?&quot; is made complete from the conversation." data-w="-" data-o="-" data-x="-"><rect x="2.0" y="35.5" width="80.0" height="51" rx="9"/><text class="nt" x="42.0" y="57.5" text-anchor="middle">Question</text><text class="ns" x="42.0" y="72.5" text-anchor="middle">with user</text></g><g class="nd n-b" data-t="Understand" data-d="Is it a defined number? Is something unclear?" data-w="Asks back only if the answers would be really different." data-o="Always ask back." data-x="Nobody uses it."><rect x="116.0" y="35.5" width="94.0" height="51" rx="9"/><text class="nt" x="163.0" y="57.5" text-anchor="middle">Understand</text><text class="ns" x="163.0" y="72.5" text-anchor="middle">what, when</text></g><g class="nd n-t" data-t="Defined numbers" data-d="Code writes the SQL from the formula." data-w="Formula cannot be wrong." data-o="Free SQL for all." data-x="Five people get five revenues."><rect x="244.0" y="2.0" width="129.0" height="51" rx="9"/><text class="nt" x="308.5" y="24.0" text-anchor="middle">Defined numbers</text><text class="ns" x="308.5" y="39.0" text-anchor="middle">model chooses</text></g><g class="nd n-a" data-t="Free SQL" data-d="8 cards, 3 examples. The answer has the mark &quot;not a checked number&quot;." data-w="For everything else." data-o="Refuse." data-x="Too little use."><rect x="244.0" y="69.0" width="129.0" height="51" rx="9"/><text class="nt" x="308.5" y="91.0" text-anchor="middle">Free SQL</text><text class="ns" x="308.5" y="106.0" text-anchor="middle">model writes</text></g><g class="nd n-r" data-t="Check before" data-d="Only SELECT, real columns, estimate of what it reads." data-w="Stops damage and cost." data-o="Run directly." data-x="$200 for one question."><rect x="407.0" y="35.5" width="108.0" height="51" rx="9"/><text class="nt" x="461.0" y="57.5" text-anchor="middle">Check before</text><text class="ns" x="461.0" y="72.5" text-anchor="middle">cost, rights</text></g><g class="nd n-bx" data-t="Database" data-d="Own group of machines, time limit." data-w="The database decides about rights." data-o="One system account." data-x="Everybody sees everything."><rect x="549.0" y="35.5" width="94.1" height="51" rx="9"/><text class="nt" x="596.0" y="57.5" text-anchor="middle">Database</text><text class="ns" x="596.0" y="72.5" text-anchor="middle">user&#x27;s rights</text></g><g class="nd n-r" data-t="Check after" data-d="Empty, double, ten times too high." data-w="Finds wrong numbers." data-o="&quot;No error&quot; is enough." data-x="The most dangerous mistake."><rect x="677.1" y="35.5" width="101.0" height="51" rx="9"/><text class="nt" x="727.6" y="57.5" text-anchor="middle">Check after</text><text class="ns" x="727.6" y="72.5" text-anchor="middle">plausible?</text></g><g class="nd n-t" data-t="Answer" data-d="The number, one sentence what it means, a small chart, the SQL on click." data-w="The user can notice a mistake." data-o="Only the number." data-x="Nobody can."><rect x="812.1" y="35.5" width="82.7" height="51" rx="9"/><text class="nt" x="853.5" y="57.5" text-anchor="middle">Answer</text><text class="ns" x="853.5" y="72.5" text-anchor="middle">and meaning</text></g><text class="el" x="518.0" y="141.5" text-anchor="middle">repair</text></svg></div><figcaption>From the question to the answer. Click a box for the reason, the alternative and the trap.</figcaption></figure>
+<h3>Which technology, and why</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Part</th>
+<th>Reasonable choice</th>
+<th>Why</th>
+<th>Change it when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Defined numbers</td>
+<td>A semantic layer such as dbt metrics or Cube, or an own YAML with a small program</td>
+<td>Code writes the SQL, tests exist</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Cards of tables</td>
+<td>A small table with text, search by words and meaning</td>
+<td>300 to 2,000 cards</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Knowledge about columns</td>
+<td>The catalog of the warehouse</td>
+<td>Types, owners, last change</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Model</td>
+<td>A strong one</td>
+<td>Tokens are cheap here, mistakes are not</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Check of the SQL</td>
+<td>A parser such as sqlglot</td>
+<td>Knows tables, columns and joins before it runs</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Running</td>
+<td>The warehouse itself, with the user's login</td>
+<td>Rights, limits and cost are there</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<p>A parser is better than a search for words. <code>SELECT ... -- drop table</code> is harmless, and <code>WITH x AS (DELETE ... RETURNING *) SELECT ...</code> is not. Only a parser sees the difference.</p>
 <h2>6. One question, start to finish</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <p>Arun, sales manager for the west: "How many customers ordered again within 30 days, in November, by city?"</p>
@@ -95,7 +154,70 @@ With 0.98 in each step                                                     = 90%
   "rows": 12, "sql": "show"
 }</code></pre>
 <p>Arun reads "City = place of delivery" and says: "I need the city of the shop." In this moment, a wrong answer became visible. Without the sentence, he would have used it in a meeting.</p>
-<h2>7. Deep dive: the meaning of words</h2>
+<h3>Edge cases on this path</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Case</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"And in Pune?"</td>
+<td>The last question is repeated with another filter. The stored form of the last query helps, not the text</td>
+</tr>
+<tr>
+<td>"Last week" on a Monday</td>
+<td>The rule of the company: Monday to Sunday. Shown in the answer: "22 to 28 December"</td>
+</tr>
+<tr>
+<td>"Bangalore", but the data says "Bengaluru"</td>
+<td>Look up the real values of the column <em>before</em> writing the SQL</td>
+</tr>
+<tr>
+<td>The result has 40,000 rows</td>
+<td>Show the first 20 and the sum, offer a file</td>
+</tr>
+<tr>
+<td>No rows</td>
+<td>Never "0". Say: "No orders found for Kochi. In the data, there is no city with this name"</td>
+</tr>
+<tr>
+<td>The question has nothing to do with data</td>
+<td>"I can only answer questions about our data"</td>
+</tr>
+<tr>
+<td>Two readings would give very different numbers</td>
+<td>Ask back, with both numbers if they are cheap</td>
+</tr>
+</tbody>
+</table>
+<h2>7. Deep dive: 2,000 tables, and only 300 matter</h2>
+<div class="lvl must">Must know<span>about 5 min to say</span></div>
+<p><strong>The problem.</strong> Nobody has described the tables. Names are <code>fct_ord_v2</code>, <code>fct_ord_v2_new</code>, <code>tmp_meera_test</code>. Writing 2,000 descriptions by hand would take a year.</p>
+<p>But there is a treasure: the 100,000 queries that analysts wrote in the last year. They <em>know</em> which table is right.</p>
+<pre data-lang="text" data-file="What old queries tell"><code>Table                 Queries in 90 days     By how many people     Last change
+sales.orders_clean         1,240                   38               today
+sales.fct_ord_v2              22                    2               March       &lt;- old
+sales.orders_raw              61                    3               today       &lt;- only by data engineers
+tmp_meera_test                 0                    0               2024        &lt;- not shown at all</code></pre>
+<ol class="walk">
+<li><strong>Count.</strong> 300 tables have 96% of all queries. Begin with these.</li>
+<li><strong>Joins.</strong> In 890 queries, <code>orders_clean</code> is joined with <code>customers</code> over <code>customer_id</code>. So this join is right. A join that only one person ever wrote is suspicious.</li>
+<li><strong>Filters.</strong> In 80% of the queries with <code>amount</code>, there is also <code>status = 'paid'</code>. That is a hidden rule. It goes onto the card: "Usually with status = 'paid'".</li>
+<li><strong>First text by a model,</strong> from columns, ten sample rows and these numbers.</li>
+<li><strong>The owner reads it,</strong> five minutes for each table. 300 tables with 20 owners: about an hour for each.</li>
+</ol>
+<p><strong>Then the search.</strong> For a question, the best 8 cards are chosen. How good is it?</p>
+<pre data-lang="text" data-file="Is the right table under the first 8? (200 real questions)"><code>Only the names of the tables                       46%
+Names and columns                                  63%
+Cards                                              88%
+Cards + questions that were answered with them     95%</code></pre>
+<p>The last line is a trick. On each card stand three real questions that this table answered: "How many orders in Pune last month?" A new question is much more similar to an old <em>question</em> than to a description.</p>
+<p><strong>The 5% that are missing</strong> cannot be repaired later. The best model cannot use a table that it does not see. So if the model says "I am missing a table with returns", it may search once more itself.</p>
+<div class="live"><h4>The interviewer pushes on tables</h4><div class="tn i"><b>Interviewer</b><p>A new table comes every day. Who writes the card?</p></div><div class="tn y"><b>You</b><p>The model writes the first version when the table is created, with the mark "new". It is not used for answers until it has either an owner's yes or 20 queries by three people. Before that, it is only noise.</p></div><div class="tn i"><b>Interviewer</b><p>Two tables have the same data, and both are used a lot.</p></div><div class="tn y"><b>You</b><p>I ask the owners, because one of them is probably dying. If both must live, the cards say when to use which: "per day, fast" and "every order, slow". Without this sentence, the model chooses by chance, and the numbers differ by 0.3%. And 0.3% is enough for an argument in a meeting.</p></div><div class="tn n"><b>What just happened</b><p>The candidate thinks like a data team: owners, life and death of tables, arguments in meetings.</p></div></div>
+<h2>8. Deep dive: the meaning of words</h2>
 <div class="lvl must">Must know<span>about 5 min to say</span></div>
 <p><strong>The problem.</strong> Ask five analysts for "the revenue in November", and you get five numbers. All five queries are correct SQL.</p>
 <pre data-lang="yaml" data-file="One definition in the semantic layer. Its owner is a person"><code>name: revenue
@@ -136,7 +258,7 @@ not_the_same_as: gross_revenue (with tax)</code></pre>
 </tbody>
 </table>
 <div class="live"><h4>The interviewer pushes on the work behind it</h4><div class="tn i"><b>Interviewer</b><p>Who writes 200 definitions? That takes a year.</p></div><div class="tn y"><b>You</b><p>Not 200 at the start. I count the questions of the first month. Usually, 30 numbers cover half of them. A model writes a first version from old queries: it finds that 80% of the queries with "revenue" subtract returns. The owner reads it and says yes or corrects it. That is half an hour for each.</p></div><div class="tn i"><b>Interviewer</b><p>Sales and finance have different definitions, and both want to keep theirs.</p></div><div class="tn y"><b>You</b><p>Then there are two numbers with two names: "revenue (finance)" and "booked revenue (sales)". The assistant asks once which one is meant and remembers it for this user. It must not decide a conflict between two departments quietly. This conflict existed before. The system only makes it visible.</p></div><div class="tn n"><b>What just happened</b><p>The last sentence is what a data leader with experience would say.</p></div></div>
-<h2>8. Deep dive: wrong, but no error</h2>
+<h2>9. Deep dive: wrong, but no error</h2>
 <div class="lvl must">Must know<span>about 5 min to say</span></div>
 <table class="stack">
 <thead>
@@ -185,7 +307,94 @@ FROM orders_clean o
 JOIN order_items i ON i.order_id = o.id   -- 3 items on average, so each amount is counted 3 times</code></pre>
 <p><strong>The check:</strong> the card says "many items for one order". So if a sum over orders stands after a join with items, code warns before the query runs.</p>
 <div class="live"><h4>The interviewer pushes on trust</h4><div class="tn i"><b>Interviewer</b><p>You have three checks and still 25% wrong in the free way. Would you give this to the finance team?</p></div><div class="tn y"><b>You</b><p>For defined numbers, yes. For free ones, with the mark, and not for reports that go outside. I would also use a second signal: let the model write the query three times. If the three results are the same, it is right in maybe 88%. If they differ, in only 45%, and then the answer says: "I am not sure, an analyst should look." This costs almost nothing, because the model is cheap.</p></div><div class="tn i"><b>Interviewer</b><p>Then analysts get more work.</p></div><div class="tn y"><b>You</b><p>They get other work. Today, they write the same 30 queries again and again. In the future, they get the difficult ones, with a first try. And each answer they correct becomes an example. I measure how many questions they get each week.</p></div><div class="tn n"><b>What just happened</b><p>Agreement of three tries is a cheap signal for doubt. And the candidate thinks about the people whose work changes.</p></div></div>
-<h2>9. Deep dive: safe and not too expensive</h2>
+<h2>10. Deep dive: ask back, or answer?</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p><strong>The problem.</strong> "Who are our best customers?" By money? By number of orders? This year? If the assistant asks each time, nobody uses it. If it never asks, it is often wrong.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Situation</th>
+<th>What we do</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The company has a rule</td>
+<td>Use it, and say it</td>
+<td>"Last month" = calendar month</td>
+</tr>
+<tr>
+<td>Two readings, almost the same result</td>
+<td>Take the usual one, say it</td>
+<td>With or without test customers: 0.1%</td>
+</tr>
+<tr>
+<td>Two readings, very different results</td>
+<td>Show both, or ask</td>
+<td>By money: company A. By orders: company B</td>
+</tr>
+<tr>
+<td>Something is missing without which no query is possible</td>
+<td>Ask</td>
+<td>"Compare it with the plan". Which plan?</td>
+</tr>
+</tbody>
+</table>
+<p>The third row can be decided by <em>trying</em>: queries are cheap. Run both, look at the difference, and only then decide if a question is needed.</p>
+<pre data-lang="json" data-file="An answer that needs no question"><code>{
+  "answer": "By revenue: Mehta Foods, 41 million. By number of orders: Kiran Store, 1,204 orders.",
+  "means": "January to December 2026, paid orders, without tax",
+  "next": ["Only revenue", "Top 10 as a table", "Compare with 2025"]
+}</code></pre>
+<p><strong>One clear question is better than three.</strong> If it must ask, it gives choices to press: "Which plan: budget 2026, or forecast of October?" And it remembers the answer for this user.</p>
+<div class="live"><h4>The interviewer pushes on conversations</h4><div class="tn i"><b>Interviewer</b><p>The user asks six questions in a row. The sixth: "And without the south?"</p></div><div class="tn y"><b>You</b><p>I do not send all six texts and hope. After each answer, I store the <em>form</em> of the question: number, groups, time, filters. The new sentence changes one field: region is not "south". For defined numbers, this is exact. For free SQL, the last query goes into the prompt, and the model changes it.</p></div><div class="tn i"><b>Interviewer</b><p>What is the danger?</p></div><div class="tn y"><b>You</b><p>Filters that stay by accident. In question two, the user said "only Mumbai". In question six, they think of all India and have forgotten it. So each answer shows the active filters as small buttons: "Mumbai ×". The user sees it and can remove it. This was the most frequent misunderstanding in our tests.</p></div><div class="tn n"><b>What just happened</b><p>A small button in the window solves what no model can solve: the user's own forgetting.</p></div></div>
+<h2>11. Deep dive: repair after an error</h2>
+<div class="lvl must">Must know<span>about 3 min to say</span></div>
+<pre data-lang="text" data-file="Three tries, with the real messages"><code>Try 1    SELECT city, SUM(amount) FROM orders_clean o JOIN customers c ... GROUP BY city
+         ERROR: column "city" is ambiguous: orders_clean.city, customers.city
+Try 2    ... SUM(o.amount) ... GROUP BY c.city
+         runs. 14 rows. But the check: the user wanted the place of delivery = o.city, card says so
+Try 3    ... GROUP BY o.city
+         runs. 12 rows. Checks are fine</code></pre>
+<table class="stack">
+<thead>
+<tr>
+<th>Kind of error</th>
+<th>Who repairs it</th>
+<th>How often it works</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Spelling, unknown column</td>
+<td>The model, with the message and the real column names</td>
+<td>90%</td>
+</tr>
+<tr>
+<td>Wrong table</td>
+<td>Search again, with the error in mind</td>
+<td>60%</td>
+</tr>
+<tr>
+<td>Too expensive</td>
+<td>The model adds a time filter, or uses a table with daily sums</td>
+<td>70%</td>
+</tr>
+<tr>
+<td>No rights</td>
+<td>Nobody. Say it to the user, with the name of the person who can give the right</td>
+<td>-</td>
+</tr>
+<tr>
+<td>It runs, but a check fails</td>
+<td>The model, with the reason of the check</td>
+<td>65%</td>
+</tr>
+</tbody>
+</table>
+<p><strong>At most two repairs.</strong> After that, the chance is under 15%, and the user has waited 15 seconds. Then the honest way: "I could not do it. Shall I send the question to an analyst?" The analyst gets the question, the three tries and the errors. That saves half of the work.</p>
+<h2>12. Deep dive: safe and not too expensive</h2>
 <div class="lvl must">Must know<span>about 3 min to say</span></div>
 <table class="stack">
 <thead>
@@ -222,7 +431,7 @@ JOIN order_items i ON i.order_id = o.id   -- 3 items on average, so each amount 
 </tbody>
 </table>
 <p><code>by query and rights</code> matters: if Arun's result for "revenue by city" is given to somebody with other rights, the cache has opened a hole that the database had closed.</p>
-<h2>10. Failures</h2>
+<h2>13. Failures</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
@@ -255,7 +464,90 @@ JOIN order_items i ON i.order_id = o.id   -- 3 items on average, so each amount 
 </tr>
 </tbody>
 </table>
-<h2>11. Your turn: review this design</h2>
+<h2>14. One bad Monday</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<div class="story"><h4>The meeting with two numbers</h4><p>The head of sales shows a slide: "Revenue in November: 4.9 crore." The head of finance shows another: "4.2 crore." Both asked the assistant. Invented for practice.</p></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Who asked</th>
+<th>How</th>
+<th>What happened</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Finance</td>
+<td>"Revenue in November"</td>
+<td>Defined number: 4.2</td>
+</tr>
+<tr>
+<td>Sales</td>
+<td>"How much did we sell in November, by sales person?"</td>
+<td>"By sales person" is not in the definition. So the free way. The model used <code>amount</code> with tax, without returns</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="text" data-file="The difference of 0.7, piece by piece"><code>4.20    revenue, as defined
++0.51   returned orders were not subtracted
++0.76   tax was included
+-0.57   orders without a sales person were lost in the join
+4.90</code></pre>
+<p>Three mistakes, and one of them made the number <em>smaller</em>. So the result looked possible. No check for "ten times too high" would have found it.</p>
+<p><strong>What they changed</strong></p>
+<ol class="walk">
+<li><strong>If a word is defined, the definition is always used.</strong> The question has "sell", which stands in <code>also_called</code>. So the formula is fixed. If the group is missing, the assistant says: "I cannot divide revenue by sales person yet." It does not calculate its own revenue.</li>
+<li><strong>Sales person became a group</strong> in the definition. It took the finance team 20 minutes.</li>
+<li><strong>A new check:</strong> if a free query has a sum over money, compare the total with the defined number for the same time. 4.9 against 4.2 → warning.</li>
+<li><strong>The mark became visible.</strong> "Calculated freely" was a small grey text. Now the number has a yellow border, also when it is copied into a slide.</li>
+</ol>
+<p>Point 1 is the lesson: <strong>a "no" is better than a second truth.</strong></p>
+<h2>15. How do you know that it is good?</h2>
+<div class="lvl must">Must know<span>about 4 min to say</span></div>
+<p><strong>The test set.</strong> 200 real questions, with SQL that an analyst has checked. Real ones, from old emails and chats: "hey can u tell me how many new cust in blr since diwali".</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What is compared</th>
+<th>Good</th>
+<th>Bad</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Text of the SQL</td>
+<td>-</td>
+<td>Two right queries can look completely different</td>
+</tr>
+<tr>
+<td>The result, on a frozen copy of the data</td>
+<td>Exact</td>
+<td>Sometimes right by chance</td>
+</tr>
+<tr>
+<td>The result, on <em>two</em> different copies</td>
+<td>Finds "right by chance"</td>
+<td>A little more work</td>
+</tr>
+</tbody>
+</table>
+<p>The third row is a cheap trick. If a query forgets the filter <code>status = 'paid'</code>, and there is no unpaid order in the copy, the result is still right. In a second copy with some unpaid orders, the mistake becomes visible.</p>
+<pre data-lang="text" data-file="One release, by part"><code>Right table under the first 8            95%
+Model chooses the right tables           91%
+Join is right                            93%
+Filters are right                        88%      &lt;- work here
+Calculation is right                     96%
+All right                                about 68%, measured on 200 questions</code></pre>
+<p><strong>In daily use,</strong> look at three numbers: how often people correct the answer, how often the same question comes again in other words, and how many questions go to analysts.</p>
+<h3>Rolling it out</h3>
+<ol class="walk">
+<li><strong>For analysts first.</strong> They see the SQL and find mistakes in seconds. Each correction becomes an example.</li>
+<li><strong>30 defined numbers for one department.</strong> Only the safe way. After a month: 98% right, and people trust it.</li>
+<li><strong>The free way, with the yellow mark,</strong> for people who had an hour of training: "What does this sentence under the number mean?"</li>
+<li><strong>Next department.</strong> Each brings its own words and definitions.</li>
+</ol>
+<p>Teams that begin with "ask anything" for all 5,000 people lose their trust in the first week, and it does not come back.</p>
+<h2>16. Your turn: review this design</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <p>A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.</p>
 <pre data-lang="text" data-file="Design proposal: ask your data v1"><code> 1.  The names of all 2,000 tables and columns are in the prompt.
@@ -274,7 +566,7 @@ JOIN order_items i ON i.order_id = o.id   -- 3 items on average, so each amount 
 <details class="qa"><summary><span>Line 6: what does this tell you about your warehouse?</span></summary><div><p>Very little. Take 200 real questions with SQL checked by your analysts.</p></div></details>
 <details class="qa"><summary><span>Line 7: what about &quot;UPDATE&quot;, or a function that writes?</span></summary><div><p>The list never ends. Use an account that can only read.</p></div></details>
 <details class="qa"><summary><span>Line 8: name two problems.</span></summary><div><p>Arun and the intern get the same result with different rights. And "today" is wrong tomorrow. Cache by query, rights and state of the table.</p></div></details>
-<h2>12. Decision log</h2>
+<h2>17. Decision log</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>
@@ -318,7 +610,7 @@ JOIN order_items i ON i.order_id = o.id   -- 3 items on average, so each amount 
 </tr>
 </tbody>
 </table>
-<h2>13. The 45 minutes on this question</h2>
+<h2>18. The 45 minutes on this question</h2>
 <div class="lvl must">Must know<span>about 1 min to say</span></div>
 <table class="stack">
 <thead>
@@ -356,13 +648,17 @@ JOIN order_items i ON i.order_id = o.id   -- 3 items on average, so each amount 
 </tr>
 </tbody>
 </table>
-<section class="xtra"><h2>14. Follow-up questions</h2>
+<section class="xtra"><h2>19. Follow-up questions</h2>
 <div class="lvl extra">Extra depth<span>about 3 min to say</span></div>
 <details class="qa"><summary><span>The user asks &quot;Why did the revenue fall?&quot;</span></summary><div><p>That is not one query. A small plan: compare by city, product, channel, and find where the largest part of the fall comes from. The answer says <em>where</em> it fell, and is careful with <em>why</em>: "80% of the fall is in Pune. There, the number of shops went from 12 to 9." The cause is for the user to judge.</p></div></details>
 <details class="qa"><summary><span>How do you test each release?</span></summary><div><p>200 real questions with checked results. Compare the results and not the SQL text, because the same question has many right queries. Use a copy of the data with a fixed date, or the results change each day.</p></div></details>
 <details class="qa"><summary><span>Tables are in two systems, for example Azure SQL and Databricks.</span></summary><div><p>The cards show where a table is. Each query runs in one system, with the user's rights there. If both are needed, get two small results and combine them outside, or, for frequent questions, copy one table to the other side each night. Say that the numbers can have different ages.</p></div></details>
 <details class="qa"><summary><span>Would you build this or buy it?</span></summary><div><p>The large data platforms have such a feature now. The model part is not your advantage. The definitions, the cards and the checked pairs are, and you need them for a bought product too. So start with those, and buy the rest if it fits your rights.</p></div></details>
-</section><section class="xtra"><h2>15. How answers differ by level</h2>
+<details class="qa"><summary><span>How do you stop somebody from finding one person&#x27;s salary with clever questions?</span></summary><div><p>"Average salary of the team" and then "average without Arun" gives Arun's salary. A minimum of ten persons for each group helps, but not against two overlapping groups. For such data, only fixed reports, or a little random noise on the results. And the log shows people who ask many similar questions.</p></div></details>
+<details class="qa"><summary><span>Can it write into the database, for example &quot;set the price to 499&quot;?</span></summary><div><p>Not with SQL. That is a tool with one job, <code>change_price(product, price)</code>, with rights, limits and a yes. See <a href="#case-agents">case 8</a>. A system that reads must not be able to write.</p></div></details>
+<details class="qa"><summary><span>The data scientists want Python and not only SQL.</span></summary><div><p>The query brings a small result, and the code runs in a closed VM with it, as in <a href="#case-sandbox">case 12</a>. The database does the large work, Python the last step, such as a forecast. Never load a complete table into the VM.</p></div></details>
+<details class="qa"><summary><span>How do you handle a warehouse with bad data?</span></summary><div><p>The assistant makes bad data visible, and is blamed for it. So show how new and how complete the data is: "Delhi is missing for 3 December". And tell the data team which problems are met most often. After three months, this list is one of the best results of the project.</p></div></details>
+</section><section class="xtra"><h2>20. How answers differ by level</h2>
 <div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
 <table class="stack">
 <thead>

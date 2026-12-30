@@ -70,6 +70,14 @@ N: The rehearsal with caused failures is what serious teams do. A great end.
 @end
 
 ## Requirements {must|2}
+### What to ask
+1. Which size, how much text, which GPUs, which network?
+2. Is the text ready, or part of the question?
+3. Is there a date? Or a budget?
+4. Do we have the machines alone, or with others?
+5. Dense model, or mixture of experts?
+
+### Targets, and what each one decides
 | Requirement | Target | What it decides |
 |---|---|---|
 | Ready | 17 days | 10.5 million tokens per second on average |
@@ -103,6 +111,17 @@ col: s|Storage|every 30 minutes|bx|In the background from memory. With "complete
 edge: t>g, p>g, g>m, w>g_:replace, m>s, s>e
 @end
 
+### Which technology, and why
+| Part | Reasonable choice | Why | Change it when |
+|---|---|---|---|
+| Training program | Megatron-LM, or PyTorch with its own parallel parts | All three cuts are ready and tested | Special model |
+| Exchange between GPUs | NCCL over InfiniBand or fast Ethernet | Made for this | - |
+| Starting on 2,048 servers | Slurm or Kubernetes with "all or nothing" | See [case 4](#case-gpu-scheduler) | - |
+| Text | Tokens in large files, with an index | Position = one number | - |
+| Save in memory | An own small part, or an open library | The difference between 17 and 6 minutes | Under 500 GPUs: storage is enough |
+| Storage | A parallel file system such as Lustre or WEKA | 840 GB in under a minute | - |
+| Watcher | Own program, time of each server for each step | Nobody sells this for your cluster | - |
+
 ## One failure, second by second {must|4}
 Day 6, 02:14. A GPU in server 811 has a memory fault.
 
@@ -124,6 +143,18 @@ Nobody was woken up. In the morning, the report says: "2 failures, 13 minutes lo
 03:05   New start: load the program on 2,048 servers, read 840 GB from storage
 03:20   Training continues from the save at 01:30.  Lost: 110 minutes x 16,384 GPUs = 30,000 GPU-hours = $75,000
 ```
+
+### Edge cases on this path
+| Case | What happens |
+|---|---|
+| The spare server is broken too | It was tested an hour ago, but it happens. The next one is taken. 40 are there |
+| The neighbour with the copy fails at the same time | All go back to the save in storage, up to 30 minutes old |
+| The failure comes during a save | This save has no "complete" mark. The one before is used |
+| A network switch fails: 64 servers at once | More than the spare ones? No, 40 are not enough. The training continues with fewer copies: 1,012 and not 1,024. A little slower, but it continues |
+| A server fails three times in a week | It does not come back, although each test says "fine" |
+| The time limit is too short | A slow save looks like a failure. All stop for nothing. Limit = 5 times the slowest normal step |
+
+The fourth row needs a program that can work with another number of copies. If it can only run with exactly 1,024, one broken switch stops 16,000 GPUs for hours.
 
 ## Deep dive: dividing the model {must|5}
 **The problem.** 70 billion weights need 1,120 GB during training. A server has 640 GB. And three connections have very different speeds.
@@ -156,6 +187,22 @@ Y: The experts are divided over GPUs, and each token must travel to its expert, 
 N: The second answer follows the data. That works for each new architecture, also for one that the candidate has never seen.
 @end
 
+### One step, second by second
+```text file="5 seconds on GPU 5 of server 811"
+0.0 s    takes its next 51,000 tokens (already in memory, 10 steps in advance)
+0.0      way through layers 1-40, in 16 parts. Each layer: calculate, exchange with 7 neighbours
+1.6      its last results go to server 812 (layers 41-80)
+1.7      waits for the first results that come back from 812                         0.1 s waiting
+1.8      way back through layers 40-1. Changes for each weight are collected
+         and: for layer 40, the exchange with the 1,023 other copies already begins
+4.5      way back is ready. The exchange still needs 0.1 s                           0.1 s waiting
+4.6      the weights are changed
+4.8      a short check: no infinite number? size of the changes normal?
+4.9      its time is sent to the watcher: "calculated 4.6 s, waited 0.2 s"
+5.0      next step
+```
+Two details carry the design. The exchange runs *while* the GPU still calculates, so most of the 0.35 seconds are hidden. And each GPU reports its own time without the waiting. Only from this number can the watcher see who is slow.
+
 ## Deep dive: failures are normal {must|5}
 ```text file="Where the time goes on one day, 8 failures"
                            Simple design        This design
@@ -187,6 +234,62 @@ Y: Then the saves of this day are suspicious. I go back to the last save from be
 N: Price of the protection against price of the damage. This is how decisions at this scale are made.
 @end
 
+## Deep dive: find the slow one {must|4}
+**The problem.** The training runs with 9.9 and not 10.5 million tokens per second. 16,384 GPUs, and all show 100% use.
+
+```text file="The report of the watcher for one step"
+                      calculated      waited for others
+Server 1              4.60 s          0.31
+Server 2              4.61            0.30
+...
+Server 1,377          4.90            0.01      <- never waits. Everybody waits for this one
+...
+Server 2,048          4.59            0.32
+```
+The slow one is the server that does *not* wait. In a normal list of "use", it looks the best of all.
+
+**Why is it slow? The watcher asks in this order:**
+
+| Question | Found | What we do |
+|---|---|---|
+| Is one GPU of the server hot? | 88 degrees, others 65. It reduces its speed | Take the server out, clean the fan |
+| Is a network cable bad? | Errors on port 3, half the speed | Replace |
+| Is another program running there? | A backup job of the company, every night at 02:00 | Forbid it |
+| Is it the text? | This copy got only very long documents | Mix better |
+| Nothing found | - | Take it out anyway. The search costs more than the server |
+
+```text file="What does it cost to leave it?"
+0.3 of 5 seconds = 6% of 16,384 GPUs = 980 GPUs doing nothing = $59,000 a day
+```
+
+@live The interviewer pushes on slow servers
+I: You take a server out for 6%. A change costs a minute for all.
+Y: A minute costs $680. The slow server costs $2,460 an hour. So after 17 minutes, the change has paid. But I do it at the next save, not at once, and I look at 20 steps first: one slow step can be chance.
+I: There is always a slowest one. If you always take it out, you never stop.
+Y: Right. So the rule is not "the slowest", it is "more than 3% slower than the middle". Below that, it is normal difference.
+N: Calculated when it pays, and a limit so that the rule does not run forever.
+@end
+
+## Deep dive: two kinds of saves {must|4}
+**The problem.** Saves must be frequent, because failures are. And they must not stop the training.
+
+@flow One save, from the GPU to the storage. Click a box.
+col: g|GPU|35 GB|r|Weights, training memory, position in the text, random numbers.|All that is needed to continue exactly.|Only the weights.|The error jumps after a restart.
+col: m|Own server|memory|b|Copied in 2 to 3 seconds. The GPUs continue as soon as it is done.|280 GB for each server, it has 1 to 2 TB.|-|-
+col: n|Neighbour|in another rack|t|In the background, over the network: 280 GB at 400 GB per second, about 1 second. In practice slowly, so that it does not disturb.|If the server dies, its part is not lost.|Same rack.|A power cut takes both.
+col: s|Storage|every 30 minutes|a|Each fourth save. 840 GB from all together. At the end, "complete".|Fire, power, two failures.|-|-
+edge: g>m, m>n, m>s
+@end
+
+```text file="Which save is used?"
+One GPU or server is gone          all others: own memory.  The new one: from the neighbour       20 seconds
+Two servers, one is the neighbour  storage                                                        3 minutes, up to 30 lost
+Our program has a mistake          an older one from storage, before the mistake                  hours lost
+```
+**Which old saves do we keep?** The last three, one from each day, and one for each trillion tokens. The last ones are for research: "How did the model get better at mathematics?" 15 files of 840 GB cost almost nothing against the $16 million that made them.
+
+**Test the way back.** On the first day, and then every week: load a save on *other* servers, do 10 steps, and compare the error with the original run. It must be the same to the last digits. If not, something is missing in the save. The most frequent missing thing is the position in the text.
+
 ## Deep dive: is it still learning well? {must|4}
 | Signal | Normal | Alarm | First action |
 |---|---|---|---|
@@ -199,6 +302,30 @@ N: Price of the protection against price of the damage. This is how decisions at
 
 **Small first.** A model with 1 billion weights on the same text shows 90% of the problems for 1% of the price. With models of 1, 3 and 8 billion, you can draw a line and predict the error of the large one. If the large one is far above this line on day 2, stop. Do not wait for day 17.
 
+## Deep dive: how large should a step be? {extra|4}
+**The problem.** With 1,024 copies, one step reads 52 million tokens. With more copies, even more. Is that good for learning?
+
+Think of a person who asks for the way. If you ask 10 people, you get a better direction than from one. If you ask 10,000, the direction is hardly better than from 1,000. But it took ten times longer.
+
+```text file="The same total text, different step sizes (idea, not measured values)"
+Tokens in a step         Steps          What one step teaches         Result
+4 million                3.75 million   noisy, but many corrections   good, too slow with 16,384 GPUs
+16 million                 940,000      almost as good                good
+52 million                 290,000      a little wasted               fine
+200 million                 75,000      much wasted                   worse with the same text
+```
+So more GPUs do not simply mean faster. When the step becomes too large, the extra GPUs read text that teaches almost nothing. The largest useful step grows during the training: small at the beginning, larger later.
+
+**The speed of learning** also changes. In the first thousand steps, it rises slowly from zero, because the model knows nothing and large changes would destroy it. Then it falls slowly until the end. If the error jumps in the middle, this speed is often the reason.
+
+@live The interviewer pushes on the model type
+I: Today most new models are mixtures of experts. Does your design still work?
+Y: The copies, the saves, the watcher: yes. Two things change. Each token goes to a few experts out of maybe 128, and they are on different GPUs. So in every layer, all GPUs of a group send tokens to all others. With 128 experts on 64 GPUs in 8 servers, this traffic goes over the slow network. I would keep the group as small as the memory allows.
+I: And the second?
+Y: Balance. If all tokens want expert 7, its GPU works and 63 wait. So there is a small extra goal in the training: spread the tokens evenly. I would watch the share of the busiest expert on a chart. If it rises above twice the average, something is wrong.
+N: Each answer starts with where the data goes. This is the red thread of the design.
+@end
+
 ## Failures around the training {must|2}
 | What fails | What happens | What we do |
 |---|---|---|
@@ -206,6 +333,40 @@ N: Price of the protection against price of the damage. This is how decisions at
 | A save cannot be loaded | You learn it at the next failure | Every save is loaded once by the test GPUs. So the test is also a check |
 | Two failures at the same time | The neighbor's copy is gone too | Save from the storage, up to 30 minutes lost |
 | Tests are in the text | Wonderful results | Compare the text with all tests before the start |
+
+## One bad night: the error jumps {must|4}
+@story Day 9, 03:12
+The error has fallen slowly to 1.92. At step 154,300 it jumps to 2.60 and stays there. No machine is broken. Invented for practice, but such a page exists in the public log books of several training projects.
+@end
+
+| Time | What the program does | Result |
+|---|---|---|
+| 03:12 | Sees: more than 10% higher for 50 steps | Stops |
+| 03:14 | Goes back to the save of 02:40, before the jump | Error 1.92 |
+| 03:15 | Skips the text between 02:40 and 03:12, continues | Good until 03:55 |
+| 03:55 | Jumps again, at another text | So it was not the text. Calls a person |
+| 04:20 | Lena looks at the size of the changes: it grew slowly for two days | A sign for "learning too fast" |
+| 04:30 | Back to the save of 02:40, speed of learning 20% lower | Good |
+| 09:00 | Four hours without a jump | The team decides: stay with it |
+
+```text file="What did it cost?"
+Everything from 02:40 to 04:30 is lost     = 110 minutes x 16,384 GPUs = $75,000
+Without the program: the jump would have been seen at 08:00 = 5 hours = $205,000
+```
+**The better question came later:** the size of the changes had been growing for two days. Why did nobody see it? Because the chart existed, and nobody had said which value is bad. Now there is a line at "3 times the average of the last week", and a message.
+
+### The week before the start
+| Day | Test | It is good when |
+|---|---|---|
+| 1 | Every server: calculate, memory, network to all neighbours | The slowest 2% are out |
+| 2 | 1B model on 64 GPUs, to the end | The error follows the line of older models |
+| 3 | 70B on 16 GPUs: does it learn 100 pages by heart? | Error near zero. If not, the program has a mistake |
+| 4 | All GPUs, one day | 10.5 million tokens per second |
+| 5 | Pull servers, cut cables, fill the storage, delete a save | Continues alone, each time |
+| 6 | Start again from a save, on other servers | Same error to the last digit |
+| 7 | Rest, and one page: who decides what at night | Everybody has read it |
+
+Day 3 is a wonderful small test. A model that cannot even learn 100 pages by heart has a mistake in the program. It takes an hour and has saved many projects.
 
 ## Your turn: review this design {must|4}
 A colleague proposes the design below. I wrote it for practice, and every line has a problem. Find them, sort them by damage, and then open the answers.
@@ -275,6 +436,19 @@ New GPUs calculate in 8 bits with special formats, and there are public models t
 @end
 @q How do you decide between a 70B model and a 140B model with half the text?
 With the small models and the line. For a fixed amount of work, there is a best balance between size and text. But a smaller model with more text is cheaper to *use* for years. If it has many users, I choose smaller and longer.
+@end
+
+@q How do you compare the cost of renting and buying for this?
+One training is 17 days. 16,384 GPUs cost about $400 to 500 million to buy. Rented, the run costs $16 million. So buying needs about 25 such runs or steady other work over the years. Most companies should rent. AI labs train all the time, so they own or have long contracts.
+@end
+@q The training is finished. What is the first thing you do?
+Not celebrate. Load the final file on other machines, run all tests, and compare with the last test run during the training. Then make three copies in two places. $16 million are now in one file of 140 GB.
+@end
+@q How do you handle text that must be removed later, for example by a court?
+You cannot remove it from the weights. So keep an exact list: which text was read at which step. Then you can at least say if it was used. For the next model, it is left out. For the current one, checks at the output can stop long exact copies.
+@end
+@q What would you do differently for a 7B model?
+Almost everything is simpler. One server holds a copy, no layers are shared between servers. 512 GPUs for some days. One failure in four days, so saves to storage every hour are enough. No watcher, no save in memory. Say this: a good design fits its size.
 @end
 
 ## How answers differ by level {extra|2}
