@@ -455,7 +455,7 @@ A notebook uses its GPU for perhaps 5 minutes of an hour. Giving it a whole GPU 
 I: A notebook in a small part of the GPU needs more memory for ten minutes.
 Y: With fixed parts, it gets an error: "out of memory, you have 10 GB". The page offers the next size, and the notebook moves there in about a minute, with its files but without its variables. Sizes that grow by themselves would be nicer, but the hardware cannot do that while others are using the GPU.
 I: Notebooks are forgotten over the weekend.
-Y: After one hour without a calculation, the notebook is saved and stopped. The user gets a message, and one click brings it back. The rule applies to everybody, also to the boss. In my experience, this one rule frees more GPUs than any clever scheduling.
+Y: After one hour without a calculation, the user gets a message. After two hours, the notebook is saved and stopped, and one click brings it back. The rule applies to everybody, also to the boss. In my experience, this one rule frees more GPUs than any clever scheduling.
 N: The simplest measure is often the strongest one. It is good to say that aloud.
 @end
 

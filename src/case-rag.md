@@ -342,9 +342,9 @@ N: Honest about users, and still a reason. "Best practice" would not have been o
 | Time | With one queue | With an order |
 |---|---|---|
 | 09:00 | 1.2 million changes arrive | The same |
-| 11:00 | The deletion is at place 900,000 | The deletion goes into the fast queue |
+| 11:00 | The deletion waits behind more than a million other changes | The deletion goes into the fast queue |
 | 11:01 | - | Gone from the index |
-| Tuesday, 04:00 | The deletion is finally done | The pages of the wiki are still being read, and nobody minds |
+| Tuesday, 01:00 | The deletion is finally done | The pages of the wiki are still being read, and nobody minds |
 
 Three queues are enough: deletions and rights, changes in documents that were opened in the last 30 days, and the rest. Each queue has its own workers. So a large import can never take the workers of the first queue.
 

@@ -477,12 +477,12 @@ Each customer has a bucket of tokens. It refills all the time, and each request 
 ```text file="A customer with 600,000 tokens per minute = 10,000 per second, bucket size 100,000"
 Time     Event                                      In the bucket
 0.0 s    quiet all morning, the bucket is full         100,000
-0.1 s    30 requests of 2,500 tokens (75,000)           26,000      all accepted: short bursts are fine
-0.2 s    20 more (50,000)                                2,000      the first 10 accepted, 10 get 429
-         Retry-After: 2.3 s  =  (25,000 - 2,000) / 10,000
-2.5 s    the 10 come back                                    0      accepted
+0.1 s    30 requests of 2,500 tokens (75,000)           25,000      all accepted: short bursts are fine
+0.2 s    20 more (50,000)                                1,000      the first 10 accepted, 10 get 429
+         Retry-After: 2.4 s  =  (25,000 - 1,000) / 10,000
+2.6 s    the 10 come back                                    0      accepted
 ```
-Interviewers often ask about two details. First, nobody knows how long the answer will be. So reserve the maximum, and give back the rest at the end. Second, several gateways may use the same limit. Then checking and taking must be *one* step in Redis. If not, two gateways can both read "2,000 left", and both say yes.
+Interviewers often ask about two details. First, nobody knows how long the answer will be. So reserve the maximum, and give back the rest at the end. Second, several gateways may use the same limit. Then checking and taking must be *one* step in Redis. If not, two gateways can both read "3,000 left", and both say yes.
 
 ### How the fair queue works, with names
 A limit stops one customer from sending too much. But it does not decide who is served first. Suppose three customers wait at once: A with six requests of 2,000 tokens, B with two of 1,000, C with one of 4,000. The router always takes from the customer who has received the fewest tokens so far.

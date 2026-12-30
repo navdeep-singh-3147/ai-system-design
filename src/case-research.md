@@ -24,7 +24,7 @@ N: The table between reading and writing is the center of the design, and it com
 T: 6
 Q: Time and cost?
 W: "It may take as long as it needs."
-S: "Ten minutes at most, or people come back never. Per report: 40 searches, 60 pages. The models read 400,000 tokens and write 15,000. That is 8 cents for tokens and 20 cents for search. With 20,000 reports a day, about $5,700. And at the same time 250 reports are running at the peak. So this is a small system. The quality is the difficulty."
+S: "Ten minutes at most, or people never come back. Per report: 40 searches, 60 pages. The models read 400,000 tokens and write 15,000. That is 8 cents for tokens and 20 cents for search. With 20,000 reports a day, about $5,700. And at the same time 250 reports are running at the peak. So this is a small system. The quality is the difficulty."
 N: As in [case 10](#case-search), search costs more than tokens. The candidate sees where the difficulty is not.
 ---
 T: 12

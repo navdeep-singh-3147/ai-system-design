@@ -54,7 +54,7 @@ N: The formula, two results, and what follows from it.
 T: 38
 Q: On day 9, the error stops falling. No machine is broken.
 W: "We wait."
-S: "I have three suspects: text, machine, settings. First I test the same save on other servers with other text. If it falls again, it was one of the two, and I change one back. If not, it is the settings: the steps are too large, so I make them smaller. While this runs, the main training is stopped or continues? I let it continue for two hours, because the result may be needed, and I have the save."
+S: "I have three suspects: text, machine, settings. First I test the same save on other servers with other text. If it falls again, it was one of the two, and I change one back. If not, it is the settings: the steps are too large, so I make them smaller. Meanwhile, I let the main training continue for two hours, because the result may be needed, and I have the save."
 N: One change at a time, and a decision about what the expensive machine does in the meantime.
 ---
 T: 43
