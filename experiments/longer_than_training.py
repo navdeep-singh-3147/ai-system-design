@@ -8,7 +8,8 @@ Three steps:
     1. Train with 16 to 64 tokens, then test up to 256.
     2. Turn all clocks four times slower, without new training.
        Example: position 256 now has the angle that position 64 had before.
-       So no angle is larger than before. But neighbors are closer together: 1 step is now only 0.25.
+       So no angle is larger than before. But neighbors are closer together:
+       1 step is now only 0.25.
     3. Train a little more, with up to 256 tokens. Once with normal clocks, once with slow ones.
 
 What to look for: step 1 falls off a cliff after 64. Step 2 makes everything worse. In step 3,
