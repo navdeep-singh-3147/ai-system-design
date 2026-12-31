@@ -1,4 +1,4 @@
-<header class="ph"><div class="eb">Cases · Rank 7</div><h1>Design a coding assistant and a code review agent</h1><p class="lead">One product suggests the next line in 300 milliseconds. The other works for ten minutes, changes 12 files and runs the tests. They need two very different designs.</p><div class="meta"><span>45-minute design round</span></div></header>
+<header class="ph"><div class="eb">System designs · Rank 7</div><h1>Design a coding assistant and a code review agent</h1><p class="lead">One product suggests the next line in 300 milliseconds. The other works for ten minutes, changes 12 files and runs the tests. They need two very different designs.</p><div class="meta"><span>45-minute design round</span></div></header>
 <h2>1. The question</h2>
 <div class="lvl must">Must know<span>about 1 min to say</span></div>
 <blockquote>
@@ -7,14 +7,14 @@
 <p><strong>What it really tests.</strong> Do you see that these are three products with different time limits? Do you know how to find the right 3,000 tokens in a repository with 5 million lines? And how do you let an agent run code without risk?</p>
 <!--pre-->
 
-<p><strong>Must read before this case:</strong></p>
+<p><strong>Must read before this design:</strong></p>
 <ul>
 <li><a href="#agent-loop">Tools and the agent loop</a>: the agent that changes code</li>
 <li><a href="#agent-memory">Context and memory</a>: choosing 50,000 tokens out of 60 million</li>
 <li><a href="#agent-safety">Safety and prompt injection</a>: code and comments from strangers</li>
 </ul>
 <p><strong>Good to know, not required:</strong> <a href="#agent-patterns">Agent patterns</a>, <a href="#reasoning">Reasoning models</a>, <a href="#latency-cost">Latency and cost</a>, <a href="#benchmarks">Benchmarks and metrics</a>.</p>
-<p>Running code safely is <a href="#case-sandbox">case 12</a>.</p>
+<p>Running code safely is <a href="#case-sandbox">design 12</a>.</p>
 <!--/pre-->
 
 <div id="lvUI"></div>
@@ -145,7 +145,7 @@ Machines          40,000 x 6 minutes        = 170 at the same time on average, 6
 <tr>
 <td>Closed machines</td>
 <td>Small virtual machines from a memory picture</td>
-<td>See <a href="#case-sandbox">case 12</a></td>
+<td>See <a href="#case-sandbox">design 12</a></td>
 <td>-</td>
 </tr>
 </tbody>
@@ -358,7 +358,7 @@ Together                                  281 ms</code></pre>
 <li><strong>Limits.</strong> 30 minutes, 8 GB of memory, 20 GB of disk.</li>
 <li><strong>The result is a proposal.</strong> A person must agree before it goes into the main code. The build system does not run the change with production keys before that.</li>
 </ol>
-<p>The second sentence of step 5 is a real hole in many companies: a proposal from an agent changes the build script, and the build runs with all keys. See <a href="#case-sandbox">Case 12</a> for the machines.</p>
+<p>The second sentence of step 5 is a real hole in many companies: a proposal from an agent changes the build script, and the build runs with all keys. See <a href="#case-sandbox">Design 12</a> for the machines.</p>
 <h3>What if the package is bad?</h3>
 <pre data-lang="text" data-file="An attack through a package, step by step"><code>1  The agent needs a function for dates and runs:   pip install python-dateutils
 2  The real name is python-dateutil. The one with "s" was made by an attacker

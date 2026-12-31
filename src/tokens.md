@@ -84,7 +84,7 @@ A chat is one long text for the model. Special tokens show who speaks. They are 
 ```
 The last mark tells the model: now it is your turn. Two rules follow:
 
-- **Use exactly the marks of your model.** With the wrong ones, the model still answers, but it follows instructions badly. The release story in [case 1](#case-inference) is about this.
+- **Use exactly the marks of your model.** With the wrong ones, the model still answers, but it follows instructions badly. The release story in [design 1](#case-inference) is about this.
 - **User text must never become a special token.** If a user writes `<|system|>` and your program turns it into the real mark, the user has written your system prompt. So user text is always cut with special tokens *switched off*.
 
 @live The interviewer asks about special tokens

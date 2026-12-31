@@ -1,4 +1,4 @@
-group: Cases · Rank 10
+group: System designs · Rank 10
 title: Design an AI search engine
 lead: The user asks a question. The system searches the web, reads the best pages and writes one answer with sources, in a few seconds. Every part must be fast, and every sentence must be true.
 meta: 45-minute design round
@@ -10,7 +10,7 @@ meta: 45-minute design round
 
 <!--pre-->
 
-**Must read before this case:**
+**Must read before this design:**
 
 - [Chunking, hybrid search and reranking](#hybrid-search): choosing the best paragraphs
 - [Latency and cost](#latency-cost): the time budget of 1.5 seconds
@@ -511,7 +511,7 @@ Take it seriously and quickly. The answer comes from pages, so find which one. B
 Test it with the check for supported sentences. With 15 good paragraphs, a model of 8B is often almost as good, because it only has to read and write and needs no own knowledge. In our cost table, this saves 0.15 of 1.2 cents. Search is still the larger part.
 @end
 @q How do you keep the conversation?
-As in [case 3](#case-chat), but the paragraphs of the old question are not sent again. Only question, answer and source titles stay. For a new question, a new search is almost always better than old paragraphs.
+As in [design 3](#case-chat), but the paragraphs of the old question are not sent again. Only question, answer and source titles stay. For a new question, a new search is almost always better than old paragraphs.
 @end
 
 ## How answers differ by level {extra|2}

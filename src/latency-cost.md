@@ -110,7 +110,7 @@ Traffic to the assistant jumps from 1,000 to 1,800 requests per second within a 
 | 60 s | 22,300 | 15.6 s | Most people in the queue have already left |
 | 120 s | 44,600 | 31 s | GPUs 100% busy, writing answers for closed screens |
 
-Each second adds 1,800 and removes 1,430. The remaining 370 stay. The lesson has two parts. A queue does not solve overload, it only hides it for a few seconds. And the retry button makes it worse, so tell clients *when* to retry and let them wait a random extra time. [Case 1](#case-inference) shows how to survive this evening.
+Each second adds 1,800 and removes 1,430. The remaining 370 stay. The lesson has two parts. A queue does not solve overload, it only hides it for a few seconds. And the retry button makes it worse, so tell clients *when* to retry and let them wait a random extra time. [Design 1](#case-inference) shows how to survive this evening.
 
 @live The interviewer pushes on the queue
 I: The spike lasts one minute. Why not simply let people wait?

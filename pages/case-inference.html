@@ -1,4 +1,4 @@
-<header class="ph"><div class="eb">Cases · Rank 1</div><h1>Design an LLM inference API</h1><p class="lead">You build the door through which thousands of programs talk to a language model. This is the design question reported most often at Anthropic.</p><div class="meta"><span>45-minute design round</span></div></header>
+<header class="ph"><div class="eb">System designs · Rank 1</div><h1>Design an LLM inference API</h1><p class="lead">You build the door through which thousands of programs talk to a language model. This is the design question reported most often at Anthropic.</p><div class="meta"><span>45-minute design round</span></div></header>
 <h2>1. The question</h2>
 <div class="lvl must">Must know<span>about 1 min to say</span></div>
 <blockquote>
@@ -11,7 +11,7 @@
 <p><strong>What it really tests.</strong> The second version contains no AI at all. It tests three things: queues, many things happening at once, and what you do when something fails. The first adds what is special about LLMs: nobody knows how long a request will take, and each one holds gigabytes of memory. Good answers solve the simple version first and then say what changes.</p>
 <!--pre-->
 
-<p><strong>Must read before this case:</strong></p>
+<p><strong>Must read before this design:</strong></p>
 <ul>
 <li><a href="#llm-basics">How LLMs generate text</a>: everything in the design</li>
 <li><a href="#capacity">GPU and capacity math</a>: the number of GPUs</li>
@@ -936,7 +936,7 @@ Useful work: 2 of 25 seconds = 8%</code></pre>
 <li><strong>Scale on the right signal.</strong> Use waiting tokens and free KV memory. GPU utilization is near 100% even at half load.</li>
 <li><strong>Scale early.</strong> Daily traffic repeats, so follow the forecast and correct it with live signals.</li>
 <li><strong>Use the batch replicas as a reserve.</strong> They already have the model in memory, so they can help within seconds. This is why the 20% of work that can wait is so valuable.</li>
-<li><strong>Make starting faster.</strong> Keep weights on local disks. See <a href="#case-weights">Case 6</a>.</li>
+<li><strong>Make starting faster.</strong> Keep weights on local disks. See <a href="#case-weights">Design 6</a>.</li>
 </ul>
 <h3>The release that was fast and wrong</h3>
 <div class="story"><h4>All dashboards are green</h4><p>On Tuesday a new engine version goes to all replicas. Speed improves by 12%. On Wednesday a customer writes: "Your model has become stupid. It ignores our instructions." No errors, no alarms.</p></div>

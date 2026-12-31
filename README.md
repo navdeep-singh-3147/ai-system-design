@@ -1,6 +1,6 @@
 # GenAI System Design
 
-Interview-depth system designs for GenAI. All concept pages and all twenty cases are ready. Each case is worked through the way a 45-minute interview runs, and the concepts behind it are explained separately, in simple English.
+Interview-depth system designs for GenAI. All concept pages and all twenty designs are ready. Each one is worked through the way a 45-minute interview runs, and the concepts behind it are explained separately, in simple English.
 
 **Read it here: https://navdeep-singh-3147.github.io/ai-system-design/**
 
@@ -20,7 +20,7 @@ Interview-depth system designs for GenAI. All concept pages and all twenty cases
 | Images | Vision-language models, Image generation |
 | Safety and research | Alignment and red teaming, Looking inside a model |
 
-| Cases | |
+| System designs | |
 |---|---|
 | 1 | LLM inference API with batching |
 | 2 | Enterprise RAG with permissions |
@@ -45,13 +45,13 @@ Interview-depth system designs for GenAI. All concept pages and all twenty cases
 
 For the other rounds: a question bank by level, ML coding from scratch, debugging a training run, and a page on projects, behaviour and roles. There is also a method for the 45 minutes, a study plan, systems coding practice and a list of technical terms.
 
-Every case has a live interview with weak and strong answers, a clickable architecture, a request followed step by step, deep dives, a flawed design to review, a decision log and follow-up questions.
+Every design has a live interview with weak and strong answers, a clickable architecture, a request followed step by step, deep dives, a flawed design to review, a decision log and follow-up questions.
 
 ## Where to start
 
-- **Only the cases:** open any of them. Each begins with a short list of the concept pages to read before it.
+- **Only the system designs:** open any of them. Each begins with a short list of the concept pages to read before it.
 - **New to LLM serving:** How LLMs generate text, then GPU and capacity math.
-- **Interview soon:** How to answer in 45 minutes, then case 1.
+- **Interview soon:** How to answer in 45 minutes, then design 1.
 - **Time for all of it:** the study plan.
 
 ## Run it on your computer

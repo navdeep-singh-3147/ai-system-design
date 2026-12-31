@@ -1,4 +1,4 @@
-group: Cases · Rank 11
+group: System designs · Rank 11
 title: Design a multi-tenant LLM API
 lead: 100,000 customers call one API. Each has a limit, a price and a bill at the end of the month. One large customer must never make it slow for the others, and every cent must be right.
 meta: 45-minute design round
@@ -10,14 +10,14 @@ meta: 45-minute design round
 
 <!--pre-->
 
-**Must read before this case:**
+**Must read before this design:**
 
 - [Rate limits and many customers](#limits-tenancy): limits, fair queue and bill
 - [Queues, retries and failures](#queues-failures): full systems and failing parts
 
 **Good to know, not required:** [Latency and cost](#latency-cost), [GPU and capacity math](#capacity), [Observability](#observability).
 
-The inside of the model servers is [case 1](#case-inference).
+The inside of the model servers is [design 1](#case-inference).
 
 <!--/pre-->
 
@@ -113,7 +113,7 @@ Events: about 400 million a day x 300 bytes = 120 GB a day
 col: c|Customer|key|bx|100,000 customers, from one call a day to 1,000 per second.|-|-|-
 col: g|Gateway|key, limits, money|b|Knows keys and limits from memory. Counts tokens. Holds the stream.|10 ms, no state.|A check in the model server.|Full servers would have to say no.
 col: q|Fair queue|a row per customer|r|Takes the next one from the customer who got the least.|One large customer cannot push away others.|First come, first served.|5,000 requests of one customer before yours. ;; k|Counters|Redis, by customer|a|Gives packages to the gateways.|Few calls.|Ask for each request.|10,000 calls per second for nothing.
-col: m|Model servers|case 1|t|Make tokens. Write one event at the end.|They know the exact number.|The gateway counts.|A broken connection makes it wrong.
+col: m|Model servers|design 1|t|Make tokens. Write one event at the end.|They know the exact number.|The gateway counts.|A broken connection makes it wrong.
 col: e|Event log|Kafka|a|Keeps all events for 7 days.|Billing can be repeated.|Write directly to the database.|A slow database slows the API.
 col: b|Billing|each id once|b|Adds up per customer, price and hour.|-|-|- ;; z|Second count|every hour|r|Compares with the model servers.|Finds mistakes on the same day.|Trust one way.|The customer finds it first.
 edge: c>g, g>q, k>g_, q>m, m>e, e>b, e>z

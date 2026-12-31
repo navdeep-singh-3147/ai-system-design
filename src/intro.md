@@ -13,7 +13,7 @@ A GenAI design interview gives you one open question and about 45 minutes. "Desi
 ## Which round do you prepare for?
 | Round | Start with |
 |---|---|
-| **System design** | [How to answer in 45 minutes](#answer-method), then the cases |
+| **System design** | [How to answer in 45 minutes](#answer-method), then the [system designs](#case-inference) |
 | **Fast questions about LLMs** | [Question bank by level](#questions), then the pages "Inside the model" and "How models learn" |
 | **Machine learning basics** | [Machine learning basics](#ml-basics), [How a network learns](#how-learn) |
 | **ML coding** | [ML coding from scratch](#ml-coding), [Debugging a training run](#ml-debugging) |
@@ -22,29 +22,29 @@ A GenAI design interview gives you one open question and about 45 minutes. "Desi
 
 Not sure which role fits these rounds? The first table on [Projects, behaviour and roles](#projects) connects roles, rounds and pages.
 
-## Concepts and cases
+## Concepts and system designs
 @flow How the two kinds of page work together. Click a box.
-col: q|Pick a case|start here|b|Open a design, such as the LLM inference API. Its first section lists the pages to read before, and what each is used for.
+col: q|Pick a design|start here|b|Open one, such as the LLM inference API. Its first section lists the pages to read before, and what each is used for.
 col: c|Read its concepts|only those it lists|t|Skip the ones that you know. Each concept page explains how one thing works, step by step, with an example you can check.
-col: k|Work the case|numbers, choices|a|The case page does not explain the concept again. It decides which option fits this design, and why.
-col: p|Answer aloud|45 minutes|r|Close the page and do the whole design from memory. The follow-up questions at the end of each case are the test.
-edge: q>c, c>k, k>p, p>q_:next case
+col: k|Work the design|numbers, choices|a|The design page does not explain the concept again. It decides which option fits here, and why.
+col: p|Answer aloud|45 minutes|r|Close the page and do everything again from memory. The follow-up questions at the end of each design are the test.
+edge: q>c, c>k, k>p, p>q_:next design
 @end
 
-**Only interested in the cases?** Begin with any of them, and read only the pages on its list.
+**Only interested in the system designs?** Begin with any of them, and read only the pages on its list.
 
-A concept page tells you *how something works*. A case page tells you *what you would choose here*. For example:
+A concept page tells you *how something works*. A design page tells you *what you would choose here*. For example:
 
 ```text file="The same topic on both kinds of page"
 Concept page   KV cache and batching
                "Each token a stream holds costs 0.33 MB on this model. Here is where that comes from."
 
-Case page      LLM inference API
+Design page    LLM inference API
                "At 96 streams per replica we use 68 of 208 GB, so memory is not our limit.
                 We are limited by time on the GPU. That is why we fix prefill first."
 ```
 
-## How each case page is built
+## How each design page is built
 The pages follow a design round, so they are about decisions and not about code.
 
 @steps
@@ -65,10 +65,10 @@ The pages follow a design round, so they are about decisions and not about code.
 Terms that are special to this field, such as speculative decoding or gang scheduling, have a dotted line. Tap one for a short explanation. All of them are on [Technical terms](#glossary). General engineering words are not explained, because you know them.
 
 ## What the labels mean
-**Must know** sections are what an interviewer can ask anybody at senior level. **Extra depth** is for a second reading, or for roles close to that topic. The button near the top of each page hides the extra parts. In the cases, a label also shows roughly how long it takes to say the content aloud.
+**Must know** sections are what an interviewer can ask anybody at senior level. **Extra depth** is for a second reading, or for roles close to that topic. The button near the top of each page hides the extra parts. In the system designs, a label also shows roughly how long it takes to say the content aloud.
 
 ## Two exercises to do with a pencil
-- **Your turn: review this design**, near the end of each case. A colleague's proposal with eight to ten hidden problems. AI labs are reported to use this format.
+- **Your turn: review this design**, near the end of each design. A colleague's proposal with eight to ten hidden problems. AI labs are reported to use this format.
 - **Spot the mistake**, on each concept page. Sentences that sound right and are not.
 
 ## How to use the live parts
@@ -101,4 +101,4 @@ The order follows how often each design appears in public interview reports. Ran
 | 20 | [Text-to-SQL](#case-text2sql) | A wrong number without an error |
 
 ## About the numbers
-Hardware figures come from vendor datasheets. Figures marked *assumed* are reasonable planning values, not measurements, and you should say so in an interview too. Simulation results in the cases come from programs that were run. You can read those programs under [Systems coding practice](#coding-practice).
+Hardware figures come from vendor datasheets. Figures marked *assumed* are reasonable planning values, not measurements, and you should say so in an interview too. Simulation results in the system designs come from programs that were run. You can read those programs under [Systems coding practice](#coding-practice).

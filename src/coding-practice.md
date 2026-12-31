@@ -144,7 +144,7 @@ with tempfile.TemporaryDirectory() as d:
 @end
 
 ## The programs behind the numbers
-You do not need to write these in an interview. They are here so that you can check the results quoted in the cases, or change the assumptions.
+You do not need to write these in an interview. They are here so that you can check the results quoted in the system designs, or change the assumptions.
 
 @more Batching with and without a waiting window
 ```python run micro.py

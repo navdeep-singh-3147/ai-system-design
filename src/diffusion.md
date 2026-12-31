@@ -98,7 +98,7 @@ With DiT, the known rule came back: larger models with more calculation become b
 | Can be shown early | Yes, word by word | Only a rough preview |
 | Memory for each user | Grows (KV cache) | Small and fixed |
 
-So the clever parts of [LLM serving](#kv-batching) do not help here. A simple queue with one job for each GPU is good, and you can tell users the waiting time exactly. The scheduler in [case 4](#case-gpu-scheduler) has a section about video.
+So the clever parts of [LLM serving](#kv-batching) do not help here. A simple queue with one job for each GPU is good, and you can tell users the waiting time exactly. The scheduler in [design 4](#case-gpu-scheduler) has a section about video.
 
 @live The interviewer gives you a product
 I: Design the backend for an app: four pictures for each text, one million users a day.

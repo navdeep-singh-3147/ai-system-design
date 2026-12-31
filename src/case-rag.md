@@ -1,4 +1,4 @@
-group: Cases · Rank 2
+group: System designs · Rank 2
 title: Design an enterprise RAG assistant
 lead: 40,000 employees ask questions about 10 million company documents. Every answer must be right, must show its source, and must never use a document that the person may not open.
 meta: 45-minute design round
@@ -14,7 +14,7 @@ Often it is asked in a shorter form:
 
 <!--pre-->
 
-**Must read before this case:**
+**Must read before this design:**
 
 - [Embeddings and vector search](#vector-search): the first search
 - [Chunking, hybrid search and reranking](#hybrid-search): finding the right text

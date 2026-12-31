@@ -1,4 +1,4 @@
-<header class="ph"><div class="eb">Cases · Rank 8</div><h1>Design an agent platform with safe tool use</h1><p class="lead">300 teams build agents that read emails, change orders and pay invoices. One platform must run them all, so that no agent can do what it was not allowed to do.</p><div class="meta"><span>45-minute design round</span></div></header>
+<header class="ph"><div class="eb">System designs · Rank 8</div><h1>Design an agent platform with safe tool use</h1><p class="lead">300 teams build agents that read emails, change orders and pay invoices. One platform must run them all, so that no agent can do what it was not allowed to do.</p><div class="meta"><span>45-minute design round</span></div></header>
 <h2>1. The question</h2>
 <div class="lvl must">Must know<span>about 1 min to say</span></div>
 <blockquote>
@@ -7,7 +7,7 @@
 <p><strong>What it really tests.</strong> Can you separate what every agent needs (running, saving, tools, rights, logs) from what is special for one team (the task and the prompt)? And above all: where exactly is a dangerous action stopped?</p>
 <!--pre-->
 
-<p><strong>Must read before this case:</strong></p>
+<p><strong>Must read before this design:</strong></p>
 <ul>
 <li><a href="#agent-loop">Tools and the agent loop</a>: what the platform runs</li>
 <li><a href="#agent-state">Saving state and recovery</a>: restarts, and no payment twice</li>
@@ -291,7 +291,7 @@ after_untrusted_text: ask              # even for small amounts, if the receiver
 8  Untrusted text read, and is the receiver new?     email read. Receiver = card of the order   not new
 -&gt; allowed.  Written down: rule version 7, all eight results</code></pre>
 <p>Line 4 is a small but important choice. If the agent <em>sends</em> the amount, a fooled agent can send 1,999 for an order of 300. The gateway asks the system that knows the truth.</p>
-<p>Line 7 has a trap: two calls at the same moment both read 161,000 and both say yes. So "add and check" must be one step in the database, as with limits in <a href="#case-api">case 11</a>.</p>
+<p>Line 7 has a trap: two calls at the same moment both read 161,000 and both say yes. So "add and check" must be one step in the database, as with limits in <a href="#case-api">design 11</a>.</p>
 <p><strong>How are rules tested?</strong> Like code. Each rule file has examples: "refund of 2,001 → ask", "fourth refund in a month → ask", "agent marketing → no". They run at every change. And before a new rule is active, it runs for a day beside the old one and shows: "14 of 9,000 calls would be decided in another way."</p>
 <h2>8. Deep dive: who is the agent?</h2>
 <div class="lvl must">Must know<span>about 5 min to say</span></div>
@@ -438,7 +438,7 @@ Wed 10:00   step 12-14  delivery is confirmed, a note goes to Meera, done</code>
 after     {"amount": 150000}                  paise, 1/100 rupee, "to be exact"
 Agent     "Your refund is 150,000 rupees"     and the rule "ask over 2,000" now asks for every refund</code></pre>
 <p>So a tool has a version, as an API. Each version has a small set of tests with agents: ten typical tasks, run before the release of the <em>tool</em>, not only of the agent. And the gateway knows which agents use which tool, so the owner can see: "This change touches 34 agents of 12 teams."</p>
-<div class="live"><h4>The interviewer pushes on tools</h4><div class="tn i"><b>Interviewer</b><p>A team wants a tool "run any SQL". It is so practical.</p></div><div class="tn y"><b>You</b><p>For reading, with the user's rights and a limit for rows and cost: possible, see <a href="#case-text2sql">case 20</a>. For writing: no. "Any SQL" has no risk class, because it can do everything. I would ask which five changes they need, and make five tools.</p></div><div class="tn i"><b>Interviewer</b><p>How do you find tools that nobody should have?</p></div><div class="tn y"><b>You</b><p>I look at the log: which tools were never used in 90 days by this agent? They are removed automatically, after a message. Rights that nobody uses are only a danger.</p></div><div class="tn n"><b>What just happened</b><p>The same rule as for people in good companies: rights that are not used are taken away.</p></div></div>
+<div class="live"><h4>The interviewer pushes on tools</h4><div class="tn i"><b>Interviewer</b><p>A team wants a tool "run any SQL". It is so practical.</p></div><div class="tn y"><b>You</b><p>For reading, with the user's rights and a limit for rows and cost: possible, see <a href="#case-text2sql">design 20</a>. For writing: no. "Any SQL" has no risk class, because it can do everything. I would ask which five changes they need, and make five tools.</p></div><div class="tn i"><b>Interviewer</b><p>How do you find tools that nobody should have?</p></div><div class="tn y"><b>You</b><p>I look at the log: which tools were never used in 90 days by this agent? They are removed automatically, after a message. Rights that nobody uses are only a danger.</p></div><div class="tn n"><b>What just happened</b><p>The same rule as for people in good companies: rights that are not used are taken away.</p></div></div>
 <h2>12. Failures</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">

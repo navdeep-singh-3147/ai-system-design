@@ -93,7 +93,7 @@ In a large training, you cannot simply start again. The questions are the same, 
 | Slower each hour | Memory, data loading, one slow GPU | Measure the parts of one step |
 | Different result after a restart | Was everything saved: optimizer, position in the data, random numbers? | Compare the loss of the first 10 steps |
 
-[Training across many GPUs](#training-scale) and [case 18](#case-training) have the complete stories.
+[Training across many GPUs](#training-scale) and [design 18](#case-training) have the complete stories.
 
 @live The interviewer describes a problem of a large run
 I: A 100B model, loss was 1.9 and jumped to 2.6 after two weeks. What now?

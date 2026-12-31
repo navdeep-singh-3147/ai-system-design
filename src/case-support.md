@@ -1,4 +1,4 @@
-group: Cases · Rank 15
+group: System designs · Rank 15
 title: Design a customer support agent
 lead: An agent that answers customers, looks up orders and starts refunds. The goal is not to answer many chats. The goal is solved problems, and a good way to a person when it cannot help.
 meta: 45-minute design round
@@ -10,7 +10,7 @@ meta: 45-minute design round
 
 <!--pre-->
 
-**Must read before this case:**
+**Must read before this design:**
 
 - [Tools and the agent loop](#agent-loop): looking up orders, starting refunds
 - [Chunking, hybrid search and reranking](#hybrid-search): questions about products and rules
@@ -18,7 +18,7 @@ meta: 45-minute design round
 
 **Good to know, not required:** [Hallucination and uncertainty](#hallucination), [Saving state and recovery](#agent-state), [Evaluation](#evaluation).
 
-The platform under it is [case 8](#case-agents).
+The platform under it is [design 8](#case-agents).
 
 <!--/pre-->
 

@@ -1,4 +1,4 @@
-group: Cases · Rank 16
+group: System designs · Rank 16
 title: Design a document processing pipeline
 lead: 2 million pages of invoices, contracts and forms arrive each day. The system must turn them into exact data for other systems. Nobody chats here. A wrong number is paid.
 meta: 45-minute design round
@@ -10,14 +10,14 @@ meta: 45-minute design round
 
 <!--pre-->
 
-**Must read before this case:**
+**Must read before this design:**
 
 - [Queues, retries and failures](#queues-failures): two million pages, and nothing lost
 - [Evaluation](#evaluation): finding the 1% that are wrong
 
 **Good to know, not required:** [Vision-language models](#vision), [Hallucination and uncertainty](#hallucination), [Machine learning basics for AI interviews](#ml-basics).
 
-How a model reads a page is explained in [case 13](#case-multimodal).
+How a model reads a page is explained in [design 13](#case-multimodal).
 
 <!--/pre-->
 
@@ -129,7 +129,7 @@ edge: i>s, s>x, x>c, c>d, d>o, d>h, h>x_:new examples
 |---|---|---|---|
 | Originals | File storage, cannot be changed or deleted for 7 years | Law, and new processing | - |
 | Tasks and states | PostgreSQL with a table of tasks, or Temporal | 2 million small rows a day, transactions | Ten times more: a queue plus states |
-| Text and pictures of pages | pdfium, OCR for scans, in closed VMs | Same reasons as in [case 13](#case-multimodal) | - |
+| Text and pictures of pages | pdfium, OCR for scans, in closed VMs | Same reasons as in [design 13](#case-multimodal) | - |
 | Extraction | A large model that sees pictures, with a fixed output form | 5,000 suppliers, 5,000 layouts, no templates | A kind with millions of pages: own small model |
 | Checks | Plain code, one file for each kind of document | Can be tested and explained | - |
 | "How sure?" | A small classic model (gradient boosting) | Learns from signs, gives a true probability | Under 5,000 checked pages: simple rules |
@@ -307,7 +307,7 @@ document  d-5512     3 pages     state: extracting
 I: On the last day of the month, 8 million pages come.
 Y: Four times as many. With 56 per second, that is 40 hours. So: more workers, the model service can give us more at night, and an order: invoices with an end date first, old contracts last. I tell the departments in the morning when their documents will be ready. We know this peak a year before, so we can test it in the month before.
 I: One supplier sends a file with 20,000 pages.
-Y: It would block the queue for everybody. So each supplier has its own row, and the pages of one file are only a part of the work at each moment. Same idea as fair queues in [case 11](#case-api).
+Y: It would block the queue for everybody. So each supplier has its own row, and the pages of one file are only a part of the work at each moment. Same idea as fair queues in [design 11](#case-api).
 N: A known date for the peak, and a fair order. Calm and practical.
 @end
 

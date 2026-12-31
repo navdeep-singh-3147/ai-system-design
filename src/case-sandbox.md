@@ -1,4 +1,4 @@
-group: Cases · Rank 12
+group: System designs · Rank 12
 title: Design a sandbox for code that a model wrote
 lead: The model writes a program, and we run it. Nobody has read this program, and an attacker may have influenced it. It must start in under half a second, and it must not be able to reach anything.
 meta: 45-minute design round
@@ -10,7 +10,7 @@ meta: 45-minute design round
 
 <!--pre-->
 
-**Must read before this case:**
+**Must read before this design:**
 
 - [Safety and prompt injection](#agent-safety): why the code is treated like an attack
 - [Tools and the agent loop](#agent-loop): how a model starts code and gets the result
@@ -251,7 +251,7 @@ I: And if it still gets full?
 Y: Then paused is better than killed: the VMs that are waiting for their user are written to disk first. They lose half a second when the user comes back, nothing more.
 I: The memory pictures: do all VMs of one machine load the same 500 MB?
 Y: No, they share it. All start from the same picture, and only the pages that they change are copied. Python and pandas are in memory once and not 150 times. That is a large part of why 300 MB are enough.
-N: Overselling with a number, a limit, and a soft way out. The same pattern as with GPUs and limits in other cases.
+N: Overselling with a number, a limit, and a soft way out. The same pattern as with GPUs and limits in other designs.
 @end
 
 ## Deep dive: the way in and the way out {must|4}
@@ -432,7 +432,7 @@ Show the list of packages and versions with each result, and offer the code with
 A limit for each user: at most 3 at the same time, 200 per hour. The first protects memory, the second the cost. And look at the code: if 10,000 runs are the same, it is probably a program that uses us as free computing.
 @end
 @q The code needs a file of 5 GB.
-Do not copy it into the VM. Give read access through the channel, only the parts that are read. Most analyses need three of 80 columns. For larger data, the code should send a query to a database, see [case 20](#case-text2sql).
+Do not copy it into the VM. Give read access through the channel, only the parts that are read. Most analyses need three of 80 columns. For larger data, the code should send a query to a database, see [design 20](#case-text2sql).
 @end
 @q Could you use the user's own browser?
 For small things, yes: Python runs in the browser with WebAssembly. It is free, and the user attacks only themselves. But the libraries are limited, phones are slow, and the model needs the result, so the server must trust what the browser says. Good for charts, not for agents.

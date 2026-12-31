@@ -1,4 +1,4 @@
-group: Cases · Rank 13
+group: System designs · Rank 13
 title: Design an assistant that understands images and files
 lead: Users send photos, screenshots and long PDFs with their questions. One page can cost as much as a long conversation, and a small wrong digit in a table can cost much more.
 meta: 45-minute design round
@@ -10,14 +10,14 @@ meta: 45-minute design round
 
 <!--pre-->
 
-**Must read before this case:**
+**Must read before this design:**
 
 - [GPU and capacity math](#capacity): what a picture costs
 - [Prompt caching](#prompt-caching): the second question about the same file
 
 **Good to know, not required:** [Vision-language models](#vision), [Chunking, hybrid search and reranking](#hybrid-search), [Safety and prompt injection](#agent-safety).
 
-The normal chat part is [case 3](#case-chat). This page is only about files and images.
+The normal chat part is [design 3](#case-chat). This page is only about files and images.
 
 <!--/pre-->
 
@@ -128,10 +128,10 @@ edge: u>c, c>k, k>p, k>d, k>t, p>m, d>m, t>m
 | Part | Reasonable choice | Why | Change it when |
 |---|---|---|---|
 | Upload | File storage with a signed link, in parts of 8 MB | Survives a weak phone connection, no load on our servers | - |
-| Opening files | LibreOffice, pdfium and image libraries in closed VMs | They read dangerous files and have mistakes every year | See [case 12](#case-sandbox) |
+| Opening files | LibreOffice, pdfium and image libraries in closed VMs | They read dangerous files and have mistakes every year | See [design 12](#case-sandbox) |
 | Text from PDF | pdfium or similar | Free, exact, 20 ms for a page | Scans: OCR |
 | OCR | An open model such as PaddleOCR, or a cloud service | Many languages | Handwriting: large model |
-| Search in one file | Words and meaning, in memory | A file has at most some thousand pieces | Many files: [Case 2](#case-rag) |
+| Search in one file | Words and meaning, in memory | A file has at most some thousand pieces | Many files: [Design 2](#case-rag) |
 | Image part of the model | Own GPU group, results sent over the network | Short, heavy work | Little traffic: same GPUs |
 | Tables | DuckDB or pandas in a closed VM | Exact sums | - |
 
@@ -187,7 +187,7 @@ The answer: "48,310 thousand rupees (page 88, table 'Revenue by city')." With a 
 I: The picture says 48,810 and the text says 48,310. How does the model decide?
 Y: I do not leave it to the model alone. After the answer, code looks: is each number of the answer in the text of the page? If not, the answer is made again, or marked "please check". This simple check finds most misread digits, because a wrong digit is almost never by chance somewhere else on the page.
 I: And a scan, where the text is also only a guess?
-Y: Then both can be wrong. For important documents, we read twice with two different ways and compare. Where they differ, we show the cut of the picture and ask the user. In a chat, that is fine. For a million pages without a person, that is [case 16](#case-documents).
+Y: Then both can be wrong. For important documents, we read twice with two different ways and compare. Where they differ, we show the cut of the picture and ask the user. In a chat, that is fine. For a million pages without a person, that is [design 16](#case-documents).
 N: "Is the number in the text?" costs nothing and is very strong. Checks by code are better than a second opinion by a model.
 @end
 
@@ -291,7 +291,7 @@ I: 5,000 employees upload the same handbook. Do you prepare it 5,000 times?
 Y: Within one company, I can find the same file by its hash and prepare it once. Rights still count: the parts are found only through *your* upload. Between different companies, I do not share, not even by speed. If an upload is suddenly very fast, you learn that somebody else already has this file. That can be a secret.
 I: The user deletes the conversation.
 Y: Then everything made from the file must go: file, pages, pictures, index, numbers, caches. That is why there is one list per file with all its parts. If other uploads of the same company use the same parts, only the link is deleted, and the parts go with the last link.
-N: The leak by speed is a very fine point. It is the same idea as in the prompt cache of [case 1](#case-inference).
+N: The leak by speed is a very fine point. It is the same idea as in the prompt cache of [design 1](#case-inference).
 @end
 
 ```text file="Five questions about one report with 200 pages. What is really read?"

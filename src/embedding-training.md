@@ -66,7 +66,7 @@ N: "The loss is zero, so my data is too easy" is an answer that separates people
 Model as downloaded                  88%                     61%
 After training                       87%                     84%
 ```
-**Cost:** 60 million pieces must be embedded again. That is the largest part, see the import in [case 2](#case-rag). So do it once and well, and not each week.
+**Cost:** 60 million pieces must be embedded again. That is the largest part, see the import in [design 2](#case-rag). So do it once and well, and not each week.
 
 ## Three shapes of a search model {must}
 | Shape | How it compares | Speed | Exactness | Use |

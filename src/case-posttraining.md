@@ -1,4 +1,4 @@
-group: Cases · Rank 17
+group: System designs · Rank 17
 title: Design a post-training pipeline
 lead: A base model can continue text, but it cannot help anybody. Design the system that turns it into an assistant, every few weeks, with people, machines and tests working together.
 meta: 45-minute design round, mostly at AI labs
@@ -10,7 +10,7 @@ meta: 45-minute design round, mostly at AI labs
 
 <!--pre-->
 
-**Must read before this case:**
+**Must read before this design:**
 
 - [Fine-tuning and reinforcement learning](#fine-tuning): the three ways of learning in the pipeline
 - [Evaluation](#evaluation): the gates before a release
@@ -136,9 +136,9 @@ edge: k>w, w>x, x>q, q>l, l>w_:new weights, 140 GB
 | Tool for comparisons | An own small web page | The instruction for people is the product | - |
 | Examples and DPO | An open library such as TRL or an own trainer | Standard methods | Very large models |
 | Reinforcement learning | verl, OpenRLHF or similar, with vLLM as writer | Writers and learners are already connected | A special design of an AI lab |
-| Checkers | Closed VMs, [case 12](#case-sandbox) | Code from a model is dangerous | - |
+| Checkers | Closed VMs, [design 12](#case-sandbox) | Code from a model is dangerous | - |
 | Order of the steps | A simple workflow with a recipe file | Each step can be repeated alone | - |
-| Tests | The platform of [case 9](#case-evalplatform) | Same tests for all teams | - |
+| Tests | The platform of [design 9](#case-evalplatform) | Same tests for all teams | - |
 
 ## One month, start to finish {must|3}
 | Day | What happens | Decision |
@@ -263,7 +263,7 @@ With a queue            writers:   round 7      round 8      round 9
 I: A writer server dies in round 140.
 Y: Not a problem. Its 1,000 tries are missing, and other writers take them. Writers have no state. If a learner dies, that is different: all learners need each other. They go back to the last save, 10 rounds ago at most, and the queue is emptied, because its tries belong to newer weights than the learners now have.
 I: And the 1,000 checkers?
-Y: Closed VMs, as in [case 12](#case-sandbox). If one hangs, the try counts as "no result" and not as wrong. This is a small detail with a large effect. If a broken checker says "wrong", the model learns that a right solution is bad.
+Y: Closed VMs, as in [design 12](#case-sandbox). If one hangs, the try counts as "no result" and not as wrong. This is a small detail with a large effect. If a broken checker says "wrong", the model learns that a right solution is bad.
 N: "No result is not wrong" is a rule that is easy to forget, and it changes what the model learns. Excellent.
 @end
 
@@ -396,7 +396,7 @@ The second row, right side, is an emergency. A refusal there can cost a life. So
 
 @live The interviewer pushes on safety
 I: 97% refused means 3% dangerous answers. Is that acceptable?
-Y: Not as the only protection. The model is one of three layers. Checks before and after the model, as in [case 14](#case-moderation), find most of the rest. If the model misses 3 of 100 and the check after it misses 5 of 100, together it is about 1 or 2 in 1,000, if they fail for different reasons. Attackers look for the cases where both fail, so I test them together, not alone.
+Y: Not as the only protection. The model is one of three layers. Checks before and after the model, as in [design 14](#case-moderation), find most of the rest. If the model misses 3 of 100 and the check after it misses 5 of 100, together it is about 1 or 2 in 1,000, if they fail for different reasons. Attackers look for the cases where both fail, so I test them together, not alone.
 I: Then why train it at all?
 Y: Because the model understands the conversation best. A check sees text, but the model can say no in a kind way and offer help. And a model without any training would send so much work to the checks that they block too much.
 I: Who decides what is dangerous?

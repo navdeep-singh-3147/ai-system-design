@@ -141,7 +141,7 @@ with tempfile.TemporaryDirectory() as d:
   complete: True</code></pre>
 <p><strong>Reading it.</strong> <code>good</code> compares the bytes on disk with the manifest, so no separate progress file is needed. For a very large file you would add one, because hashing everything again takes minutes.</p></div></details>
 <h2>The programs behind the numbers</h2>
-<p>You do not need to write these in an interview. They are here so that you can check the results quoted in the cases, or change the assumptions.</p>
+<p>You do not need to write these in an interview. They are here so that you can check the results quoted in the system designs, or change the assumptions.</p>
 <details class="qa more"><summary><span>Batching with and without a waiting window</span></summary><div><pre data-lang="python" data-file="micro.py"><code>import random, statistics as st
 random.seed(3)
 BATCH_MS, MAX_BATCH = 100, 100

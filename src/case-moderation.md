@@ -1,4 +1,4 @@
-group: Cases · Rank 14
+group: System designs · Rank 14
 title: Design harmful content detection
 lead: 200 million messages a day. One in a thousand is harmful. The system must find these, must not disturb the others, and must be fair when it is wrong.
 meta: 45-minute design round
@@ -10,7 +10,7 @@ meta: 45-minute design round
 
 <!--pre-->
 
-**Must read before this case:**
+**Must read before this design:**
 
 - [Evaluation](#evaluation): choosing limits, testing with people
 - [Safety and prompt injection](#agent-safety): checking questions and answers of our own model

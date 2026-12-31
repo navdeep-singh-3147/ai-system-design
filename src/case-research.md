@@ -1,4 +1,4 @@
-group: Cases · Rank 19
+group: System designs · Rank 19
 title: Design a research agent with citations
 lead: The user asks a large question, and gets a report with sources after ten minutes. The agent must plan, read 60 pages, notice what is missing, and not believe everything.
 meta: 45-minute design round
@@ -10,14 +10,14 @@ meta: 45-minute design round
 
 <!--pre-->
 
-**Must read before this case:**
+**Must read before this design:**
 
 - [Tools and the agent loop](#agent-loop): leader and helpers
 - [Context and memory](#agent-memory): 400,000 tokens become one table
 
 **Good to know, not required:** [Agent patterns](#agent-patterns), [Saving state and recovery](#agent-state), [Hallucination and uncertainty](#hallucination), [Advanced RAG and its alternatives](#advanced-rag).
 
-The fast version of this product is [case 10](#case-search).
+The fast version of this product is [design 10](#case-search).
 
 <!--/pre-->
 
@@ -36,7 +36,7 @@ T: 6
 Q: Time and cost?
 W: "It may take as long as it needs."
 S: "Ten minutes at most, or people never come back. Per report: 40 searches, 60 pages. The models read 400,000 tokens and write 15,000. That is 8 cents for tokens and 20 cents for search. With 20,000 reports a day, about $5,700. And at the same time 250 reports are running at the peak. So this is a small system. The quality is the difficulty."
-N: As in [case 10](#case-search), search costs more than tokens. The candidate sees where the difficulty is not.
+N: As in [design 10](#case-search), search costs more than tokens. The candidate sees where the difficulty is not.
 ---
 T: 12
 Q: How does it plan?
@@ -125,7 +125,7 @@ edge: q>p, p>h, h>f, f>l, l>h_:new questions, l>w, w>c
 | Runs of 10 minutes | Steps in a database, any worker continues | A release must not kill 250 reports | See [Saving state and recovery](#agent-state) |
 | Leader and writer | A strong model | Planning and writing decide the quality | - |
 | Helpers | A model that is five times cheaper | "Take facts from this page" is easy | - |
-| Search and pages | The same service as in [case 10](#case-search) | Store, trust values and limits exist | - |
+| Search and pages | The same service as in [design 10](#case-search) | Store, trust values and limits exist | - |
 | Fact table | A normal table for each report | 50 to 200 rows, needs exact words | - |
 | Check | Code for quotes and numbers, a small model for meaning | Cheap and strict | - |
 
@@ -533,7 +533,7 @@ Some want that, and it is a good second product. But most cannot say what they n
 Look at where the time goes. Often it is one slow helper. After six minutes, the leader writes with what is there and says "one question is still running". If the answer comes later, the report is updated. The user gets 90% now.
 @end
 @q Could the agent do interviews or send emails?
-Then it is no longer research only by reading. It acts in the name of the user, needs a yes for each message, and takes days. That is the agent platform of [case 8](#case-agents). I would keep it separate, because the safety is completely different.
+Then it is no longer research only by reading. It acts in the name of the user, needs a yes for each message, and takes days. That is the agent platform of [design 8](#case-agents). I would keep it separate, because the safety is completely different.
 @end
 
 ## How answers differ by level {extra|2}

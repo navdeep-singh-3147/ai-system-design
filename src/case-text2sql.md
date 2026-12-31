@@ -1,4 +1,4 @@
-group: Cases · Rank 20
+group: System designs · Rank 20
 title: Design a text-to-SQL system
 lead: "What was our revenue in Mumbai last month?" The system writes the query, runs it and answers. Wrong SQL gives an error. The dangerous kind gives a number.
 meta: 45-minute design round
@@ -10,7 +10,7 @@ meta: 45-minute design round
 
 <!--pre-->
 
-**Must read before this case:**
+**Must read before this design:**
 
 - [Chunking, hybrid search and reranking](#hybrid-search): finding the right 8 of 2,000 tables
 - [Evaluation](#evaluation): comparing results and not the text of the SQL
@@ -377,7 +377,7 @@ I: 50,000 questions a day, 100 GB each. That is $25,000 a day!
 Y: If it were so, yes. In reality, most questions are about daily sums: 2 GB or less, one cent. I look at the list of the most expensive questions each week. Usually ten questions make half of the cost, and for them, a small table with prepared sums is made. That is the oldest trick of data warehouses, and now the log tells me exactly which tables to build.
 I: Somebody uploads our tool into a program and asks every second.
 Y: Limits for each user, in money and not in questions: $5 a day without asking, more with a yes from the manager. Money is the right unit, because one question can cost a thousand times more than another. The same thought as with tokens in the LLM API.
-N: The log becomes the plan for the data team. And the last sentence connects two cases.
+N: The log becomes the plan for the data team. And the last sentence connects two designs.
 @end
 
 ## Failures {must|2}
@@ -521,10 +521,10 @@ The large data platforms have such a feature now. The model part is not your adv
 "Average salary of the team" and then "average without Arun" gives Arun's salary. A minimum of ten persons for each group helps, but not against two overlapping groups. For such data, only fixed reports, or a little random noise on the results. And the log shows people who ask many similar questions.
 @end
 @q Can it write into the database, for example "set the price to 499"?
-Not with SQL. That is a tool with one job, `change_price(product, price)`, with rights, limits and a yes. See [case 8](#case-agents). A system that reads must not be able to write.
+Not with SQL. That is a tool with one job, `change_price(product, price)`, with rights, limits and a yes. See [design 8](#case-agents). A system that reads must not be able to write.
 @end
 @q The data scientists want Python and not only SQL.
-The query brings a small result, and the code runs in a closed VM with it, as in [case 12](#case-sandbox). The database does the large work, Python the last step, such as a forecast. Never load a complete table into the VM.
+The query brings a small result, and the code runs in a closed VM with it, as in [design 12](#case-sandbox). The database does the large work, Python the last step, such as a forecast. Never load a complete table into the VM.
 @end
 @q How do you handle a warehouse with bad data?
 The assistant makes bad data visible, and is blamed for it. So show how new and how complete the data is: "Delhi is missing for 3 December". And tell the data team which problems are met most often. After three months, this list is one of the best results of the project.

@@ -27,7 +27,7 @@ Different questions need different machines. So the first step of a good system 
 I: "How many contracts end in 2027?" Your search finds 20 pieces with "2027". What does the model answer?
 Y: It counts what it sees, perhaps 14, and says it with confidence. The truth may be 340. This is one of the most dangerous mistakes of RAG, because the answer looks exact. So such questions must not go to the search at all.
 I: Where do they go?
-Y: When a contract is imported, a model reads the fields once: partner, start, end, amount. They go into a normal table. Then "how many" is one SQL query, and it is complete. See [case 20](#case-text2sql).
+Y: When a contract is imported, a model reads the fields once: partner, start, end, amount. They go into a normal table. Then "how many" is one SQL query, and it is complete. See [design 20](#case-text2sql).
 I: And who notices that a question is a counting question?
 Y: A small model at the beginning, with six kinds and examples. If it is unsure, it chooses "search", but the answer then says: "In the documents that I found, there are 14". I also measure how often it sorts wrongly.
 N: "Search finds the best, not all" is the sentence to remember here.

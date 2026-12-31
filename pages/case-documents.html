@@ -1,4 +1,4 @@
-<header class="ph"><div class="eb">Cases · Rank 16</div><h1>Design a document processing pipeline</h1><p class="lead">2 million pages of invoices, contracts and forms arrive each day. The system must turn them into exact data for other systems. Nobody chats here. A wrong number is paid.</p><div class="meta"><span>45-minute design round</span></div></header>
+<header class="ph"><div class="eb">System designs · Rank 16</div><h1>Design a document processing pipeline</h1><p class="lead">2 million pages of invoices, contracts and forms arrive each day. The system must turn them into exact data for other systems. Nobody chats here. A wrong number is paid.</p><div class="meta"><span>45-minute design round</span></div></header>
 <h2>1. The question</h2>
 <div class="lvl must">Must know<span>about 1 min to say</span></div>
 <blockquote>
@@ -7,13 +7,13 @@
 <p><strong>What it really tests.</strong> Can you build a pipeline that runs through the night without losing a page? And above all: how do you know which results are wrong, when nobody looks at 2 million pages?</p>
 <!--pre-->
 
-<p><strong>Must read before this case:</strong></p>
+<p><strong>Must read before this design:</strong></p>
 <ul>
 <li><a href="#queues-failures">Queues, retries and failures</a>: two million pages, and nothing lost</li>
 <li><a href="#evaluation">Evaluation</a>: finding the 1% that are wrong</li>
 </ul>
 <p><strong>Good to know, not required:</strong> <a href="#vision">Vision-language models</a>, <a href="#hallucination">Hallucination and uncertainty</a>, <a href="#ml-basics">Machine learning basics for AI interviews</a>.</p>
-<p>How a model reads a page is explained in <a href="#case-multimodal">case 13</a>.</p>
+<p>How a model reads a page is explained in <a href="#case-multimodal">design 13</a>.</p>
 <!--/pre-->
 
 <div id="lvUI"></div>
@@ -120,7 +120,7 @@ People see 6% and not 8%                       - $2,670 a day</code></pre>
 <tr>
 <td>Text and pictures of pages</td>
 <td>pdfium, <button type="button" class="tm" data-n="OCR" data-x="A program that finds the letters in a picture of a page.">OCR</button> for scans, in closed VMs</td>
-<td>Same reasons as in <a href="#case-multimodal">case 13</a></td>
+<td>Same reasons as in <a href="#case-multimodal">design 13</a></td>
 <td>-</td>
 </tr>
 <tr>
@@ -353,7 +353,7 @@ No order found                                9,000      person</code></pre>
 <li><strong>Paid once.</strong> The key "supplier + number" is unique in the database. If the same invoice comes by email <em>and</em> by post, the second one becomes "double", with a link to the first.</li>
 </ul>
 <p><strong>When a mistake is found later.</strong> In January, you find that dates of one supplier were read as month and day, not day and month. Because originals and versions are stored, you can ask: "all documents of this supplier, made with version 7", and run only these again. Without versions, you would have to do all 60 million pages of the month.</p>
-<div class="live"><h4>The interviewer pushes on the peak</h4><div class="tn i"><b>Interviewer</b><p>On the last day of the month, 8 million pages come.</p></div><div class="tn y"><b>You</b><p>Four times as many. With 56 per second, that is 40 hours. So: more workers, the model service can give us more at night, and an order: invoices with an end date first, old contracts last. I tell the departments in the morning when their documents will be ready. We know this peak a year before, so we can test it in the month before.</p></div><div class="tn i"><b>Interviewer</b><p>One supplier sends a file with 20,000 pages.</p></div><div class="tn y"><b>You</b><p>It would block the queue for everybody. So each supplier has its own row, and the pages of one file are only a part of the work at each moment. Same idea as fair queues in <a href="#case-api">case 11</a>.</p></div><div class="tn n"><b>What just happened</b><p>A known date for the peak, and a fair order. Calm and practical.</p></div></div>
+<div class="live"><h4>The interviewer pushes on the peak</h4><div class="tn i"><b>Interviewer</b><p>On the last day of the month, 8 million pages come.</p></div><div class="tn y"><b>You</b><p>Four times as many. With 56 per second, that is 40 hours. So: more workers, the model service can give us more at night, and an order: invoices with an end date first, old contracts last. I tell the departments in the morning when their documents will be ready. We know this peak a year before, so we can test it in the month before.</p></div><div class="tn i"><b>Interviewer</b><p>One supplier sends a file with 20,000 pages.</p></div><div class="tn y"><b>You</b><p>It would block the queue for everybody. So each supplier has its own row, and the pages of one file are only a part of the work at each moment. Same idea as fair queues in <a href="#case-api">design 11</a>.</p></div><div class="tn n"><b>What just happened</b><p>A known date for the peak, and a fair order. Calm and practical.</p></div></div>
 <h2>11. Deep dive: people as part of the machine</h2>
 <div class="lvl must">Must know<span>about 3 min to say</span></div>
 <table class="stack">

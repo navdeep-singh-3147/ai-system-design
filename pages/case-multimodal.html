@@ -1,4 +1,4 @@
-<header class="ph"><div class="eb">Cases · Rank 13</div><h1>Design an assistant that understands images and files</h1><p class="lead">Users send photos, screenshots and long PDFs with their questions. One page can cost as much as a long conversation, and a small wrong digit in a table can cost much more.</p><div class="meta"><span>45-minute design round</span></div></header>
+<header class="ph"><div class="eb">System designs · Rank 13</div><h1>Design an assistant that understands images and files</h1><p class="lead">Users send photos, screenshots and long PDFs with their questions. One page can cost as much as a long conversation, and a small wrong digit in a table can cost much more.</p><div class="meta"><span>45-minute design round</span></div></header>
 <h2>1. The question</h2>
 <div class="lvl must">Must know<span>about 1 min to say</span></div>
 <blockquote>
@@ -7,13 +7,13 @@
 <p><strong>What it really tests.</strong> Do you know what a picture is for a model, and what it costs? Can you decide between "read the text out" and "show the page as a picture"? And do you treat a file from a stranger as a danger?</p>
 <!--pre-->
 
-<p><strong>Must read before this case:</strong></p>
+<p><strong>Must read before this design:</strong></p>
 <ul>
 <li><a href="#capacity">GPU and capacity math</a>: what a picture costs</li>
 <li><a href="#prompt-caching">Prompt caching</a>: the second question about the same file</li>
 </ul>
 <p><strong>Good to know, not required:</strong> <a href="#vision">Vision-language models</a>, <a href="#hybrid-search">Chunking, hybrid search and reranking</a>, <a href="#agent-safety">Safety and prompt injection</a>.</p>
-<p>The normal chat part is <a href="#case-chat">case 3</a>. This page is only about files and images.</p>
+<p>The normal chat part is <a href="#case-chat">design 3</a>. This page is only about files and images.</p>
 <!--/pre-->
 
 <div id="lvUI"></div>
@@ -117,7 +117,7 @@ The image part of the model: 145 x 1.5 pictures = 220 per second, about 50 per s
 <td>Opening files</td>
 <td>LibreOffice, pdfium and image libraries in closed VMs</td>
 <td>They read dangerous files and have mistakes every year</td>
-<td>See <a href="#case-sandbox">case 12</a></td>
+<td>See <a href="#case-sandbox">design 12</a></td>
 </tr>
 <tr>
 <td>Text from PDF</td>
@@ -135,7 +135,7 @@ The image part of the model: 145 x 1.5 pictures = 220 per second, about 50 per s
 <td>Search in one file</td>
 <td>Words and meaning, in memory</td>
 <td>A file has at most some thousand pieces</td>
-<td>Many files: <a href="#case-rag">Case 2</a></td>
+<td>Many files: <a href="#case-rag">Design 2</a></td>
 </tr>
 <tr>
 <td>Image part of the model</td>
@@ -245,7 +245,7 @@ Together                   Row Goa, column 2025, and the text contains 48,310 bu
 <li>Table, chart or form: always text <strong>and</strong> picture.</li>
 <li>Only a photo: only the picture.</li>
 </ol>
-<div class="live"><h4>The interviewer pushes on numbers</h4><div class="tn i"><b>Interviewer</b><p>The picture says 48,810 and the text says 48,310. How does the model decide?</p></div><div class="tn y"><b>You</b><p>I do not leave it to the model alone. After the answer, code looks: is each number of the answer in the text of the page? If not, the answer is made again, or marked "please check". This simple check finds most misread digits, because a wrong digit is almost never by chance somewhere else on the page.</p></div><div class="tn i"><b>Interviewer</b><p>And a scan, where the text is also only a guess?</p></div><div class="tn y"><b>You</b><p>Then both can be wrong. For important documents, we read twice with two different ways and compare. Where they differ, we show the cut of the picture and ask the user. In a chat, that is fine. For a million pages without a person, that is <a href="#case-documents">case 16</a>.</p></div><div class="tn n"><b>What just happened</b><p>"Is the number in the text?" costs nothing and is very strong. Checks by code are better than a second opinion by a model.</p></div></div>
+<div class="live"><h4>The interviewer pushes on numbers</h4><div class="tn i"><b>Interviewer</b><p>The picture says 48,810 and the text says 48,310. How does the model decide?</p></div><div class="tn y"><b>You</b><p>I do not leave it to the model alone. After the answer, code looks: is each number of the answer in the text of the page? If not, the answer is made again, or marked "please check". This simple check finds most misread digits, because a wrong digit is almost never by chance somewhere else on the page.</p></div><div class="tn i"><b>Interviewer</b><p>And a scan, where the text is also only a guess?</p></div><div class="tn y"><b>You</b><p>Then both can be wrong. For important documents, we read twice with two different ways and compare. Where they differ, we show the cut of the picture and ask the user. In a chat, that is fine. For a million pages without a person, that is <a href="#case-documents">design 16</a>.</p></div><div class="tn n"><b>What just happened</b><p>"Is the number in the text?" costs nothing and is very strong. Checks by code are better than a second opinion by a model.</p></div></div>
 <h2>8. Deep dive: which pages for which question?</h2>
 <div class="lvl must">Must know<span>about 5 min to say</span></div>
 <p><strong>The problem.</strong> "How much did the hotels earn?" needs one page. "What are the risks in this contract?" needs all of them. If both go the same way, one of them fails.</p>
@@ -351,7 +351,7 @@ The last row is the total            the sum is exactly twice as high</code></pr
 </tbody>
 </table>
 <p><strong>Order in the prompt:</strong> instructions, file pages, conversation, new question. If the pages for question two are different ones, they are added at the end and do not replace the old ones. Then the beginning stays the same, and the cache works.</p>
-<div class="live"><h4>The interviewer pushes on the same file</h4><div class="tn i"><b>Interviewer</b><p>5,000 employees upload the same handbook. Do you prepare it 5,000 times?</p></div><div class="tn y"><b>You</b><p>Within one company, I can find the same file by its hash and prepare it once. Rights still count: the parts are found only through <em>your</em> upload. Between different companies, I do not share, not even by speed. If an upload is suddenly very fast, you learn that somebody else already has this file. That can be a secret.</p></div><div class="tn i"><b>Interviewer</b><p>The user deletes the conversation.</p></div><div class="tn y"><b>You</b><p>Then everything made from the file must go: file, pages, pictures, index, numbers, caches. That is why there is one list per file with all its parts. If other uploads of the same company use the same parts, only the link is deleted, and the parts go with the last link.</p></div><div class="tn n"><b>What just happened</b><p>The leak by speed is a very fine point. It is the same idea as in the prompt cache of <a href="#case-inference">case 1</a>.</p></div></div>
+<div class="live"><h4>The interviewer pushes on the same file</h4><div class="tn i"><b>Interviewer</b><p>5,000 employees upload the same handbook. Do you prepare it 5,000 times?</p></div><div class="tn y"><b>You</b><p>Within one company, I can find the same file by its hash and prepare it once. Rights still count: the parts are found only through <em>your</em> upload. Between different companies, I do not share, not even by speed. If an upload is suddenly very fast, you learn that somebody else already has this file. That can be a secret.</p></div><div class="tn i"><b>Interviewer</b><p>The user deletes the conversation.</p></div><div class="tn y"><b>You</b><p>Then everything made from the file must go: file, pages, pictures, index, numbers, caches. That is why there is one list per file with all its parts. If other uploads of the same company use the same parts, only the link is deleted, and the parts go with the last link.</p></div><div class="tn n"><b>What just happened</b><p>The leak by speed is a very fine point. It is the same idea as in the prompt cache of <a href="#case-inference">design 1</a>.</p></div></div>
 <pre data-lang="text" data-file="Five questions about one report with 200 pages. What is really read?"><code>Question 1    5 pages, new                        5,000 tokens
 Question 2    2 of the 5 pages again + 3 new      3 pages are added at the END: 2,300. The old ones are in the cache
 Question 3    "and in 2024?"                      nothing new:       20

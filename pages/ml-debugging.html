@@ -178,7 +178,7 @@ out = out.transpose(1, 2).reshape(B, T, D)</code></pre>
 </tr>
 </tbody>
 </table>
-<p><a href="#training-scale">Training across many GPUs</a> and <a href="#case-training">case 18</a> have the complete stories.</p>
+<p><a href="#training-scale">Training across many GPUs</a> and <a href="#case-training">design 18</a> have the complete stories.</p>
 <div class="live"><h4>The interviewer describes a problem of a large run</h4><div class="tn i"><b>Interviewer</b><p>A 100B model, loss was 1.9 and jumped to 2.6 after two weeks. What now?</p></div><div class="tn y"><b>You</b><p>First I protect what we have: I keep the last three good saves. Then I start the save from before the jump on a few other servers with the same data. If it jumps again at the same step, a machine is not the reason.</p></div><div class="tn i"><b>Interviewer</b><p>It jumps again.</p></div><div class="tn y"><b>You</b><p>I look at the batches of these steps. Are they from a new source, or very long repeated texts? And I look at the size of the gradients in the hours before. If I find a bad source, I skip these files and continue. If the gradients were growing, I go back a little further and lower the learning rate.</p></div><div class="tn i"><b>Interviewer</b><p>The team wants to simply continue. "It will come down again."</p></div><div class="tn y"><b>You</b><p>Sometimes it does, and I would let it run for one or two hours <em>beside</em> my tests, because that costs less than an empty cluster. But I set a limit: if it is not under 2.0 by 14:00, we go back.</p></div><div class="tn n"><b>What just happened</b><p>Protect, repeat, separate the causes, and a time limit for hope.</p></div></div>
 <h2>Exercise: find them by reading</h2>
 <div class="lvl must">Must know</div>

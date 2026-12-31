@@ -1,4 +1,4 @@
-group: Cases · Rank 7
+group: System designs · Rank 7
 title: Design a coding assistant and a code review agent
 lead: One product suggests the next line in 300 milliseconds. The other works for ten minutes, changes 12 files and runs the tests. They need two very different designs.
 meta: 45-minute design round
@@ -10,7 +10,7 @@ meta: 45-minute design round
 
 <!--pre-->
 
-**Must read before this case:**
+**Must read before this design:**
 
 - [Tools and the agent loop](#agent-loop): the agent that changes code
 - [Context and memory](#agent-memory): choosing 50,000 tokens out of 60 million
@@ -18,7 +18,7 @@ meta: 45-minute design round
 
 **Good to know, not required:** [Agent patterns](#agent-patterns), [Reasoning models](#reasoning), [Latency and cost](#latency-cost), [Benchmarks and metrics](#benchmarks).
 
-Running code safely is [case 12](#case-sandbox).
+Running code safely is [design 12](#case-sandbox).
 
 <!--/pre-->
 
@@ -136,7 +136,7 @@ edge: e>c, e>a, g>r, c>s, a>s, a>b, r>s, r>b
 | Exact search | ripgrep on a copy of the repository | 5 million lines in under a second | Over 100 million lines: a search index such as Zoekt |
 | Uses and definitions | The language server of each language | Knows that two `save()` are different | Languages without one: exact search |
 | Search by meaning | Embeddings, only for large repositories | "Where do we check payments?" | - |
-| Closed machines | Small virtual machines from a memory picture | See [case 12](#case-sandbox) | - |
+| Closed machines | Small virtual machines from a memory picture | See [design 12](#case-sandbox) | - |
 
 ## One agent task, start to finish {must|4}
 "The date in the export is wrong for users in India. Fix it."
@@ -261,7 +261,7 @@ Look at steps 5 and 6. Step 5 explains *why* somebody did this, so the agent doe
 4. **Limits.** 30 minutes, 8 GB of memory, 20 GB of disk.
 5. **The result is a proposal.** A person must agree before it goes into the main code. The build system does not run the change with production keys before that.
 @end
-The second sentence of step 5 is a real hole in many companies: a proposal from an agent changes the build script, and the build runs with all keys. See [Case 12](#case-sandbox) for the machines.
+The second sentence of step 5 is a real hole in many companies: a proposal from an agent changes the build script, and the build runs with all keys. See [Design 12](#case-sandbox) for the machines.
 
 ### What if the package is bad?
 ```text file="An attack through a package, step by step"

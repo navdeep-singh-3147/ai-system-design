@@ -5,7 +5,7 @@ lead: How a model that only knows tokens can look at a picture, why it misreads 
 ## The question behind this page
 You send a photo of a bill, and the model answers: "The total is 1,284 rupees." How did pixels become language? And why does the same model say that there are five people in a photo with seven? The answer explains most limits of these systems.
 
-How to *build a product* with images is in [case 13](#case-multimodal). Here is how the model works.
+How to *build a product* with images is in [design 13](#case-multimodal). Here is how the model works.
 
 @html
 <div id="lvUI"></div>

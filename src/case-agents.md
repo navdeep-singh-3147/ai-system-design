@@ -1,4 +1,4 @@
-group: Cases · Rank 8
+group: System designs · Rank 8
 title: Design an agent platform with safe tool use
 lead: 300 teams build agents that read emails, change orders and pay invoices. One platform must run them all, so that no agent can do what it was not allowed to do.
 meta: 45-minute design round
@@ -10,7 +10,7 @@ meta: 45-minute design round
 
 <!--pre-->
 
-**Must read before this case:**
+**Must read before this design:**
 
 - [Tools and the agent loop](#agent-loop): what the platform runs
 - [Saving state and recovery](#agent-state): restarts, and no payment twice
@@ -220,7 +220,7 @@ N: The last question is excellent, and so is the answer. Agents look for other w
 ```
 Line 4 is a small but important choice. If the agent *sends* the amount, a fooled agent can send 1,999 for an order of 300. The gateway asks the system that knows the truth.
 
-Line 7 has a trap: two calls at the same moment both read 161,000 and both say yes. So "add and check" must be one step in the database, as with limits in [case 11](#case-api).
+Line 7 has a trap: two calls at the same moment both read 161,000 and both say yes. So "add and check" must be one step in the database, as with limits in [design 11](#case-api).
 
 **How are rules tested?** Like code. Each rule file has examples: "refund of 2,001 → ask", "fourth refund in a month → ask", "agent marketing → no". They run at every change. And before a new rule is active, it runs for a day beside the old one and shows: "14 of 9,000 calls would be decided in another way."
 
@@ -346,7 +346,7 @@ So a tool has a version, as an API. Each version has a small set of tests with a
 
 @live The interviewer pushes on tools
 I: A team wants a tool "run any SQL". It is so practical.
-Y: For reading, with the user's rights and a limit for rows and cost: possible, see [case 20](#case-text2sql). For writing: no. "Any SQL" has no risk class, because it can do everything. I would ask which five changes they need, and make five tools.
+Y: For reading, with the user's rights and a limit for rows and cost: possible, see [design 20](#case-text2sql). For writing: no. "Any SQL" has no risk class, because it can do everything. I would ask which five changes they need, and make five tools.
 I: How do you find tools that nobody should have?
 Y: I look at the log: which tools were never used in 90 days by this agent? They are removed automatically, after a message. Rights that nobody uses are only a danger.
 N: The same rule as for people in good companies: rights that are not used are taken away.

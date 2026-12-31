@@ -1,4 +1,4 @@
-<header class="ph"><div class="eb">Cases · Rank 17</div><h1>Design a post-training pipeline</h1><p class="lead">A base model can continue text, but it cannot help anybody. Design the system that turns it into an assistant, every few weeks, with people, machines and tests working together.</p><div class="meta"><span>45-minute design round, mostly at AI labs</span></div></header>
+<header class="ph"><div class="eb">System designs · Rank 17</div><h1>Design a post-training pipeline</h1><p class="lead">A base model can continue text, but it cannot help anybody. Design the system that turns it into an assistant, every few weeks, with people, machines and tests working together.</p><div class="meta"><span>45-minute design round, mostly at AI labs</span></div></header>
 <h2>1. The question</h2>
 <div class="lvl must">Must know<span>about 1 min to say</span></div>
 <blockquote>
@@ -7,7 +7,7 @@
 <p><strong>What it really tests.</strong> Do you know the steps after pre-training, and why their order matters? Can you design the system for reinforcement learning, where writing and learning compete for GPUs? And do you see when a model becomes better at the test and worse for people?</p>
 <!--pre-->
 
-<p><strong>Must read before this case:</strong></p>
+<p><strong>Must read before this design:</strong></p>
 <ul>
 <li><a href="#fine-tuning">Fine-tuning and reinforcement learning</a>: the three ways of learning in the pipeline</li>
 <li><a href="#evaluation">Evaluation</a>: the gates before a release</li>
@@ -131,7 +131,7 @@ People            50,000 comparisons x 3 minutes = 2,500 hours at $30         $7
 </tr>
 <tr>
 <td>Checkers</td>
-<td>Closed VMs, <a href="#case-sandbox">case 12</a></td>
+<td>Closed VMs, <a href="#case-sandbox">design 12</a></td>
 <td>Code from a model is dangerous</td>
 <td>-</td>
 </tr>
@@ -143,7 +143,7 @@ People            50,000 comparisons x 3 minutes = 2,500 hours at $30         $7
 </tr>
 <tr>
 <td>Tests</td>
-<td>The platform of <a href="#case-evalplatform">case 9</a></td>
+<td>The platform of <a href="#case-evalplatform">design 9</a></td>
 <td>Same tests for all teams</td>
 <td>-</td>
 </tr>
@@ -369,7 +369,7 @@ With a queue            writers:   round 7      round 8      round 9
 </tbody>
 </table>
 <p><strong>The sizes must fit.</strong> If the learners are faster, they wait for tries. Look at the queue: always empty means more writers, always full means more learners. As answers become longer during the training, this moves. So 16 of the 128 GPUs can change sides.</p>
-<div class="live"><h4>The interviewer pushes on failure</h4><div class="tn i"><b>Interviewer</b><p>A writer server dies in round 140.</p></div><div class="tn y"><b>You</b><p>Not a problem. Its 1,000 tries are missing, and other writers take them. Writers have no state. If a learner dies, that is different: all learners need each other. They go back to the last save, 10 rounds ago at most, and the queue is emptied, because its tries belong to newer weights than the learners now have.</p></div><div class="tn i"><b>Interviewer</b><p>And the 1,000 checkers?</p></div><div class="tn y"><b>You</b><p>Closed VMs, as in <a href="#case-sandbox">case 12</a>. If one hangs, the try counts as "no result" and not as wrong. This is a small detail with a large effect. If a broken checker says "wrong", the model learns that a right solution is bad.</p></div><div class="tn n"><b>What just happened</b><p>"No result is not wrong" is a rule that is easy to forget, and it changes what the model learns. Excellent.</p></div></div>
+<div class="live"><h4>The interviewer pushes on failure</h4><div class="tn i"><b>Interviewer</b><p>A writer server dies in round 140.</p></div><div class="tn y"><b>You</b><p>Not a problem. Its 1,000 tries are missing, and other writers take them. Writers have no state. If a learner dies, that is different: all learners need each other. They go back to the last save, 10 rounds ago at most, and the queue is emptied, because its tries belong to newer weights than the learners now have.</p></div><div class="tn i"><b>Interviewer</b><p>And the 1,000 checkers?</p></div><div class="tn y"><b>You</b><p>Closed VMs, as in <a href="#case-sandbox">design 12</a>. If one hangs, the try counts as "no result" and not as wrong. This is a small detail with a large effect. If a broken checker says "wrong", the model learns that a right solution is bad.</p></div><div class="tn n"><b>What just happened</b><p>"No result is not wrong" is a rule that is easy to forget, and it changes what the model learns. Excellent.</p></div></div>
 <h2>10. Deep dive: which tasks teach something?</h2>
 <div class="lvl must">Must know<span>about 4 min to say</span></div>
 <p><strong>The problem.</strong> The model tries each task 16 times. If all 16 are right or all are wrong, 16 tries were wasted.</p>
@@ -507,7 +507,7 @@ none                         41%                          1%
 </table>
 <p>The second row, right side, is an emergency. A refusal there can cost a life. So "careful" is not the same as "safe".</p>
 <p><strong>Safety is part of each step,</strong> and not a last one. If you do code training for a week after the safety step, half of the safety is forgotten. So 5% of each round are safety tasks.</p>
-<div class="live"><h4>The interviewer pushes on safety</h4><div class="tn i"><b>Interviewer</b><p>97% refused means 3% dangerous answers. Is that acceptable?</p></div><div class="tn y"><b>You</b><p>Not as the only protection. The model is one of three layers. Checks before and after the model, as in <a href="#case-moderation">case 14</a>, find most of the rest. If the model misses 3 of 100 and the check after it misses 5 of 100, together it is about 1 or 2 in 1,000, if they fail for different reasons. Attackers look for the cases where both fail, so I test them together, not alone.</p></div><div class="tn i"><b>Interviewer</b><p>Then why train it at all?</p></div><div class="tn y"><b>You</b><p>Because the model understands the conversation best. A check sees text, but the model can say no in a kind way and offer help. And a model without any training would send so much work to the checks that they block too much.</p></div><div class="tn i"><b>Interviewer</b><p>Who decides what is dangerous?</p></div><div class="tn y"><b>You</b><p>Not the engineers. A written policy with examples, from people who know the field: doctors for medicine, lawyers for law. My part is to measure how well the model follows it, and to show the cases where the policy is unclear.</p></div><div class="tn n"><b>What just happened</b><p>Layers with a calculation, and a clear line between what engineers decide and what not.</p></div></div>
+<div class="live"><h4>The interviewer pushes on safety</h4><div class="tn i"><b>Interviewer</b><p>97% refused means 3% dangerous answers. Is that acceptable?</p></div><div class="tn y"><b>You</b><p>Not as the only protection. The model is one of three layers. Checks before and after the model, as in <a href="#case-moderation">design 14</a>, find most of the rest. If the model misses 3 of 100 and the check after it misses 5 of 100, together it is about 1 or 2 in 1,000, if they fail for different reasons. Attackers look for the cases where both fail, so I test them together, not alone.</p></div><div class="tn i"><b>Interviewer</b><p>Then why train it at all?</p></div><div class="tn y"><b>You</b><p>Because the model understands the conversation best. A check sees text, but the model can say no in a kind way and offer help. And a model without any training would send so much work to the checks that they block too much.</p></div><div class="tn i"><b>Interviewer</b><p>Who decides what is dangerous?</p></div><div class="tn y"><b>You</b><p>Not the engineers. A written policy with examples, from people who know the field: doctors for medicine, lawyers for law. My part is to measure how well the model follows it, and to show the cases where the policy is unclear.</p></div><div class="tn n"><b>What just happened</b><p>Layers with a calculation, and a clear line between what engineers decide and what not.</p></div></div>
 <h2>14. Failures</h2>
 <div class="lvl must">Must know<span>about 2 min to say</span></div>
 <table class="stack">

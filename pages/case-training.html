@@ -1,4 +1,4 @@
-<header class="ph"><div class="eb">Cases · Rank 18</div><h1>Design large-scale LLM training</h1><p class="lead">16,384 GPUs work on one model for weeks. Something breaks every three hours, and each percent of lost time costs $160,000. Design the system that keeps it going.</p><div class="meta"><span>45-minute design round, mostly at AI labs</span></div></header>
+<header class="ph"><div class="eb">System designs · Rank 18</div><h1>Design large-scale LLM training</h1><p class="lead">16,384 GPUs work on one model for weeks. Something breaks every three hours, and each percent of lost time costs $160,000. Design the system that keeps it going.</p><div class="meta"><span>45-minute design round, mostly at AI labs</span></div></header>
 <h2>1. The question</h2>
 <div class="lvl must">Must know<span>about 1 min to say</span></div>
 <blockquote>
@@ -7,7 +7,7 @@
 <p><strong>What it really tests.</strong> Can you divide the work so that each part of the network does what it is good at? And do you design for failure as the normal state? The mathematics of learning is only a small part. This is a question about a large machine that must not stand still.</p>
 <!--pre-->
 
-<p><strong>Must read before this case:</strong></p>
+<p><strong>Must read before this design:</strong></p>
 <ul>
 <li><a href="#training-scale">Training across many GPUs</a>: copies, exchange, saves: used for one design</li>
 </ul>
@@ -119,7 +119,7 @@ Text to read                             10.5 million tokens per second = 42 MB 
 <tr>
 <td>Starting on 2,048 servers</td>
 <td>Slurm or Kubernetes with "all or nothing"</td>
-<td>See <a href="#case-gpu-scheduler">case 4</a></td>
+<td>See <a href="#case-gpu-scheduler">design 4</a></td>
 <td>-</td>
 </tr>
 <tr>
@@ -411,7 +411,7 @@ Each time the size grows 3 times, the error falls by about 0.17
 70 billion      8 -&gt; 70 is almost 9 times = two such steps      predicted: about 2.02</code></pre>
 <p>On day 2, the large model has read the same 12%. Measured: 2.03. Continue.</p>
 <p>If it were 2.15, something would be wrong: a mistake in the program, bad text, wrong speed of learning. And you would know it after $2 million and not after 16. <strong>This line is the best insurance of the project.</strong> The three small models read only 12% of the text, so together they cost about 2% of the large one.</p>
-<div class="live"><h4>The interviewer pushes on learning</h4><div class="tn i"><b>Interviewer</b><p>The error is on the line, but the tests for mathematics are bad.</p></div><div class="tn y"><b>You</b><p>The error is an average over all text. Mathematics is maybe 3% of it. So I look at the error for each <em>kind</em> of text: web, code, mathematics, Hindi. If mathematics is above its own line, there is too little of it, or it is broken. A typical reason: the cleaning removed the formulas.</p></div><div class="tn i"><b>Interviewer</b><p>Can you repair this on day 9?</p></div><div class="tn y"><b>You</b><p>For the rest of the text, yes: I can change the mix, for example 5% mathematics and not 3%. The first nine days are not lost. But each change in the middle makes it harder to compare with the line. So I change one thing, and write it down with the step number.</p></div><div class="tn n"><b>What just happened</b><p>From one average to the parts, as in every other case. And changes are written down with a number.</p></div></div>
+<div class="live"><h4>The interviewer pushes on learning</h4><div class="tn i"><b>Interviewer</b><p>The error is on the line, but the tests for mathematics are bad.</p></div><div class="tn y"><b>You</b><p>The error is an average over all text. Mathematics is maybe 3% of it. So I look at the error for each <em>kind</em> of text: web, code, mathematics, Hindi. If mathematics is above its own line, there is too little of it, or it is broken. A typical reason: the cleaning removed the formulas.</p></div><div class="tn i"><b>Interviewer</b><p>Can you repair this on day 9?</p></div><div class="tn y"><b>You</b><p>For the rest of the text, yes: I can change the mix, for example 5% mathematics and not 3%. The first nine days are not lost. But each change in the middle makes it harder to compare with the line. So I change one thing, and write it down with the step number.</p></div><div class="tn n"><b>What just happened</b><p>From one average to the parts, as in every other design. And changes are written down with a number.</p></div></div>
 <section class="xtra"><h2>12. Deep dive: how large should a step be?</h2>
 <div class="lvl extra">Extra depth<span>about 4 min to say</span></div>
 <p><strong>The problem.</strong> With 1,024 copies, one step reads 52 million tokens. With more copies, even more. Is that good for learning?</p>

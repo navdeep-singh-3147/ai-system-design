@@ -1,4 +1,4 @@
-group: Cases · Rank 4
+group: System designs · Rank 4
 title: Design a GPU scheduling platform
 lead: Many teams, not enough machines. Who gets them, who has to wait, and what happens when something breaks? Reported at OpenAI, Anthropic and Databricks.
 meta: 45-minute design round
@@ -10,7 +10,7 @@ meta: 45-minute design round
 
 <!--pre-->
 
-**Must read before this case:**
+**Must read before this design:**
 
 - [GPU and capacity math](#capacity): what the GPUs cost, and what idle ones waste
 - [Models across many GPUs](#multi-gpu): why a job needs all its GPUs at once, and near each other

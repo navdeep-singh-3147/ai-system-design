@@ -54,7 +54,7 @@ N: No panic and no denial. A concrete doubt, several independent checks, and a l
 
 The fourth one is [in-context learning](#prompting) used against you. The longer the window, the stronger it is. This shows a general rule: **new abilities bring new holes.**
 
-**Defense in depth.** The model is trained to refuse. A small model checks the question. Another one checks the answer while it is written. Accounts with a pattern are noticed. No layer is perfect, and an attacker must pass all. See [case 14](#case-moderation).
+**Defense in depth.** The model is trained to refuse. A small model checks the question. Another one checks the answer while it is written. Accounts with a pattern are noticed. No layer is perfect, and an attacker must pass all. See [design 14](#case-moderation).
 
 **The other side: refusing too much.** "How do I kill a process in Linux?" must be answered. Each layer adds false alarms. So always measure two numbers: how many dangerous requests are stopped, and how many harmless ones that only *sound* dangerous.
 

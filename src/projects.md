@@ -7,12 +7,12 @@ The same title means different things. Look at the first three tasks in the job 
 
 | Role | Daily work | Rounds that decide | Pages for you |
 |---|---|---|---|
-| **AI engineer, applied AI** | Build products with finished models: search, agents, tests | Coding, LLM system design, project | Retrieval, agents, quality, cases 2, 7, 8, 9, 15 |
+| **AI engineer, applied AI** | Build products with finished models: search, agents, tests | Coding, LLM system design, project | Retrieval, agents, quality, designs 2, 7, 8, 9, 15 |
 | **ML engineer** | Train, deploy, operate models | ML basics, ML design, coding | [ML basics](#ml-basics), [Fine-tuning](#fine-tuning), [Releasing](#llmops) |
-| **Inference, platform engineer** | Make models fast and cheap | Systems, performance, coding | Serving pages, cases 1, 4, 6, 11 |
+| **Inference, platform engineer** | Make models fast and cheap | Systems, performance, coding | Serving pages, designs 1, 4, 6, 11 |
 | **Research engineer** | Experiments, large trainings | ML coding from scratch, debugging, basics | "Inside the model", "How models learn", [ML coding](#ml-coding), [Debugging](#ml-debugging) |
 | **Research scientist** | New ideas | Own research, paper discussion, mathematics | All research sources on this site |
-| **Forward deployed, solutions** | Build at the customer's place | Take a vague problem apart, a presentation, coding | Cases 2, 15, 16, 20, and this page |
+| **Forward deployed, solutions** | Build at the customer's place | Take a vague problem apart, a presentation, coding | Designs 2, 15, 16, 20, and this page |
 
 **What candidates report about AI labs** (from public reports, not confirmed by the companies, and it changes): a timed coding test at the start, ML coding or debugging of a small transformer, a deep talk about one project, and at some labs an own round about values. At one lab, fast oral questions on basics. Rules for using AI tools in the interview differ from round to round. **Ask the recruiter for the format of each round.** This is normal, and they will tell you.
 
@@ -151,7 +151,7 @@ N: Two questions, then a choice with a reason and a number. And the wish of the 
 | 1 | Ask the recruiter for all rounds, times, tools and rules |
 | 2 to 3 | Write your project with the seven steps. Say it aloud, 5 minutes |
 | 4 to 8 | Each day: one ML program with a timer, 15 questions from the [question bank](#questions), one concept page |
-| 9 to 11 | Three cases of this site that fit the role, 45 minutes each, recorded |
+| 9 to 11 | Three designs of this site that fit the role, 45 minutes each, recorded |
 | 12 | A friend asks you about your project for 30 minutes and tries to find holes |
 | 13 | Read what the company published in the last months. Prepare two questions |
 | 14 | Nothing new. Sleep |

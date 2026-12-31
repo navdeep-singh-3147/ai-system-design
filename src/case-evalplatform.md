@@ -1,4 +1,4 @@
-group: Cases · Rank 9
+group: System designs · Rank 9
 title: Design an evaluation platform and a launch gate
 lead: 200 teams change prompts and models every day. One platform must tell them, within minutes, if the new version is better, and must stop a bad one before users see it.
 meta: 45-minute design round
@@ -10,7 +10,7 @@ meta: 45-minute design round
 
 <!--pre-->
 
-**Must read before this case:**
+**Must read before this design:**
 
 - [Evaluation](#evaluation): the base of the whole case
 

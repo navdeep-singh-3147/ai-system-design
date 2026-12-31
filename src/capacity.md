@@ -217,7 +217,7 @@ I simulated a replica with 96 places, where each answer takes 11 seconds on aver
 3. **So the average is not the problem. The short peaks are.** The more your traffic jumps, the more room you need.
 @end
 
-Why do we still plan with 70%, if this table shows a wait of 4.6 seconds? Because one replica does not get such bursts when the router spreads users over 166 replicas. Bursts of one customer are mixed with the quiet moments of others. What remains are bursts of *everybody*, such as the end of a cricket match, and for those we have batch replicas and the steps in [Case 1](#case-inference).
+Why do we still plan with 70%, if this table shows a wait of 4.6 seconds? Because one replica does not get such bursts when the router spreads users over 166 replicas. Bursts of one customer are mixed with the quiet moments of others. What remains are bursts of *everybody*, such as the end of a cricket match, and for those we have batch replicas and the steps in [Design 1](#case-inference).
 
 The 30% is also used for other things: a server that fails, a release, a router that is not perfect, and prompts that are longer than planned.
 

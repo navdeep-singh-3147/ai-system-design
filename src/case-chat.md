@@ -1,4 +1,4 @@
-group: Cases · Rank 3
+group: System designs · Rank 3
 title: Design a ChatGPT-style assistant
 lead: 50 million people a day talk to one assistant. It answers word by word, remembers the conversation, and must keep working when a model, a server or a phone connection fails.
 meta: 45-minute design round
@@ -10,7 +10,7 @@ meta: 45-minute design round
 
 <!--pre-->
 
-**Must read before this case:**
+**Must read before this design:**
 
 - [Streaming](#streaming): several devices, lost connections
 - [Prompt caching](#prompt-caching): the order of the prompt, and the cost
@@ -18,7 +18,7 @@ meta: 45-minute design round
 
 **Good to know, not required:** [How LLMs generate text](#llm-basics), [GPU and capacity math](#capacity), [Releasing and operating](#llmops).
 
-The GPUs behind it are [case 1](#case-inference).
+The GPUs behind it are [design 1](#case-inference).
 
 <!--/pre-->
 
@@ -125,7 +125,7 @@ Without the cache, reading alone needs 1,540 replicas             = 3,416 replic
 col: a|App|creates the id|bx|Shows the text, remembers the last token number.|A second try must not create a second message.|The server creates the id.|Then the app cannot know if the first try worked.
 col: c|Chat service|stores, builds context|b|Stores the message, collects summary, facts and last messages.|It knows the conversation. The model does not.|The app sends the whole history.|Slow on phones, and the user can change it.
 col: r|Model router|which model, which place|a|Chooses the model size and the replica that knows this conversation.|Saves half of the GPUs.|Any free replica.|The cache is almost never hit.
-col: m|Model service|Case 1|r|Writes the tokens.|One service for all products.|Own GPUs for the chat.|Two half-empty clusters.
+col: m|Model service|Design 1|r|Writes the tokens.|One service for all products.|Own GPUs for the chat.|Two half-empty clusters.
 col: b|Buffer|numbered tokens|t|Keeps each running answer for some minutes.|Any device can read it.|Send directly to the app.|A lost connection loses the answer.
 edge: a>c, c>r, r>m, m>b, b>a_:stream
 @end
@@ -180,7 +180,7 @@ Priya writes from her phone: "And if it rains?"
 | Store the message | 10 ms | 40 ms | Write to two of three copies, not to all |
 | Build the context | 15 ms | 60 ms | Summary and facts are already prepared |
 | Safety check of the question | 20 ms | 40 ms | Runs at the same time as the next step |
-| Queue at the model | 30 ms | 400 ms | See [case 1](#case-inference) |
+| Queue at the model | 30 ms | 400 ms | See [design 1](#case-inference) |
 | Read the new tokens | 100 ms | 200 ms | Cache |
 | **First word** | **235 ms** | **990 ms** | |
 

@@ -1,4 +1,4 @@
-<header class="ph"><div class="eb">Cases · Rank 10</div><h1>Design an AI search engine</h1><p class="lead">The user asks a question. The system searches the web, reads the best pages and writes one answer with sources, in a few seconds. Every part must be fast, and every sentence must be true.</p><div class="meta"><span>45-minute design round</span></div></header>
+<header class="ph"><div class="eb">System designs · Rank 10</div><h1>Design an AI search engine</h1><p class="lead">The user asks a question. The system searches the web, reads the best pages and writes one answer with sources, in a few seconds. Every part must be fast, and every sentence must be true.</p><div class="meta"><span>45-minute design round</span></div></header>
 <h2>1. The question</h2>
 <div class="lvl must">Must know<span>about 1 min to say</span></div>
 <blockquote>
@@ -7,7 +7,7 @@
 <p><strong>What it really tests.</strong> Can you divide a few seconds between search, reading and writing? And do you know that a source behind a sentence does not mean that the source says it?</p>
 <!--pre-->
 
-<p><strong>Must read before this case:</strong></p>
+<p><strong>Must read before this design:</strong></p>
 <ul>
 <li><a href="#hybrid-search">Chunking, hybrid search and reranking</a>: choosing the best paragraphs</li>
 <li><a href="#latency-cost">Latency and cost</a>: the time budget of 1.5 seconds</li>
@@ -804,7 +804,7 @@ And: all get the same facts at the same time. With 1,700 own answers, people wou
 <details class="qa"><summary><span>How do you stop websites that write only for AI systems?</span></summary><div><p>They show signs: thousands of pages with the same form, new address, no links from known sites, a text that answers exactly every possible question. A value for trust for each site, updated each week, with these signs. And at most three paragraphs from one owner, not only from one address, because one owner can have 500 addresses.</p></div></details>
 <details class="qa"><summary><span>A person asks us to remove a wrong answer about them.</span></summary><div><p>Take it seriously and quickly. The answer comes from pages, so find which one. Block this page for this name, delete stored answers, and tell the person that the original must be corrected at its source. For questions about private persons, the system should be careful in general: no address, no guesses.</p></div></details>
 <details class="qa"><summary><span>Could the answer model be smaller?</span></summary><div><p>Test it with the check for supported sentences. With 15 good paragraphs, a model of 8B is often almost as good, because it only has to read and write and needs no own knowledge. In our cost table, this saves 0.15 of 1.2 cents. Search is still the larger part.</p></div></details>
-<details class="qa"><summary><span>How do you keep the conversation?</span></summary><div><p>As in <a href="#case-chat">case 3</a>, but the paragraphs of the old question are not sent again. Only question, answer and source titles stay. For a new question, a new search is almost always better than old paragraphs.</p></div></details>
+<details class="qa"><summary><span>How do you keep the conversation?</span></summary><div><p>As in <a href="#case-chat">design 3</a>, but the paragraphs of the old question are not sent again. Only question, answer and source titles stay. For a new question, a new search is almost always better than old paragraphs.</p></div></details>
 </section><section class="xtra"><h2>19. How answers differ by level</h2>
 <div class="lvl extra">Extra depth<span>about 2 min to say</span></div>
 <table class="stack">

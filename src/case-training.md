@@ -1,4 +1,4 @@
-group: Cases · Rank 18
+group: System designs · Rank 18
 title: Design large-scale LLM training
 lead: 16,384 GPUs work on one model for weeks. Something breaks every three hours, and each percent of lost time costs $160,000. Design the system that keeps it going.
 meta: 45-minute design round, mostly at AI labs
@@ -10,7 +10,7 @@ meta: 45-minute design round, mostly at AI labs
 
 <!--pre-->
 
-**Must read before this case:**
+**Must read before this design:**
 
 - [Training across many GPUs](#training-scale): copies, exchange, saves: used for one design
 
@@ -124,7 +124,7 @@ edge: t>g, p>g, g>m, w>g_:replace, m>s, s>e
 |---|---|---|---|
 | Training program | Megatron-LM, or PyTorch with its own parallel parts | All three cuts are ready and tested | Special model |
 | Exchange between GPUs | NCCL over InfiniBand or fast Ethernet | Made for this | - |
-| Starting on 2,048 servers | Slurm or Kubernetes with "all or nothing" | See [case 4](#case-gpu-scheduler) | - |
+| Starting on 2,048 servers | Slurm or Kubernetes with "all or nothing" | See [design 4](#case-gpu-scheduler) | - |
 | Text | Tokens in large files, with an index | Position = one number | - |
 | Save in memory | An own small part, or an open library | The difference between 17 and 6 minutes | Under 500 GPUs: storage is enough |
 | Storage | A parallel file system such as Lustre or WEKA | 840 GB in under a minute | - |
@@ -336,7 +336,7 @@ I: The error is on the line, but the tests for mathematics are bad.
 Y: The error is an average over all text. Mathematics is maybe 3% of it. So I look at the error for each *kind* of text: web, code, mathematics, Hindi. If mathematics is above its own line, there is too little of it, or it is broken. A typical reason: the cleaning removed the formulas.
 I: Can you repair this on day 9?
 Y: For the rest of the text, yes: I can change the mix, for example 5% mathematics and not 3%. The first nine days are not lost. But each change in the middle makes it harder to compare with the line. So I change one thing, and write it down with the step number.
-N: From one average to the parts, as in every other case. And changes are written down with a number.
+N: From one average to the parts, as in every other design. And changes are written down with a number.
 @end
 
 ## Deep dive: how large should a step be? {extra|4}

@@ -1,4 +1,4 @@
-group: Cases · Rank 1
+group: System designs · Rank 1
 title: Design an LLM inference API
 lead: You build the door through which thousands of programs talk to a language model. This is the design question reported most often at Anthropic.
 meta: 45-minute design round
@@ -14,7 +14,7 @@ A second version is just as common:
 
 <!--pre-->
 
-**Must read before this case:**
+**Must read before this design:**
 
 - [How LLMs generate text](#llm-basics): everything in the design
 - [GPU and capacity math](#capacity): the number of GPUs
@@ -653,7 +653,7 @@ A web server starts in a second. A model replica needs much more: a free GPU ser
 - **Scale on the right signal.** Use waiting tokens and free KV memory. GPU utilization is near 100% even at half load.
 - **Scale early.** Daily traffic repeats, so follow the forecast and correct it with live signals.
 - **Use the batch replicas as a reserve.** They already have the model in memory, so they can help within seconds. This is why the 20% of work that can wait is so valuable.
-- **Make starting faster.** Keep weights on local disks. See [Case 6](#case-weights).
+- **Make starting faster.** Keep weights on local disks. See [Design 6](#case-weights).
 
 ### The release that was fast and wrong
 @story All dashboards are green

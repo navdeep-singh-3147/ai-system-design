@@ -1,4 +1,4 @@
-group: Cases · Rank 5
+group: System designs · Rank 5
 title: Design a prompt playground
 lead: A page where people write a prompt, try it on several models, compare, save versions and share. It looks like a simple form. The interesting parts are versions, streams and trust.
 meta: 45-minute design round
@@ -10,7 +10,7 @@ meta: 45-minute design round
 
 <!--pre-->
 
-**Must read before this case:**
+**Must read before this design:**
 
 - [Streaming](#streaming): three answers at the same time
 - [Context and memory](#agent-memory): what the model really gets to see
@@ -278,7 +278,7 @@ The fourth line is a simple search for addresses, phone numbers and keys. It fin
 I: The link shows version 14. I save version 15. What do my readers see?
 Y: Still 14. A link that changes after I sent it is dangerous: somebody approved 14, and later it says something else. If I want to show the newest one, I can share the *prompt* and not the version. The page says which of the two it is.
 I: Somebody shares a prompt that tells people how to do harm.
-Y: Public prompts are content, like posts. So the same checks as in [case 14](#case-moderation) run when a link becomes public, and there is a button to report it. Private prompts are only checked when they run, by the rules of the model.
+Y: Public prompts are content, like posts. So the same checks as in [design 14](#case-moderation) run when a link becomes public, and there is a button to report it. Private prompts are only checked when they run, by the rules of the model.
 I: A reader copies my prompt and sells it.
 Y: Technically I cannot stop that. A shared text can be copied. I would say this honestly in the window: "Everybody with the link can copy this prompt." If a customer wants to share the *use* but not the text, they should offer an own page or API with their prompt behind it.
 N: Honest about what technology can do, and three different answers for three different problems.
@@ -491,7 +491,7 @@ Public links, the check at sign-up, and the limits per account become one limit 
 @end
 
 @q How do you support long conversations and not only one question?
-A version then holds a list of messages, and a run can start from any point: "continue from message 4 with another model". Store the messages as a tree, as in [case 3](#case-chat). So the user can compare two ways of the same conversation.
+A version then holds a list of messages, and a run can start from any point: "continue from message 4 with another model". Store the messages as a tree, as in [design 3](#case-chat). So the user can compare two ways of the same conversation.
 @end
 @q Users want help with writing prompts.
 A model can propose a better version from the lost cases: "in 5 of 7, the format is wrong, so I added an example". It is saved as a normal version with the author "assistant", and the user sees the difference. It must win on the cases before anybody uses it.

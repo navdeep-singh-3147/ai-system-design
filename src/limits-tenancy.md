@@ -91,7 +91,7 @@ At 19:30, more arrives than the GPUs can do. Everybody is inside their limit. Wh
 | One request for each customer in turn | Better. But a request with 100,000 tokens counts like one with 100 |
 | **The one who got the fewest tokens so far** | Everybody gets the same amount of work |
 
-The third rule is simple: count for each customer how many tokens they got. The next free place goes to the lowest count. If a customer paid for four times more, divide their count by four. [Case 1](#case-inference) shows this step by step, with the trap of the customer who comes back after a break.
+The third rule is simple: count for each customer how many tokens they got. The next free place goes to the lowest count. If a customer paid for four times more, divide their count by four. [Design 1](#case-inference) shows this step by step, with the trap of the customer who comes back after a break.
 
 ### Different promises
 | Class | Who | At overload |
