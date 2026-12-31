@@ -2,6 +2,12 @@ group: Concepts: safety and research
 title: Alignment and red teaming
 lead: Why a capable model can do the wrong thing, how labs test for it, and what jailbreaks, reward hacking, memorized data and unlearning mean.
 ---
+<!--use-->
+
+**No case requires this page.** It helps with deeper questions in cases [14](#case-moderation), [17](#case-posttraining).
+
+<!--/use-->
+
 ## The question behind this page
 AI labs ask about this in almost every interview, also for engineers. Not to hear a speech, but to see if you can think about what can go wrong. "How would you test if a new model is safe to release?" is a design question like any other: threats, tests, limits, decisions.
 

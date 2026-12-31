@@ -2,6 +2,12 @@ group: Concepts: how models learn
 title: Training across many GPUs
 lead: How 16,000 GPUs work on one model at the same time, why they wait for each other, and what happens when one of them breaks every three hours.
 ---
+<!--use-->
+
+**Used in case [18](#case-training).** Also helpful for [4](#case-gpu-scheduler). This case has a short version of what you need, so this page is optional for it.
+
+<!--/use-->
+
 ## The question behind this page
 A company wants to train a model with 70 billion weights from the beginning, on 15 trillion tokens. One GPU would need about 500 years. With 16,384 GPUs, it could be ready in two weeks. But one GPU breaks every few hours, and all of them must work together, step by step. How do you organize this?
 

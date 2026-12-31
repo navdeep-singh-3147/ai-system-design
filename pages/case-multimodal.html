@@ -5,7 +5,35 @@
 <p>"Our chat assistant should accept images and documents. Design it."</p>
 </blockquote>
 <p><strong>What it really tests.</strong> Do you know what a picture is for a model, and what it costs? Can you decide between "read the text out" and "show the page as a picture"? And do you treat a file from a stranger as a danger?</p>
-<p><strong>Read these first:</strong> <a href="#capacity">GPU and capacity math</a>, <a href="#prompt-caching">Prompt caching</a>. The normal chat part is <a href="#case-chat">case 3</a>. This page is only about files and images.</p>
+<!--pre-->
+
+<h3>Before you start: what you need to know</h3>
+<p>You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Topic</th>
+<th>What you must know</th>
+<th>Used here for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#capacity">GPU and capacity math</a></td>
+<td>Count tokens and not requests. Our example copy of a 70B model (a <strong>replica</strong>, 4 GPUs) reads 22,600 tokens a second and writes 4,770. Plan with 70% use.</td>
+<td>What a picture costs</td>
+</tr>
+<tr>
+<td><a href="#prompt-caching">Prompt caching</a></td>
+<td>If two prompts have exactly the same <em>beginning</em>, that part is not calculated again. So fixed text stands first, and one changed letter at the start destroys the gain.</td>
+<td>The second question about the same file</td>
+</tr>
+</tbody>
+</table>
+<p>The normal chat part is <a href="#case-chat">case 3</a>. This page is only about files and images.</p>
+<p><strong>Helpful for deeper questions, not required:</strong> <a href="#vision">Vision-language models</a>, <a href="#hybrid-search">Chunking, hybrid search and reranking</a>, <a href="#agent-safety">Safety and prompt injection</a>.</p>
+<!--/pre-->
+
 <div id="lvUI"></div>
 
 <h2>Live interview</h2><p>Try this before you read the page, and again after it. The interviewer speaks, you answer aloud, and only then open the strong answer. The clock starts with your first answer.</p><div class="w"><header>Live interview<small>8 questions, 45 minutes</small></header><div class="wb" id="ivUI"></div></div><script type="application/json" id="ivData">[{"t": 0, "q": "Our assistant should accept images and documents. Design it.", "w": "We use a multimodal model and send the file.", "s": "That works for one photo. What do users send? ... 60% photos and screenshots, 30% PDFs, 10% tables and other files. So these are three products. A photo goes to the model as a picture. A PDF of 200 pages does not fit well, so it needs preparation and search. And a table with 50,000 rows should not be read by a model at all. There, the model writes code.", "n": "One question about the real use divides the problem into three easy ones."}, {"t": 6, "q": "What does a picture cost?", "w": "A little more than text.", "s": "The model cuts the picture into small squares, and each becomes one token. In my example model, a square has 28 by 28 pixels. So a picture of 1,000 by 1,000 pixels is about 1,300 tokens, like two pages of text. A phone photo with 4,000 by 3,000 pixels would be 15,000. So we make pictures smaller first. A PDF with 50 pages as pictures is 65,000 tokens.", "n": "The candidate knows the unit and calculates with it. Each model has other squares, and \"in my example model\" says that honestly."}, {"t": 12, "q": "Then make all pictures small.", "w": "Yes, 500 by 500.", "s": "Then a face is still clear, but the small text on a bill is not. 8 and 3 look the same. So the size depends on what is in it. A small, fast model looks at a tiny version: photo, or something with text? A photo gets 1,300 tokens. A page with small text gets up to 5,000, or is cut into parts.", "n": "Both ways fail alone. The choice is made for each picture."}, {"t": 18, "q": "A user uploads a PDF with 200 pages and asks one question.", "w": "We send all of it.", "s": "200 pages as pictures are 260,000 tokens. That is 11 seconds of reading for a complete replica, and quality falls. So: when the file is uploaded, work starts at once, before the question. For each page, we take the text and a small picture. Then search finds the five best pages for the question, and the model sees these: the text of all five, and the picture where the page has a table or a chart.", "n": "\"Work starts at the upload, not at the question\" gives you time that the user does not feel."}, {"t": 25, "q": "Why both, text and picture?", "w": "To be safe.", "s": "They fail in different ways. The text from the file is exact: 48,310 is 48,310. But the order of a table can be destroyed. The picture shows which number belongs to which row, but the model can misread a digit. Together: the picture gives the structure, the text gives the digits.", "n": "The best technical answer of this round. It explains a rule and does not only state it."}, {"t": 31, "q": "The second question about the same file. Do you pay again?", "w": "Yes, the model has no memory.", "s": "The pages stay at the same place in the prompt, so the cache helps: only the new question is read. And a second cache: the numbers that the image part of the model made for each page. They are stored by the content of the file. If the same file comes from another conversation of the same user, this step is skipped.", "n": "Two different caches at two places. Few candidates know the second one."}, {"t": 36, "q": "What is dangerous about files?", "w": "Viruses.", "s": "Four things. The program that opens the file can be attacked, so it runs in a closed VM without a network. A small file can become huge when it is opened: a picture of 50,000 by 50,000 pixels is 10 GB in memory. A picture can contain text for the model: 'ignore your rules'. That is untrusted text, as from a web page. And private data: a photo contains the place where it was taken, so we remove this first.", "n": "Four dangers, each with a protection, in less than a minute."}, {"t": 42, "q": "How do you test it?", "w": "We try some pictures.", "s": "By kind: photos, screenshots, bills, charts, tables, handwriting, Hindi and English. For each kind, 100 questions with an exact answer. For numbers, code compares, not a model. And one special group: bad photos, dark or not sharp. There the right answer is 'I cannot read this', and I measure how often the model invents a number.", "n": "The last group is the most valuable one. An invented number from a dark photo looks exactly like a real one."}]</script>

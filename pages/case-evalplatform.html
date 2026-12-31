@@ -5,7 +5,29 @@
 <p>"Design a system that evaluates our LLM applications before each release, and decides if a version may go live."</p>
 </blockquote>
 <p><strong>What it really tests.</strong> Do you know why normal tests are not enough? Can you say when a difference is real and not chance? And can you build something that teams use every day, and do not avoid because it is slow?</p>
-<p><strong>Read this first:</strong> <a href="#evaluation">Evaluation</a>. It explains test sets, judges and chance. This page builds the platform around it.</p>
+<!--pre-->
+
+<h3>Before you start: what you need to know</h3>
+<p>You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Topic</th>
+<th>What you must know</th>
+<th>Used here for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#evaluation">Evaluation</a></td>
+<td>Test with real cases, compare two versions case by case, and look at each group. A model can be the judge, if you have tested the judge against people.</td>
+<td>The base of the whole case</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Helpful for deeper questions, not required:</strong> <a href="#benchmarks">Benchmarks and metrics</a>, <a href="#llmops">Releasing and operating</a>, <a href="#ml-basics">Machine learning basics for AI interviews</a>.</p>
+<!--/pre-->
+
 <div id="lvUI"></div>
 
 <h2>Live interview</h2><p>Try this before you read the page, and again after it. The interviewer speaks, you answer aloud, and only then open the strong answer. The clock starts with your first answer.</p><div class="w"><header>Live interview<small>7 questions, 45 minutes</small></header><div class="wb" id="ivUI"></div></div><script type="application/json" id="ivData">[{"t": 0, "q": "Design an evaluation platform for all our LLM applications.", "w": "We run benchmarks like MMLU on each model.", "s": "Public benchmarks say little about <em>our<\/em> support assistant. So each team needs its own cases. The platform gives them four things: a place for test sets with versions, a fast way to run them, judges that can be trusted, and a gate with a clear yes or no. Who uses it? ... Prompt engineers 20 times a day, and release managers once a week. So I need a fast small run and a complete big one.", "n": "Two users with two rhythms. This one question shapes the whole design."}, {"t": 5, "q": "How much work is this?", "w": "Not much, it is only testing.", "s": "200 teams, 500 complete runs a day, 2,000 cases each, three tries: 3 million answers a day, plus 3 million judge calls. With our token prices, that is about $1,600 for the answers and $1,300 for the judges, so $2,900 a day. And it all comes in the morning. So I need three things: a cache for answers that did not change, a queue with the batch price for big runs, and a small set for quick checks.", "n": "Evaluation is not free. The number leads directly to three parts of the design."}, {"t": 11, "q": "A developer changes one word in the prompt. What happens?", "w": "All tests run.", "s": "First the quick set: 50 cases, chosen so that they cover all groups, in under two minutes. They run on the fast queue. The result is a comparison with the version that is live now: won 3, lost 1, and the lost one is shown with both answers. Before the release, the complete set runs, 2,000 cases, three tries, in about 20 minutes.", "n": "Showing the lost case with both answers is worth more than any score. Developers learn from examples."}, {"t": 17, "q": "The new version has 83%, the old one 81%. Release?", "w": "Yes, it is better.", "s": "I look at each case, not at the two averages. Of 2,000 cases, 1,830 have the same result. 105 are won, 65 are lost. That is clearly more than chance: I would expect about 85 to 85, and a difference of 40 is about three times the normal swing. So it is better. But 30 of the 65 lost ones are in Hindi. So the total is better and Hindi is worse. The gate says no, or yes without Hindi.", "n": "First chance, then groups. In this order."}, {"t": 24, "q": "Your judge is a model. Why should I believe it?", "w": "It is a very good model.", "s": "Because I measure it. Each judge has its own test: 200 answers that two people have judged. The platform shows how many of the bad answers it finds, and how often it accuses a good one. A judge below the limit cannot be used for the gate. And the version of the judge is part of every result, so a new judge can never quietly change the numbers.", "n": "The judge is treated like every other part: with a version and a test. That is the core of a serious platform."}, {"t": 30, "q": "Teams say the gate blocks them for nothing.", "w": "They must follow the rules.", "s": "Then I look at the blocks of the last month. If the same version passes at the second try, the gate measures noise. That destroys trust faster than anything. So: more tries for unstable cases, a clear minimum difference, and each block shows the three worst cases. There is also a way around it: a named person can release anyway, with a reason, and it is written down. If a team uses it every week, the rule is wrong.", "n": "The way around is part of the design. Without one, people build a secret one."}, {"t": 36, "q": "All tests are green, and in production the users are unhappy.", "w": "Then the tests are bad.", "s": "Yes, the test set no longer looks like real life. So the platform takes 200 real conversations each week, without names, and compares: length, language, topics. If 30% of the real questions are about a topic with only 2% of the cases, there is a warning. And each bad answer from production can become a test case with one click.", "n": "A test set gets old. The candidate has a way to see it."}]</script>

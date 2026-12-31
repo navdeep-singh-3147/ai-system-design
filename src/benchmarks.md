@@ -2,6 +2,12 @@ group: Concepts: quality
 title: Benchmarks and metrics
 lead: What MMLU, SWE-bench, BLEU or an Elo score really measure, why a model with better points can be worse for you, and how to read a table of results without being fooled.
 ---
+<!--use-->
+
+**No case requires this page.** It helps with deeper questions in cases [7](#case-coding), [9](#case-evalplatform).
+
+<!--/use-->
+
 ## The question behind this page
 Your manager shows a table: "Model B has 91.2, our model has 89.8. Why do we not switch?" You need three minutes to explain what these numbers say. In interviews, the question is: "Which metrics would you use, and what is wrong with them?"
 

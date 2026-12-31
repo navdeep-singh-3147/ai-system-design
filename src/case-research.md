@@ -8,7 +8,21 @@ meta: 45-minute design round
 
 **What it really tests.** Can you control an agent that has much freedom? When does it stop? How do you use several agents without paying for chaos? And how do you make a long report that is true in each sentence?
 
-**Read these first:** [Tools and the agent loop](#agent-loop), [Context and memory](#agent-memory). The fast version of this product is [case 10](#case-search).
+<!--pre-->
+
+### Before you start: what you need to know
+You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+
+| Topic | What you must know | Used here for |
+|---|---|---|
+| [Tools and the agent loop](#agent-loop) | An agent is a model in a loop: it chooses a tool, a program runs it, the result comes back. With 95% per step, 20 steps work only in 36% of the cases, so it needs checks and limits. | Leader and helpers |
+| [Context and memory](#agent-memory) | The model remembers nothing between calls. You choose each time what it sees: clear old results, write summaries, keep important facts outside. | 400,000 tokens become one table |
+
+The fast version of this product is [case 10](#case-search).
+
+**Helpful for deeper questions, not required:** [Agent patterns](#agent-patterns), [Saving state and recovery](#agent-state), [Hallucination and uncertainty](#hallucination), [Advanced RAG and its alternatives](#advanced-rag).
+
+<!--/pre-->
 
 @html
 <div id="lvUI"></div>

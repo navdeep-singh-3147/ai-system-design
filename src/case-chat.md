@@ -8,7 +8,22 @@ meta: 45-minute design round
 
 **What it really tests.** Can you separate the *product* (conversations, history, stop, continue) from the *model service* behind it? Do you know which part is really expensive? And do you think about the long conversation, which gets slower and more expensive with each message?
 
-**Read these first:** [Streaming](#streaming), [Prompt caching](#prompt-caching), [Context and memory](#agent-memory). The GPUs behind it are [Case 1](#case-inference).
+<!--pre-->
+
+### Before you start: what you need to know
+You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+
+| Topic | What you must know | Used here for |
+|---|---|---|
+| [Streaming](#streaming) | Tokens go to the user one by one over an open connection. Give each a number and keep them for some minutes, so that a user can come back and continue. | Several devices, lost connections |
+| [Prompt caching](#prompt-caching) | If two prompts have exactly the same *beginning*, that part is not calculated again. So fixed text stands first, and one changed letter at the start destroys the gain. | The order of the prompt, and the cost |
+| [Context and memory](#agent-memory) | The model remembers nothing between calls. You choose each time what it sees: clear old results, write summaries, keep important facts outside. | Conversations with 300 messages |
+
+The GPUs behind it are [case 1](#case-inference).
+
+**Helpful for deeper questions, not required:** [How LLMs generate text](#llm-basics), [GPU and capacity math](#capacity), [Releasing and operating](#llmops).
+
+<!--/pre-->
 
 @html
 <div id="lvUI"></div>

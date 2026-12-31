@@ -8,7 +8,21 @@ meta: 45-minute design round, mostly at AI labs
 
 **What it really tests.** Do you know the steps after pre-training, and why their order matters? Can you design the system for reinforcement learning, where writing and learning compete for GPUs? And do you see when a model becomes better at the test and worse for people?
 
-**Read these first:** [Fine-tuning and reinforcement learning](#fine-tuning), [Evaluation](#evaluation). The basic methods are explained there. This page is about the pipeline.
+<!--pre-->
+
+### Before you start: what you need to know
+You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+
+| Topic | What you must know | Used here for |
+|---|---|---|
+| [Fine-tuning and reinforcement learning](#fine-tuning) | A model learns from good examples, from comparisons ("A is better than B"), or from tasks that a program can check. If it finds a trick to get points, the points rise and the quality falls. | The three ways of learning in the pipeline |
+| [Evaluation](#evaluation) | Test with real cases, compare two versions case by case, and look at each group. A model can be the judge, if you have tested the judge against people. | The gates before a release |
+
+This page is about the pipeline and not about the methods.
+
+**Helpful for deeper questions, not required:** [RLHF, DPO and GRPO](#preference), [Reasoning models](#reasoning), [LoRA and other small additions](#lora), [Alignment and red teaming](#alignment).
+
+<!--/pre-->
 
 @html
 <div id="lvUI"></div>

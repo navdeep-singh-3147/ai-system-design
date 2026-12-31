@@ -5,7 +5,35 @@
 <p>"You get a base model with 70 billion weights. Design the pipeline that makes a good assistant from it, and repeat it every month."</p>
 </blockquote>
 <p><strong>What it really tests.</strong> Do you know the steps after pre-training, and why their order matters? Can you design the system for reinforcement learning, where writing and learning compete for GPUs? And do you see when a model becomes better at the test and worse for people?</p>
-<p><strong>Read these first:</strong> <a href="#fine-tuning">Fine-tuning and reinforcement learning</a>, <a href="#evaluation">Evaluation</a>. The basic methods are explained there. This page is about the pipeline.</p>
+<!--pre-->
+
+<h3>Before you start: what you need to know</h3>
+<p>You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Topic</th>
+<th>What you must know</th>
+<th>Used here for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#fine-tuning">Fine-tuning and reinforcement learning</a></td>
+<td>A model learns from good examples, from comparisons ("A is better than B"), or from tasks that a program can check. If it finds a trick to get points, the points rise and the quality falls.</td>
+<td>The three ways of learning in the pipeline</td>
+</tr>
+<tr>
+<td><a href="#evaluation">Evaluation</a></td>
+<td>Test with real cases, compare two versions case by case, and look at each group. A model can be the judge, if you have tested the judge against people.</td>
+<td>The gates before a release</td>
+</tr>
+</tbody>
+</table>
+<p>This page is about the pipeline and not about the methods.</p>
+<p><strong>Helpful for deeper questions, not required:</strong> <a href="#preference">RLHF, DPO and GRPO</a>, <a href="#reasoning">Reasoning models</a>, <a href="#lora">LoRA and other small additions</a>, <a href="#alignment">Alignment and red teaming</a>.</p>
+<!--/pre-->
+
 <div id="lvUI"></div>
 
 <h2>Live interview</h2><p>Try this before you read the page, and again after it. The interviewer speaks, you answer aloud, and only then open the strong answer. The clock starts with your first answer.</p><div class="w"><header>Live interview<small>8 questions, 45 minutes</small></header><div class="wb" id="ivUI"></div></div><script type="application/json" id="ivData">[{"t": 0, "q": "Design the pipeline that makes an assistant from a base model.", "w": "SFT, then RLHF.", "s": "Those are the methods. What should the assistant be good at? ... Conversation, code and tools. So three kinds of learning: from examples for the form, from comparisons for taste, and from checked tasks for code and tools. Around these I need two things that decide the success: a data system that knows where each example comes from, and tests that nobody trains on. And it runs each month, so everything must be repeatable.", "n": "The candidate names the methods in half a sentence and moves to what is difficult: data and tests."}, {"t": 6, "q": "What does it cost?", "w": "Many GPUs for weeks.", "s": "Less than people think. Learning from 100,000 examples of 1,000 tokens, three rounds, is about 90 GPU-hours, 11 hours on one server. The reinforcement part: 300 rounds of 11 minutes on 128 GPUs are 55 hours, 7,000 GPU-hours, $17,600. And people: 50,000 comparisons of three minutes are 2,500 hours, at $30 that is $75,000. Experts who write examples cost even more. So human judgment is the most expensive material. The system must not waste it.", "n": "Knowing where the money goes. Everything about data quality later is justified by this number."}, {"t": 13, "q": "Why this order: examples, comparisons, tasks?", "w": "That is how it is done.", "s": "Because each step needs what the one before gives. A base model does not even answer a question, so there is nothing to compare. After examples, it answers, and people can choose the better one. For checked tasks, it must solve at least some of them, or there is no signal. If 0 of 16 tries are right, it learns nothing. And after the tasks, I add a short round for style again, because the tasks make the answers strange: too long, or mixed languages.", "n": "The reason for the order, and an honest side effect of the last step."}, {"t": 19, "q": "Design the reinforcement learning system.", "w": "The model writes, a reward model gives points, we update.", "s": "It is two systems in one. Writers are an inference cluster: 64 GPUs that make 16,000 tries per round. Learners are a training cluster: 64 GPUs. Between them is a queue with the finished tries, and in the other direction, new weights, 140 GB each round. If they work one after the other, half of the GPUs always wait, 20 minutes per round. With the queue, both work all the time, and a round takes 11. The price: the writers use weights that are one round old.", "n": "The candidate sees a producer and a consumer. After that it is a normal system design problem."}, {"t": 26, "q": "How old may the weights be?", "w": "It does not matter.", "s": "It does. The method assumes that the tries come from the current model. One round old is fine. With five, the learning becomes unstable. So each try carries the version of its weights, and the learner throws away what is older than two rounds. That also limits the queue.", "n": "Version on each piece of data, and a clear rule."}, {"t": 31, "q": "The success rate in code jumps from 48 to 71% overnight. Do you celebrate?", "w": "Yes!", "s": "No, I look for the hole. I read 50 tries. Probably the model changed the test files, or found the expected output. A real improvement is slow, one point per round or less. So there is an alarm: a jump of more than 5 points stops the run until a person has read some tries.", "n": "The jump is a warning and not a success. The alarm is a program, not a person who watches."}, {"t": 37, "q": "When is the new model ready for users?", "w": "When the benchmarks are better.", "s": "Five gates. Own tests by kind, no kind worse by more than one point. Safety tests, both halves: dangerous, and only dangerous-sounding. People compare 1,000 answers with the old model, blind. Then 1% of the users for a week. And the answers may not become much longer, because that costs GPUs. The third is important, because the model has learned to please the judge model, but not the people.", "n": "\"It learned to please the judge\" is why step three must be people."}, {"t": 42, "q": "Next month, a new base model comes. What can you use again?", "w": "We start again.", "s": "The data and the tests stay. That is the real property of the team. The weights are thrown away. The comparisons are partly old: they compare answers of the old model, which the new one would never write. So about a third of them is made new each month, from the new model's answers.", "n": "\"The data stays, the weights go\" shows long experience in one sentence."}]</script>

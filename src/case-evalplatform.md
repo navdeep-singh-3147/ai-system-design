@@ -8,7 +8,18 @@ meta: 45-minute design round
 
 **What it really tests.** Do you know why normal tests are not enough? Can you say when a difference is real and not chance? And can you build something that teams use every day, and do not avoid because it is slow?
 
-**Read this first:** [Evaluation](#evaluation). It explains test sets, judges and chance. This page builds the platform around it.
+<!--pre-->
+
+### Before you start: what you need to know
+You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+
+| Topic | What you must know | Used here for |
+|---|---|---|
+| [Evaluation](#evaluation) | Test with real cases, compare two versions case by case, and look at each group. A model can be the judge, if you have tested the judge against people. | The base of the whole case |
+
+**Helpful for deeper questions, not required:** [Benchmarks and metrics](#benchmarks), [Releasing and operating](#llmops), [Machine learning basics for AI interviews](#ml-basics).
+
+<!--/pre-->
 
 @html
 <div id="lvUI"></div>

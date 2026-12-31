@@ -5,7 +5,40 @@
 <p>"Design ChatGPT. People write messages, get streamed answers, and can come back to old conversations."</p>
 </blockquote>
 <p><strong>What it really tests.</strong> Can you separate the <em>product</em> (conversations, history, stop, continue) from the <em>model service</em> behind it? Do you know which part is really expensive? And do you think about the long conversation, which gets slower and more expensive with each message?</p>
-<p><strong>Read these first:</strong> <a href="#streaming">Streaming</a>, <a href="#prompt-caching">Prompt caching</a>, <a href="#agent-memory">Context and memory</a>. The GPUs behind it are <a href="#case-inference">Case 1</a>.</p>
+<!--pre-->
+
+<h3>Before you start: what you need to know</h3>
+<p>You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Topic</th>
+<th>What you must know</th>
+<th>Used here for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#streaming">Streaming</a></td>
+<td>Tokens go to the user one by one over an open connection. Give each a number and keep them for some minutes, so that a user can come back and continue.</td>
+<td>Several devices, lost connections</td>
+</tr>
+<tr>
+<td><a href="#prompt-caching">Prompt caching</a></td>
+<td>If two prompts have exactly the same <em>beginning</em>, that part is not calculated again. So fixed text stands first, and one changed letter at the start destroys the gain.</td>
+<td>The order of the prompt, and the cost</td>
+</tr>
+<tr>
+<td><a href="#agent-memory">Context and memory</a></td>
+<td>The model remembers nothing between calls. You choose each time what it sees: clear old results, write summaries, keep important facts outside.</td>
+<td>Conversations with 300 messages</td>
+</tr>
+</tbody>
+</table>
+<p>The GPUs behind it are <a href="#case-inference">case 1</a>.</p>
+<p><strong>Helpful for deeper questions, not required:</strong> <a href="#llm-basics">How LLMs generate text</a>, <a href="#capacity">GPU and capacity math</a>, <a href="#llmops">Releasing and operating</a>.</p>
+<!--/pre-->
+
 <div id="lvUI"></div>
 
 <h2>Live interview</h2><p>Try this before you read the page, and again after it. The interviewer speaks, you answer aloud, and only then open the strong answer. The clock starts with your first answer.</p><div class="w"><header>Live interview<small>9 questions, 45 minutes</small></header><div class="wb" id="ivUI"></div></div><script type="application/json" id="ivData">[{"t": 0, "q": "Design ChatGPT.", "w": "I need a chat window, an API, a database and a GPU cluster.", "s": "It has two halves: the product around the conversation, and the service that runs the model. I would spend most time on the first, and treat the model service as a component with known limits, unless you want the opposite. In scope: send, stream, stop, history, several devices. Out of scope: images, tools, payment. Fine?", "n": "The question is huge. Cutting it in the first minute is the most important step."}, {"t": 4, "q": "How large is it?", "w": "Millions of users, so we need sharding everywhere.", "s": "50 million people a day with 8 messages are 400 million messages, 4,600 per second on average, about 11,600 at the peak. A message with its answer is about 3 KB, so 1.2 TB a day. That is a normal size for a database. The GPUs are the real cost: with 750 new tokens to read and 350 to write, I need about 1,770 replicas, 7,000 GPUs. So every percent of cached text matters more than any database choice.", "n": "One comparison shows where the money is. Now a discussion about SQL or NoSQL takes one minute and not ten."}, {"t": 9, "q": "A user sends a message. What happens?", "w": "The message goes to the model, and the answer comes back.", "s": "First I store the message, before anything else, so it is never lost. The app created an id for it, so a second try does not store it twice. Then I build the context: instructions, a summary of the old part, the last messages. The request goes to a replica that already knows this conversation. Tokens go into a buffer, and from there to all devices of the user. At the end, I store the complete answer.", "n": "\"Store first\" and \"an id from the app\" are two small sentences that prevent two common failures."}, {"t": 15, "q": "The conversation has 300 messages. What do you send to the model?", "w": "The last 20 messages.", "s": "Then it forgets that the user is allergic to nuts, from message 5. I keep three parts: a summary of the old messages, the user's important facts, and the last messages as they are. The summary is made rarely, for example at 30,000 tokens, because each change of the beginning destroys the prompt cache. The full history stays in the database, and the user always sees all of it.", "n": "What the user sees and what the model sees are two different things. Many candidates mix them up."}, {"t": 20, "q": "The user starts on the phone, and opens the laptop while the answer is still being written.", "w": "The laptop reloads the page.", "s": "The answer is not connected to the phone. It is written into a buffer with numbers. The laptop asks for the conversation, sees that an answer is running, and reads the buffer from the start. Both devices see the same text. If the user presses stop on the laptop, it stops for both.", "n": "This works for free if the answer belongs to the conversation and not to a connection."}, {"t": 25, "q": "The user presses \"try again\" and then edits an old message. How do you store that?", "w": "I overwrite the old message.", "s": "Then the user cannot go back. I store a tree: each message knows its parent. A second answer is a second child of the same question. An edited message starts a new branch. The conversation remembers which branch is open. The model only gets the path from the root to the open message.", "n": "The tree solves three features with one idea. Without it, each one becomes a special case."}, {"t": 31, "q": "The large model is overloaded. What do users see?", "w": "An error message.", "s": "In this order: free users wait a little longer and get shorter answers. Then easy questions go to the smaller model, and I say so in the window. Then new free conversations are refused with a clear text, but running ones continue. Paying users notice nothing until the last step. All of this is decided before, not in the night.", "n": "\"And I say so in the window\" is honest. Users notice a weaker model anyway."}, {"t": 36, "q": "How do you know that a new model version is better?", "w": "We run benchmarks.", "s": "Benchmarks first, then 1% of the users for a week. I look at how often people ask the same again, press 'try again', stop the answer, or come back the next day. A conversation stays on one version until its end, because people notice a change of character. And one group of users always stays on the old version, so I can compare.", "n": "\"Come back the next day\" is the number that the company really cares about."}, {"t": 41, "q": "A user deletes a conversation. When is it gone?", "w": "I delete the row.", "s": "It disappears from the window at once. Then a job removes it from the database, the search index, the summaries, the memory facts that came from it, and the caches. Backups expire after 30 days. If it was used for training, that is a separate promise, and it must be clear in the settings.", "n": "The list of copies shows experience. The word \"backup\" comes up in every real review."}]</script>

@@ -2,6 +2,12 @@ group: Concepts: how models learn
 title: LoRA and other small additions
 lead: How you can teach a 70-billion-weight model something new by training less than 1% of it, with the calculation, the settings and the limits.
 ---
+<!--use-->
+
+**No case requires this page.** It helps with deeper questions in case [17](#case-posttraining).
+
+<!--/use-->
+
 ## The question behind this page
 You want to adapt an 8B model to your task. Training all weights needs 128 GB and changes everything the model knows. **LoRA** needs a fifth of the memory and leaves the original untouched. It is the method most teams use, so interviewers ask how it works, not only what it is called.
 

@@ -8,7 +8,19 @@ meta: 45-minute design round
 
 **What it really tests.** Can you divide a few seconds between search, reading and writing? And do you know that a source behind a sentence does not mean that the source says it?
 
-**Read these first:** [Chunking and hybrid search](#hybrid-search), [Latency and cost](#latency-cost), [Smaller and faster models](#smaller-faster).
+<!--pre-->
+
+### Before you start: what you need to know
+You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+
+| Topic | What you must know | Used here for |
+|---|---|---|
+| [Chunking, hybrid search and reranking](#hybrid-search) | Cut documents at headings, search by meaning *and* by words, join both lists, then let a slower model (**reranker**) choose the best few. | Choosing the best paragraphs |
+| [Latency and cost](#latency-cost) | The time to the first word and the speed of the text have different causes. Look at **p95** (95 of 100 are faster) and not at the average. Above about 80% use, waiting explodes. | The time budget of 1.5 seconds |
+
+**Helpful for deeper questions, not required:** [Smaller and faster models](#smaller-faster), [Hallucination and uncertainty](#hallucination), [Advanced RAG and its alternatives](#advanced-rag), [Safety and prompt injection](#agent-safety).
+
+<!--/pre-->
 
 @html
 <div id="lvUI"></div>

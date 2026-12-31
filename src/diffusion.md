@@ -2,6 +2,12 @@ group: Concepts: images
 title: Image generation
 lead: How a model draws a picture from noise, what "guidance" and "latent" mean, and why drawing scales so differently from writing.
 ---
+<!--use-->
+
+**No case requires this page.** It is for rounds with questions about models and training.
+
+<!--/use-->
+
 ## The question behind this page
 "Explain diffusion to me" is asked for every role near images and video, and often as a general question for GenAI roles. You do not need the mathematics. You need the idea, the three tricks that made it usable, and what it means for servers.
 

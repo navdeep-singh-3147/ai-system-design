@@ -2,6 +2,12 @@ group: Concepts: how models learn
 title: Reasoning models
 lead: Why thinking longer makes answers better, how models learn to do it, when it is a waste of money, and what you may believe about the thoughts that you see.
 ---
+<!--use-->
+
+**No case requires this page.** It helps with deeper questions in cases [7](#case-coding), [17](#case-posttraining).
+
+<!--/use-->
+
 ## The question behind this page
 The same model gives a wrong answer at once and a right one after 4,000 tokens of thinking. Why does writing help? How is it trained? And if it costs ten times more, for which questions do you pay?
 

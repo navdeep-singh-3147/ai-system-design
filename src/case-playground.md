@@ -8,7 +8,21 @@ meta: 45-minute design round
 
 **What it really tests.** This is a product question. The interviewer wants to see if you ask what users do, design clear data and a clean API, and handle details such as "what exactly did I run last Tuesday?". The model is only a service that you call.
 
-**Read these first:** [Streaming](#streaming), [Context and memory](#agent-memory). The word *case* below means a test input, as on the page [Evaluation](#evaluation).
+<!--pre-->
+
+### Before you start: what you need to know
+You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+
+| Topic | What you must know | Used here for |
+|---|---|---|
+| [Streaming](#streaming) | Tokens go to the user one by one over an open connection. Give each a number and keep them for some minutes, so that a user can come back and continue. | Three answers at the same time |
+| [Evaluation](#evaluation) | Test with real cases, compare two versions case by case, and look at each group. A model can be the judge, if you have tested the judge against people. | Comparing two versions of a prompt |
+
+The word *case* below means a test input.
+
+**Helpful for deeper questions, not required:** [Prompting and in-context learning](#prompting), [How LLMs generate text](#llm-basics), [Releasing and operating](#llmops).
+
+<!--/pre-->
 
 @html
 <div id="lvUI"></div>

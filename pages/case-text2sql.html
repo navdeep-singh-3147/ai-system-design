@@ -5,7 +5,34 @@
 <p>"Our business users cannot write SQL. Design a system where they ask in normal language and get an answer from our data warehouse, with 2,000 tables."</p>
 </blockquote>
 <p><strong>What it really tests.</strong> Do you know that writing SQL is the easy part? The hard parts are finding the right 5 of 2,000 tables, knowing what "revenue" means in this company, and noticing when a query runs well and answers another question.</p>
-<p><strong>Read these first:</strong> <a href="#hybrid-search">Chunking and hybrid search</a>, <a href="#evaluation">Evaluation</a>.</p>
+<!--pre-->
+
+<h3>Before you start: what you need to know</h3>
+<p>You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Topic</th>
+<th>What you must know</th>
+<th>Used here for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#hybrid-search">Chunking, hybrid search and reranking</a></td>
+<td>Cut documents at headings, search by meaning <em>and</em> by words, join both lists, then let a slower model (<strong><button type="button" class="tm" data-n="reranker" data-x="A model that reads the question and one text together and says how well the text answers it.">reranker</button></strong>) choose the best few.</td>
+<td>Finding the right 8 of 2,000 tables</td>
+</tr>
+<tr>
+<td><a href="#evaluation">Evaluation</a></td>
+<td>Test with real cases, compare two versions case by case, and look at each group. A model can be the judge, if you have tested the judge against people.</td>
+<td>Comparing results and not the text of the SQL</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Helpful for deeper questions, not required:</strong> <a href="#prompting">Prompting and in-context learning</a>, <a href="#access-freshness">Permissions and freshness</a>, <a href="#hallucination">Hallucination and uncertainty</a>.</p>
+<!--/pre-->
+
 <div id="lvUI"></div>
 
 <h2>Live interview</h2><p>Try this before you read the page, and again after it. The interviewer speaks, you answer aloud, and only then open the strong answer. The clock starts with your first answer.</p><div class="w"><header>Live interview<small>8 questions, 45 minutes</small></header><div class="wb" id="ivUI"></div></div><script type="application/json" id="ivData">[{"t": 0, "q": "Design a system that answers business questions from our data warehouse.", "w": "We put the tables into the prompt, and the LLM writes the SQL.", "s": "With 2,000 tables, that is 600,000 tokens, so it does not fit well. But the larger problem is another one. What is 'revenue' here? With tax? Minus returns? By the day of the order or of the payment? A new employee would also ask. So before the SQL, I need three things: the right tables, the meaning of the company's words, and the user's rights. Who uses it? ... 5,000 people from sales and finance, about 50,000 questions a day.", "n": "The question about \"revenue\" is the best possible start. It shows where such projects fail."}, {"t": 6, "q": "How good will it be?", "w": "New models reach over 90% on the tests.", "s": "On small, clean test databases, yes. On a newer test with real company databases, the same kind of agent reached about 21%. A question needs five right steps: understand, find tables, join them, filter, calculate. With 90% for each step, only 59% are completely right. So I plan for two things: make each step better, and <em>notice<\/em> when it is wrong.", "n": "The gap between the two tests and the calculation with five steps. Both keep the expectations honest."}, {"t": 13, "q": "How do you find the right tables?", "w": "Embeddings of the table names.", "s": "Names like <code>fct_ord_v2<\/code> say nothing. So each table gets a card: what is in it, one row means what, important columns, with which tables it is joined, and who uses it. Much of this can be made from old queries: 100,000 queries that analysts have written show which tables are really used. Of 2,000, about 300 matter. I search in the cards, take the best 8, and the model chooses.", "n": "Old queries as a source of knowledge is the insight of experienced people. And 2,000 becomes 300."}, {"t": 20, "q": "And the meaning of \"revenue\"?", "w": "It is in the card of the table.", "s": "The most important 50 to 200 numbers of the company are defined once, by the people who own them: revenue is this formula, with these filters, from this table. That is called a semantic layer. If the question is about one of them, the model only chooses: number 'revenue', by city, last month. Code writes the SQL. This cannot be wrong in the formula. Only for the rest, the model writes free SQL, and the answer says so.", "n": "Two ways, one safe and one free, and the user sees which one was used."}, {"t": 27, "q": "The query runs and gives 4.2 crore. How do you know that it is right?", "w": "It ran without an error.", "s": "That says nothing. I check in three steps. Before: does the query only read, are all columns real, how much will it scan? After: is it plausible? No rows, negative revenue, ten times more than last month. The typical mistake is a join that counts orders twice, so I compare: number of orders with and without the join. And for the user, I say in one sentence what I calculated: 'orders paid in November in Mumbai, without tax, returns subtracted'.", "n": "The sentence for the user is the strongest check of all. They know their business."}, {"t": 34, "q": "A sales manager asks for the salaries.", "w": "The prompt says: do not show salaries.", "s": "The query runs with the <em>user's<\/em> own rights in the database, never with an account of the system. Then the database refuses, whatever the model writes. And the cards of tables that they cannot use are not shown to the model. If not, it would say 'I cannot show you the table salaries_2026', and that is already information.", "n": "The database decides, not the prompt. And even the name of a table can be a secret."}, {"t": 39, "q": "Somebody asks: \"Show everything about all customers.\"", "w": "We run it.", "s": "That query reads 40 TB and costs $200. Before each run, the database estimates how much it will read. Under 50 GB it runs, up to 1 TB the user must agree, above that it is refused with a suggestion: 'for which month?'. Also a time limit, and at most 10,000 rows. And our queries run in their own group of machines, so they cannot slow down the reports for the management.", "n": "Three limits and an own area. The suggestion is better than only a \"no\"."}, {"t": 43, "q": "How does it get better over time?", "w": "We fine-tune the model.", "s": "Later, maybe. First: every question where the user corrects something, or an analyst helps, becomes a checked pair of question and SQL. The three most similar pairs go into the prompt for a new question. With 500 good pairs, this helps more than training. And the list of questions that fail shows which definitions are missing. That is work for people, not for the model.", "n": "Examples from the company beat training. And the failures show what the <em>data team<\/em> must do."}]</script>

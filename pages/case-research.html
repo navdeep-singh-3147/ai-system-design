@@ -5,7 +5,35 @@
 <p>"Design a 'deep research' feature: the user asks a complex question, and the system researches for several minutes and writes a report with sources."</p>
 </blockquote>
 <p><strong>What it really tests.</strong> Can you control an agent that has much freedom? When does it stop? How do you use several agents without paying for chaos? And how do you make a long report that is true in each sentence?</p>
-<p><strong>Read these first:</strong> <a href="#agent-loop">Tools and the agent loop</a>, <a href="#agent-memory">Context and memory</a>. The fast version of this product is <a href="#case-search">case 10</a>.</p>
+<!--pre-->
+
+<h3>Before you start: what you need to know</h3>
+<p>You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Topic</th>
+<th>What you must know</th>
+<th>Used here for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#agent-loop">Tools and the agent loop</a></td>
+<td>An agent is a model in a loop: it chooses a tool, a program runs it, the result comes back. With 95% per step, 20 steps work only in 36% of the cases, so it needs checks and limits.</td>
+<td>Leader and helpers</td>
+</tr>
+<tr>
+<td><a href="#agent-memory">Context and memory</a></td>
+<td>The model remembers nothing between calls. You choose each time what it sees: clear old results, write summaries, keep important facts outside.</td>
+<td>400,000 tokens become one table</td>
+</tr>
+</tbody>
+</table>
+<p>The fast version of this product is <a href="#case-search">case 10</a>.</p>
+<p><strong>Helpful for deeper questions, not required:</strong> <a href="#agent-patterns">Agent patterns</a>, <a href="#agent-state">Saving state and recovery</a>, <a href="#hallucination">Hallucination and uncertainty</a>, <a href="#advanced-rag">Advanced RAG and its alternatives</a>.</p>
+<!--/pre-->
+
 <div id="lvUI"></div>
 
 <h2>Live interview</h2><p>Try this before you read the page, and again after it. The interviewer speaks, you answer aloud, and only then open the strong answer. The clock starts with your first answer.</p><div class="w"><header>Live interview<small>8 questions, 45 minutes</small></header><div class="wb" id="ivUI"></div></div><script type="application/json" id="ivData">[{"t": 0, "q": "Design a research agent that writes reports with sources.", "w": "An agent with a search tool, in a loop until it is done.", "s": "What is a typical question? ... 'Should our company in Pune use solar power on the roof? Cost, law, providers.' So there is no single right page. The work has three phases: plan, collect, write. In a free loop, the agent reads what it finds first and forgets the rest. So I give each phase its own form: a list of questions, a table of facts with sources, and a report that may only use this table.", "n": "The table between reading and writing is the center of the design, and it comes in the first minute."}, {"t": 6, "q": "Time and cost?", "w": "It may take as long as it needs.", "s": "Ten minutes at most, or people never come back. Per report: 40 searches, 60 pages. The models read 400,000 tokens and write 15,000. That is 8 cents for tokens and 20 cents for search. With 20,000 reports a day, about $5,700. And at the same time 250 reports are running at the peak. So this is a small system. The quality is the difficulty.", "n": "As in <a href=\"#case-search\">case 10<\/a>, search costs more than tokens. The candidate sees where the difficulty is not."}, {"t": 12, "q": "How does it plan?", "w": "The LLM makes a list of steps.", "s": "Of <em>questions<\/em>, not of steps. For the solar roof: how much power does the company need, what does it cost now, which laws, which support from the state, who builds it, what do others report? Each question gets a sign when it is answered: a number with a source, or 'two independent sources'. I show the plan to the user, who can change it for 30 seconds. Then we start anyway.", "n": "Each question knows when it is finished. That solves the later question, \"when does it stop?\"."}, {"t": 19, "q": "One agent or several?", "w": "Multi-agent, that is modern.", "s": "The questions of the plan are independent, so they can be worked on at the same time. That is the one good reason for several agents. A leader and up to five helpers. Each gets one question, the sign when it is done, and a limit. It gives back only facts with sources, 1,000 tokens and not the 80,000 that it has read. But the writing is done by one, or the report has five styles and says everything three times.", "n": "Several for reading, one for writing. The reason is the work and not fashion."}, {"t": 26, "q": "Two helpers find different prices: 45,000 and 60,000 rupees per kilowatt.", "w": "We take the average.", "s": "No, 52,500 stands in no source. I look at why. One is from 2023, the other from this month. Or one is without the installation. The leader sees both facts next to each other in the table, with date and exact words, and sends one more search: 'does the price contain the installation?'. If it stays open, the report says it: 45,000 to 60,000, depending on the installation.", "n": "The conflict becomes a new question. An average of two sources is an invented number."}, {"t": 32, "q": "When does it stop?", "w": "When it has enough information.", "s": "Three signs. All questions have their sign. Or: the last five searches brought no new fact, so more reading does not help. Or a limit: ten minutes or 400,000 tokens. With the third, the report says what is open: 'I did not find the support for companies in Maharashtra.' This sentence is worth more than a nice guess.", "n": "\"No new facts\" is measurable. And an honest hole in the report."}, {"t": 38, "q": "How do you know that the report is true?", "w": "It has sources.", "s": "A source at a sentence proves nothing. The writer may only use facts from the table, and each has the exact words of the page. After writing, a check goes through each sentence: which fact, and does the quote support it? What is not supported goes out. And numbers are compared by code. For the strong statements in the summary, I want two independent sources.", "n": "Because the table has exact words, the check is cheap. The early decision pays now."}, {"t": 43, "q": "How do you test it?", "w": "We read some reports.", "s": "100 questions with a list of facts that a good report must have, made by experts. A model counts: how many are there, how many sentences are supported, how many sources are good? And once per month, experts compare our report with one made by a person, blind. The most frequent mistake will not be a wrong fact. It will be a missing one.", "n": "\"Missing, not wrong\" is right, and it is why the list from experts is needed."}]</script>

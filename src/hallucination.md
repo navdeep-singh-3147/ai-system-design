@@ -2,6 +2,12 @@ group: Concepts: using models
 title: Hallucination and uncertainty
 lead: Why models invent things with full confidence, how to notice it, and why "just tell it not to" does not work.
 ---
+<!--use-->
+
+**No case requires this page.** It helps with deeper questions in cases [2](#case-rag), [10](#case-search), [15](#case-support), [16](#case-documents), [19](#case-research), [20](#case-text2sql).
+
+<!--/use-->
+
 ## The question behind this page
 A lawyer asks for court decisions. The model gives six, with names, numbers and dates. None of them exists. This has really happened, and it will be asked in every interview: "How do you reduce hallucinations?" A list of tricks is not enough. You must know where they come from, because each source needs another protection.
 

@@ -5,7 +5,40 @@
 <p>"Our support team gets 3 million chats a day. Design an AI agent that solves as many as possible."</p>
 </blockquote>
 <p><strong>What it really tests.</strong> Do you measure the right thing? Can you decide what the agent may do alone? And do you design the moment when it gives the case to a person, which is where most of these projects fail?</p>
-<p><strong>Read these first:</strong> <a href="#agent-loop">Tools and the agent loop</a>, <a href="#hybrid-search">Chunking and hybrid search</a>. The platform under it is <a href="#case-agents">case 8</a>.</p>
+<!--pre-->
+
+<h3>Before you start: what you need to know</h3>
+<p>You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Topic</th>
+<th>What you must know</th>
+<th>Used here for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#agent-loop">Tools and the agent loop</a></td>
+<td>An agent is a model in a loop: it chooses a tool, a program runs it, the result comes back. With 95% per step, 20 steps work only in 36% of the cases, so it needs checks and limits.</td>
+<td>Looking up orders, starting refunds</td>
+</tr>
+<tr>
+<td><a href="#hybrid-search">Chunking, hybrid search and reranking</a></td>
+<td>Cut documents at headings, search by meaning <em>and</em> by words, join both lists, then let a slower model (<strong><button type="button" class="tm" data-n="reranker" data-x="A model that reads the question and one text together and says how well the text answers it.">reranker</button></strong>) choose the best few.</td>
+<td>Questions about products and rules</td>
+</tr>
+<tr>
+<td><a href="#agent-safety">Safety and prompt injection</a></td>
+<td>Text from outside can contain orders for the model (<strong><button type="button" class="tm" data-n="prompt injection" data-x="A text that the model reads, such as a web page or an email, contains hidden instructions, and the model follows them.">prompt injection</button></strong>). No filter stops this surely, so code must limit what the model can do after reading it.</td>
+<td>Customers who try to trick it</td>
+</tr>
+</tbody>
+</table>
+<p>The platform under it is <a href="#case-agents">case 8</a>.</p>
+<p><strong>Helpful for deeper questions, not required:</strong> <a href="#hallucination">Hallucination and uncertainty</a>, <a href="#agent-state">Saving state and recovery</a>, <a href="#evaluation">Evaluation</a>.</p>
+<!--/pre-->
+
 <div id="lvUI"></div>
 
 <h2>Live interview</h2><p>Try this before you read the page, and again after it. The interviewer speaks, you answer aloud, and only then open the strong answer. The clock starts with your first answer.</p><div class="w"><header>Live interview<small>8 questions, 45 minutes</small></header><div class="wb" id="ivUI"></div></div><script type="application/json" id="ivData">[{"t": 0, "q": "Design an AI agent for customer support.", "w": "RAG over the help pages, with a chat window.", "s": "What do customers ask? ... 40% 'where is my order', 25% refunds, 15% questions about products, 20% everything else. So for two thirds, help pages do not help. The customer wants something to <em>happen<\/em>. So this is an agent with tools for orders and refunds, and the help pages are only one tool. And what is success for you: fewer chats for people, or happy customers?", "n": "The real distribution changes the design from search to actions. And the last question decides the metric."}, {"t": 6, "q": "Fewer chats for people. 70% should be done by the AI.", "w": "OK, we measure how many chats end without a person.", "s": "Careful. A chat also ends without a person when the customer gives up. So I measure <em>solved<\/em>: no person, and the customer does not come back with the same problem within 7 days. In my experience, the difference between the two numbers can be 20 points. I would start with 40% solved, and grow by kind of question.", "n": "\"Does not come back within 7 days\" is the detail that makes the number honest."}, {"t": 12, "q": "Follow one refund.", "w": "The LLM decides if the refund is allowed.", "s": "No. The LLM understands the customer: which order, what is wrong. The rule is code: 7 days, amount, how many refunds before. So <code>check_refund<\/code> says yes, no or 'ask a person', with a reason. The LLM only explains the result in friendly words. Then the policy cannot be talked away. A customer can tell the best story in the world, the code does not listen to stories.", "n": "The most important line of this design: language in the model, rules in code."}, {"t": 19, "q": "The customer writes: \"My mother died, I could not send it back in time.\"", "w": "The policy says no.", "s": "This is not a case for the machine. The code says 'too late', but the model has a second task: to notice when a case is special. Death, illness, danger, a lawyer, great anger. Then it goes to a person at once, without a discussion. And the person sees a short summary, so that the customer does not have to tell this again.", "n": "The candidate gives the model a task that code cannot do, and gives people the task that a model should not do."}, {"t": 25, "q": "How does the change to a person work?", "w": "The chat goes into the queue of the team.", "s": "With four things: what does the customer want, what do we know, what was already tried, and what do I suggest. The person can continue in 10 seconds. If they are all busy, the customer hears the real waiting time and can choose: wait, or an answer by email. And the customer can always say 'I want a person', and gets one. Hiding this button is the most hated thing in support.", "n": "The handover is designed as a product and not as an error."}, {"t": 31, "q": "How does the agent know who is writing?", "w": "By the email address.", "s": "An address is not proof. In the app, the customer is logged in, so the session says who it is, and the tools take the customer from the session, never from the text. By email or on the web without a login, the agent can only give general help, or send a code. 'I am Priya, order 20931' must not be enough to see an address.", "n": "This is a classic hole. Social tricks work on models as well as on people."}, {"t": 36, "q": "The agent promises something wrong: \"You get 5,000 rupees back.\"", "w": "We write in the prompt that it must not promise.", "s": "Companies had to pay for what their bot promised, so this is serious. Before an answer goes out, code looks for amounts and dates in it. Each one must come from a tool result in this chat. 5,000 is in no result, so the answer is written again. And what the agent <em>does<\/em> is only what the tools did.", "n": "A check by code for the most expensive kind of mistake. Simple and strong."}, {"t": 41, "q": "How do you begin?", "w": "We switch it on for all.", "s": "First, it writes suggestions for our people, who press send. After four weeks, I know for each kind of question how often they changed something. 'Where is my order' has 2% changes, so this one goes live first. Refunds have 15%, so they wait. Each kind goes live alone, first with 5%.", "n": "The team's daily work becomes the test. Nobody needs to guess what is ready."}]</script>

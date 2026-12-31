@@ -8,7 +8,20 @@ meta: 45-minute design round
 
 **What it really tests.** Security with a clear head: what exactly are you afraid of, and what stops it? And the conflict in the middle: strong walls need time to build, but the user is waiting.
 
-**Read these first:** [Safety and prompt injection](#agent-safety), [Tools and the agent loop](#agent-loop).
+<!--pre-->
+
+### Before you start: what you need to know
+You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+
+| Topic | What you must know | Used here for |
+|---|---|---|
+| [Safety and prompt injection](#agent-safety) | Text from outside can contain orders for the model (**prompt injection**). No filter stops this surely, so code must limit what the model can do after reading it. | Why the code is treated like an attack |
+
+The rest is about virtual machines and limits, and is explained here.
+
+**Helpful for deeper questions, not required:** [Tools and the agent loop](#agent-loop).
+
+<!--/pre-->
 
 Two terms are important here:
 - A **container** is a closed area for a program. All containers on a machine use the same operating system core (the *kernel*).

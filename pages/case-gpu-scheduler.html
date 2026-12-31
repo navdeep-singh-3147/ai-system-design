@@ -5,7 +5,30 @@
 <p>"Our company has several thousand GPUs. Research teams train models, product teams serve them, and others run batch jobs. Everyone says they do not have enough. Design the platform that shares the GPUs."</p>
 </blockquote>
 <p><strong>What it really tests.</strong> Can you keep two things apart? One is the <strong>rules</strong>: who should get a GPU. The other is the <strong>machinery</strong>: how a job is started, stopped and moved. And do you know why GPU jobs are different from ordinary containers?</p>
-<p><strong>Read these first:</strong> <a href="#capacity">GPU and capacity math</a>, <a href="#multi-gpu">Models across many GPUs</a>.</p>
+<!--pre-->
+
+<h3>Before you start: what you need to know</h3>
+<p>You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Topic</th>
+<th>What you must know</th>
+<th>Used here for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#multi-gpu">Models across many GPUs</a></td>
+<td>A model that is too large for one GPU is cut. GPUs that work on one model must talk after each step, so they should be near each other. If one fails, the whole group stops.</td>
+<td>Why a job needs all its GPUs at once, and near each other</td>
+</tr>
+</tbody>
+</table>
+<p>You need no knowledge about language models. It is a design about sharing machines.</p>
+<p><strong>Helpful for deeper questions, not required:</strong> <a href="#capacity">GPU and capacity math</a>, <a href="#training-scale">Training across many GPUs</a>, <a href="#queues-failures">Queues, retries and failures</a>.</p>
+<!--/pre-->
+
 <h3>Why ordinary schedulers struggle here</h3>
 <table class="stack">
 <thead>

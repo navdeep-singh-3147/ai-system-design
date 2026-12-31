@@ -8,7 +8,22 @@ meta: 45-minute design round
 
 **What it really tests.** Do you see that these are three products with different time limits? Do you know how to find the right 3,000 tokens in a repository with 5 million lines? And how do you let an agent run code without risk?
 
-**Read these first:** [Tools and the agent loop](#agent-loop), [Context and memory](#agent-memory), [Safety and prompt injection](#agent-safety).
+<!--pre-->
+
+### Before you start: what you need to know
+You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+
+| Topic | What you must know | Used here for |
+|---|---|---|
+| [Tools and the agent loop](#agent-loop) | An agent is a model in a loop: it chooses a tool, a program runs it, the result comes back. With 95% per step, 20 steps work only in 36% of the cases, so it needs checks and limits. | The agent that changes code |
+| [Context and memory](#agent-memory) | The model remembers nothing between calls. You choose each time what it sees: clear old results, write summaries, keep important facts outside. | Choosing 50,000 tokens out of 60 million |
+| [Safety and prompt injection](#agent-safety) | Text from outside can contain orders for the model (**prompt injection**). No filter stops this surely, so code must limit what the model can do after reading it. | Code and comments from strangers |
+
+Running code safely is [case 12](#case-sandbox).
+
+**Helpful for deeper questions, not required:** [Agent patterns](#agent-patterns), [Reasoning models](#reasoning), [Latency and cost](#latency-cost), [Benchmarks and metrics](#benchmarks).
+
+<!--/pre-->
 
 @html
 <div id="lvUI"></div>

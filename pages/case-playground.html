@@ -5,7 +5,35 @@
 <p>"Design a playground where users can write prompts, run them on different models, compare the results, save them and share them."</p>
 </blockquote>
 <p><strong>What it really tests.</strong> This is a product question. The interviewer wants to see if you ask what users do, design clear data and a clean API, and handle details such as "what exactly did I run last Tuesday?". The model is only a service that you call.</p>
-<p><strong>Read these first:</strong> <a href="#streaming">Streaming</a>, <a href="#agent-memory">Context and memory</a>. The word <em>case</em> below means a test input, as on the page <a href="#evaluation">Evaluation</a>.</p>
+<!--pre-->
+
+<h3>Before you start: what you need to know</h3>
+<p>You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Topic</th>
+<th>What you must know</th>
+<th>Used here for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#streaming">Streaming</a></td>
+<td>Tokens go to the user one by one over an open connection. Give each a number and keep them for some minutes, so that a user can come back and continue.</td>
+<td>Three answers at the same time</td>
+</tr>
+<tr>
+<td><a href="#evaluation">Evaluation</a></td>
+<td>Test with real cases, compare two versions case by case, and look at each group. A model can be the judge, if you have tested the judge against people.</td>
+<td>Comparing two versions of a prompt</td>
+</tr>
+</tbody>
+</table>
+<p>The word <em>case</em> below means a test input.</p>
+<p><strong>Helpful for deeper questions, not required:</strong> <a href="#prompting">Prompting and in-context learning</a>, <a href="#llm-basics">How LLMs generate text</a>, <a href="#llmops">Releasing and operating</a>.</p>
+<!--/pre-->
+
 <div id="lvUI"></div>
 
 <h2>Live interview</h2><p>Try this before you read the page, and again after it. The interviewer speaks, you answer aloud, and only then open the strong answer. The clock starts with your first answer.</p><div class="w"><header>Live interview<small>8 questions, 45 minutes</small></header><div class="wb" id="ivUI"></div></div><script type="application/json" id="ivData">[{"t": 0, "q": "Design a prompt playground.", "w": "A text box, a send button, and we call the model.", "s": "Who is it for? ... Developers who want to use the prompt in their product later. Then the real product is not the text box. It is the way from a first idea to a prompt that runs in production: try, compare, save, share, use by API. So a prompt is a thing with versions, like code, and each run must be repeatable.", "n": "The candidate found the real product with one question. Everything later follows from \"like code\"."}, {"t": 5, "q": "How large?", "w": "Millions of users, so we need sharding.", "s": "100,000 people a day with 20 runs are 2 million runs, 23 per second, about 70 at the peak. Many compare two or three models, so 150 model calls per second. A run is about 10 KB of text, so 20 GB a day, 7 TB a year. One normal database for prompts, and cheap storage for the texts of old runs. This is not a large system. So I spend my time on the data model and on the user's experience.", "n": "A strong candidate also says when something is small."}, {"t": 10, "q": "Show me the data model.", "w": "A table 'prompts' with id, text and user.", "s": "Three things. A <em>prompt<\/em> has a name and an owner. A <em>version<\/em> belongs to a prompt and never changes: text, variables, model, settings. A <em>run<\/em> belongs to a version and stores the exact input, the answer, tokens, time and cost. If you press save, a new version appears. If you run without saving, there is a hidden draft version. So for every answer, I can show exactly what made it.", "n": "The hidden draft version is the detail that shows experience: people run 30 times before they save once."}, {"t": 17, "q": "The user compares three models side by side. What happens?", "w": "The browser calls three APIs.", "s": "Then our keys would be in the browser. No. The browser sends one request: this version, these inputs, three models. The server creates three runs and starts three model calls. All three streams come back on one connection, each piece marked with its run. If one model fails, the two others continue, and the failed one shows a button 'try again'.", "n": "Keys, one connection, partial failure. Three good points in a short answer."}, {"t": 23, "q": "Same prompt, same model, same settings. Yesterday it was good, today it is different. The user is angry.", "w": "Models are random.", "s": "There are three possible reasons, and the page should show which one it is. One: chance. With temperature above 0, answers differ, and even at 0 small differences remain, because of how batches are calculated. Two: the model name 'medium' points to a new version. So we store the exact version and show 'the model was updated on Monday'. Three: a file or a variable has changed. We store a copy of every input. And there is a button 'run ten times' that shows how stable the prompt is.", "n": "The candidate turns an angry user into a feature."}, {"t": 30, "q": "A user shares a prompt by link.", "w": "We create a public URL.", "s": "First question: what is in it? A prompt often contains a real email or a customer's name in the inputs. So sharing asks: only the prompt, or also the runs? The default is only the prompt. The link shows one fixed version. And the reader runs it on their own account, so that a link on a popular page does not cost the owner $5,000.", "n": "\"Who pays for the run?\" is a question that most candidates forget."}, {"t": 35, "q": "How does the prompt get into production?", "w": "They copy the text into their code.", "s": "Many will. We offer a better way: the code calls a name, 'refund-answer, label production'. The label points to version 14. To release version 15, they move the label, and to go back, they move it back. The code keeps a copy in memory, so if our service is down, their product still works with the last version.", "n": "The playground must never be able to stop somebody's product. The candidate said it without being asked."}, {"t": 40, "q": "How do people find out if version 15 is really better?", "w": "They try some examples.", "s": "They save inputs as cases, up to a few hundred. One click runs 14 and 15 on all of them, and shows won and lost. That is a small version of the evaluation platform. For the start, I would build only this: a table with inputs, two columns with answers, and a thumb up or down.", "n": "The candidate knows the big solution and proposes the small one."}]</script>

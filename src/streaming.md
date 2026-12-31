@@ -2,6 +2,12 @@ group: Concepts: serving
 title: Streaming
 lead: Sending an answer while it is being written, and what happens when the line breaks in the middle.
 ---
+<!--use-->
+
+**Used in cases [3](#case-chat), [5](#case-playground).** Also helpful for [1](#case-inference). Each of these cases has a short version of what you need, so this page is optional for them.
+
+<!--/use-->
+
 ## The question behind this page
 An answer with 300 tokens takes about 11 seconds when the system is busy. Nobody wants to look at an empty screen for so long. So we send each word as soon as it is written. But now the connection must stay open for the whole time, and that brings new problems.
 

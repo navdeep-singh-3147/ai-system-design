@@ -2,6 +2,12 @@ group: Concepts: retrieval
 title: Permissions and freshness
 lead: How to make sure that nobody sees a document they may not open, and that an answer never comes from yesterday's version.
 ---
+<!--use-->
+
+**Used in case [2](#case-rag).** Also helpful for [20](#case-text2sql). This case has a short version of what you need, so this page is optional for it.
+
+<!--/use-->
+
 ## The question behind this page
 The assistant can read all company documents. An intern asks: "What is the salary of the head of sales?" Somewhere, there is a file with the answer. The assistant must not only refuse. It must not even *find* the file. And if somebody loses access at 10:00, what may happen at 10:01?
 

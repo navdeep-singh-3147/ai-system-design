@@ -8,7 +8,19 @@ meta: 45-minute design round
 
 **What it really tests.** Do you know that writing SQL is the easy part? The hard parts are finding the right 5 of 2,000 tables, knowing what "revenue" means in this company, and noticing when a query runs well and answers another question.
 
-**Read these first:** [Chunking and hybrid search](#hybrid-search), [Evaluation](#evaluation).
+<!--pre-->
+
+### Before you start: what you need to know
+You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+
+| Topic | What you must know | Used here for |
+|---|---|---|
+| [Chunking, hybrid search and reranking](#hybrid-search) | Cut documents at headings, search by meaning *and* by words, join both lists, then let a slower model (**reranker**) choose the best few. | Finding the right 8 of 2,000 tables |
+| [Evaluation](#evaluation) | Test with real cases, compare two versions case by case, and look at each group. A model can be the judge, if you have tested the judge against people. | Comparing results and not the text of the SQL |
+
+**Helpful for deeper questions, not required:** [Prompting and in-context learning](#prompting), [Permissions and freshness](#access-freshness), [Hallucination and uncertainty](#hallucination).
+
+<!--/pre-->
 
 @html
 <div id="lvUI"></div>

@@ -5,7 +5,35 @@
 <p>"Design the public API of an LLM company: keys, limits, fair use, billing. 10,000 requests per second at the peak."</p>
 </blockquote>
 <p><strong>What it really tests.</strong> The model servers exist already. The question is about everything around them: who may enter, how much, in which order, and how you count it exactly. It is close to classic system design, with one difficult addition: you do not know the size of a request before it is finished.</p>
-<p><strong>Read these first:</strong> <a href="#limits-tenancy">Rate limits and many customers</a>, <a href="#latency-cost">Latency and cost</a>. The inside of the model servers is <a href="#case-inference">case 1</a>.</p>
+<!--pre-->
+
+<h3>Before you start: what you need to know</h3>
+<p>You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Topic</th>
+<th>What you must know</th>
+<th>Used here for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#limits-tenancy">Rate limits and many customers</a></td>
+<td>Limit customers by tokens. Reserve before the answer and correct after it. If many wait, take the next one from the customer who has received the least.</td>
+<td>Limits, fair queue and bill</td>
+</tr>
+<tr>
+<td><a href="#queues-failures">Queues, retries and failures</a></td>
+<td>A queue takes a short peak, but not too much work for hours. Try again only a few times, with a random pause, and only if doing it twice is harmless.</td>
+<td>Full systems and failing parts</td>
+</tr>
+</tbody>
+</table>
+<p>The inside of the model servers is <a href="#case-inference">case 1</a>.</p>
+<p><strong>Helpful for deeper questions, not required:</strong> <a href="#latency-cost">Latency and cost</a>, <a href="#capacity">GPU and capacity math</a>, <a href="#observability">Observability</a>.</p>
+<!--/pre-->
+
 <div id="lvUI"></div>
 
 <h2>Live interview</h2><p>Try this before you read the page, and again after it. The interviewer speaks, you answer aloud, and only then open the strong answer. The clock starts with your first answer.</p><div class="w"><header>Live interview<small>8 questions, 45 minutes</small></header><div class="wb" id="ivUI"></div></div><script type="application/json" id="ivData">[{"t": 0, "q": "Design a multi-tenant LLM API.", "w": "An API gateway with rate limiting, and then the model.", "s": "What makes this different from a normal API? A normal request costs about the same each time. Here, one can be a thousand times larger than another, and I only know the size of the answer at the end. So limits must count tokens and not requests, and I must reserve before and correct after. That idea is in the limits, in the queue and in the bill.", "n": "One property of the problem, and three places where it matters. That is a strong opening."}, {"t": 5, "q": "Numbers.", "w": "10,000 requests per second.", "s": "10,000 per second with 1,500 tokens in and 300 out are 15 million tokens per second to read and 3 million to write. That is about 1,850 replicas, 7,400 GPUs, and 111,000 open streams. 864 million rows for the bills on a day that is always full, in reality perhaps 400 million. And money: at a price of twice our cost, one second is worth about $10. So a mistake of 1% in counting is about $4,000 a day.", "n": "Putting a price on a counting mistake makes the billing part important."}, {"t": 11, "q": "A customer has a limit of 1 million tokens per minute. How do you check it?", "w": "A counter in Redis.", "s": "A request comes with 1,500 tokens and max_tokens 4,000. I reserve 1,500 plus what this customer <em>normally<\/em> gets, say 400, not the 4,000. At the end I correct: it was 280, so 120 go back. The counters are in Redis, divided by customer. The gateway asks for a small package, for example 2% of the limit, and counts locally. So not every request needs Redis.", "n": "Reserving the maximum would block customers that use a third of their limit. A very typical mistake."}, {"t": 18, "q": "Redis is down.", "w": "We reject the requests.", "s": "Then all customers are down, because of a counter. I let requests in, with a simple local limit in each gateway: the customer's limit divided by the number of gateways, times two. For some minutes, somebody may use a little too much. That costs us some dollars. A closed API costs us customers. For the bill, nothing is lost, because it comes from another place.", "n": "Compare the damage of both ways, then choose. The last sentence is important: limits and bills are separate systems."}, {"t": 23, "q": "Two customers are both under their limits. But together, all customers want more than we have.", "w": "We add GPUs.", "s": "New GPUs need minutes at best. The sum of all sold limits is always more than our capacity, like in an airplane. So I need a fair queue: each customer has their own row, and we take from the row that has received the least, by weight. A customer with 5,000 waiting requests waits longer, and one with a single request goes through at once. And customers with a contract for reserved capacity have their own share, always.", "n": "\"The sum of the limits is more than the capacity\" is a fact that few say aloud."}, {"t": 30, "q": "How do you make the bill right?", "w": "We save the tokens in the database.", "s": "The model server writes one event at the end of each request: id, customer, model, tokens in, tokens from the cache, tokens out. First to its local disk, then to a log like Kafka. The billing job counts each id only once. And every hour, a second way compares: tokens by the model servers against tokens in the bills. If the difference is over 0.1%, somebody is called.", "n": "Once per id, and a second way to count. Money always needs two ways."}, {"t": 36, "q": "The connection breaks in the middle of an answer. Does the customer pay?", "w": "No, they did not get the complete answer.", "s": "Our rule: they pay for the tokens that were made until the stop. If <em>they<\/em> closed the connection, that is clear. If <em>we<\/em> failed, they pay nothing, and the event gets the mark 'our fault'. The rule must be written in the documentation. And when a customer leaves, we stop the model at once, so there are few tokens to argue about.", "n": "The candidate turns a technical question into a clear product rule."}, {"t": 40, "q": "Someone stole a customer's key and spends $10,000 in one night.", "w": "The customer must keep it safe.", "s": "That is true, but we both lose. Keys have limits: per key, per day, and which models. We search public code for our key format and block found keys. And a sudden change, ten times the normal use from a new country, sends a message and slows down this key. After that, support can also decide about the money.", "n": "Three protections, and a human end. Good."}]</script>

@@ -2,6 +2,12 @@ group: Concepts: foundations
 title: How LLMs generate text
 lead: How a model reads your question and writes an answer, word by word. Once you have seen this, everything else on the site makes sense.
 ---
+<!--use-->
+
+**Used in case [1](#case-inference).** Also helpful for [3](#case-chat), [5](#case-playground). This case has a short version of what you need, so this page is optional for it.
+
+<!--/use-->
+
 ## The question behind this page
 A normal web request is quick, and each one costs about the same. A request to a language model is different. It can take a fifth of a second or a full minute, and nobody knows which one when it arrives. To build a good system for this, you first need to know what the machine does in that time.
 

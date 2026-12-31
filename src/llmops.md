@@ -2,6 +2,12 @@ group: Concepts: systems
 title: Releasing and operating
 lead: From "it works on my laptop" to a system that a team can change every day without fear: versions, tests in the pipeline, careful releases, drift, and the day your provider removes the model.
 ---
+<!--use-->
+
+**No case requires this page.** It helps with deeper questions in cases [3](#case-chat), [5](#case-playground), [9](#case-evalplatform).
+
+<!--/use-->
+
 ## The question behind this page
 "How do you deploy an LLM application?" Many candidates talk about Docker and Kubernetes. That is only half. In normal software, the same code gives the same result. Here, the behavior also depends on the prompt, the model, the documents and the settings. Each of them can change the result without any change in the code.
 

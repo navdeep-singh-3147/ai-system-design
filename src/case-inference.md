@@ -12,7 +12,21 @@ A second version is just as common:
 
 **What it really tests.** The second version contains no AI at all. It tests three things: queues, many things happening at once, and what you do when something fails. The first adds what is special about LLMs: nobody knows how long a request will take, and each one holds gigabytes of memory. Good answers solve the simple version first and then say what changes.
 
-**Read these first:** [How LLMs generate text](#llm-basics), [GPU and capacity math](#capacity), [KV cache and batching](#kv-batching), [Prompt caching](#prompt-caching), [Smaller and faster models](#smaller-faster).
+<!--pre-->
+
+### Before you start: what you need to know
+You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+
+| Topic | What you must know | Used here for |
+|---|---|---|
+| [How LLMs generate text](#llm-basics) | A model reads the whole prompt at once (**prefill**), then writes one token at a time (**decode**). Its notes about the text so far are the **KV cache**. Nobody knows before how long an answer will be. | Everything in the design |
+| [GPU and capacity math](#capacity) | Count tokens and not requests. Our example copy of a 70B model (a **replica**, 4 GPUs) reads 22,600 tokens a second and writes 4,770. Plan with 70% use. | The number of GPUs |
+| [KV cache and batching](#kv-batching) | Many users share a GPU and join or leave after each token. Two things limit how many: the memory for their KV cache, and the time that each step may take. | What is in the batch |
+| [Prompt caching](#prompt-caching) | If two prompts have exactly the same *beginning*, that part is not calculated again. So fixed text stands first, and one changed letter at the start destroys the gain. | Which replica gets a request |
+
+**Helpful for deeper questions, not required:** [Latency and cost](#latency-cost), [Smaller and faster models](#smaller-faster), [Streaming](#streaming), [Models across many GPUs](#multi-gpu).
+
+<!--/pre-->
 
 @html
 <div id="lvUI"></div>

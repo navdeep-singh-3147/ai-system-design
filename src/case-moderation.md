@@ -8,7 +8,18 @@ meta: 45-minute design round
 
 **What it really tests.** Do you understand what "rare" does to the numbers? Can you use a cheap check for everything and an expensive one for few? And do you see that this is about people: those who are protected, those who are wrongly blocked, and those who must look at bad content all day?
 
-**Read these first:** [Evaluation](#evaluation), [Safety and prompt injection](#agent-safety).
+<!--pre-->
+
+### Before you start: what you need to know
+You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+
+| Topic | What you must know | Used here for |
+|---|---|---|
+| [Evaluation](#evaluation) | Test with real cases, compare two versions case by case, and look at each group. A model can be the judge, if you have tested the judge against people. | Choosing limits, testing with people |
+
+**Helpful for deeper questions, not required:** [Machine learning basics for AI interviews](#ml-basics), [Alignment and red teaming](#alignment), [Safety and prompt injection](#agent-safety).
+
+<!--/pre-->
 
 Two numbers appear again and again here:
 - **Recall:** how many of the harmful messages do we find?

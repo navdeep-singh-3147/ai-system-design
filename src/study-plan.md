@@ -10,6 +10,22 @@ lead: Ten weeks for the design round, then three weeks for models, training and 
 4. **"Everything"** comes when the rest is easy.
 @end
 
+## Only the cases: two weeks
+If you do not want to read concept pages, use this plan. It takes about 90 minutes a day. Everything that you need stands in the first section of each case, see [Which concepts does a case need?](#concept-map)
+
+| Day | Do this |
+|---|---|
+| 1 | [How to answer in 45 minutes](#answer-method), then "Everything you must know, on one page" in the [map](#concept-map) |
+| 2 and 3 | [Case 1](#case-inference): live interview, then the page, then its design review |
+| 4 | [Case 2](#case-rag) |
+| 5 | [Case 3](#case-chat) |
+| 6 | [Case 4](#case-gpu-scheduler) |
+| 7 | [Case 6](#case-weights), then case 1 with a timer |
+| 8 to 12 | One case each day, from the table "Which cases first?" below |
+| 13 and 14 | Two full rounds a day, on cases that somebody else chooses |
+
+The longer plan below begins with the concepts.
+
 ## Weeks 1 and 2: concepts
 | Day | Read | Then do this |
 |---|---|---|

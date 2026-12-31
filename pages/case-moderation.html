@@ -5,7 +5,29 @@
 <p>"Design a system that detects harmful content in our app: messages between users, and also what goes into and comes out of our LLM."</p>
 </blockquote>
 <p><strong>What it really tests.</strong> Do you understand what "rare" does to the numbers? Can you use a cheap check for everything and an expensive one for few? And do you see that this is about people: those who are protected, those who are wrongly blocked, and those who must look at bad content all day?</p>
-<p><strong>Read these first:</strong> <a href="#evaluation">Evaluation</a>, <a href="#agent-safety">Safety and prompt injection</a>.</p>
+<!--pre-->
+
+<h3>Before you start: what you need to know</h3>
+<p>You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Topic</th>
+<th>What you must know</th>
+<th>Used here for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#evaluation">Evaluation</a></td>
+<td>Test with real cases, compare two versions case by case, and look at each group. A model can be the judge, if you have tested the judge against people.</td>
+<td>Choosing limits, testing with people</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Helpful for deeper questions, not required:</strong> <a href="#ml-basics">Machine learning basics for AI interviews</a>, <a href="#alignment">Alignment and red teaming</a>, <a href="#agent-safety">Safety and prompt injection</a>.</p>
+<!--/pre-->
+
 <p>Two numbers appear again and again here:
 - <strong><button type="button" class="tm" data-n="recall" data-x="Of everything that should be found, the share that is found.">Recall</button>:</strong> how many of the harmful messages do we find?
 - <strong>Precision:</strong> when we say "harmful", how often is it true?</p>

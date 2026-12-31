@@ -12,7 +12,20 @@ Often it is asked in a shorter form:
 
 **What it really tests.** Four things. Do you see that the model is the easy part, and that *finding* the right text is the hard one? Do you treat permissions as part of the search and not as a sentence in the prompt? Do you know how to measure if an answer is right? And do you notice that this is not a problem of large traffic?
 
-**Read these first:** [Embeddings and vector search](#vector-search), [Chunking, hybrid search and reranking](#hybrid-search), [Permissions and freshness](#access-freshness).
+<!--pre-->
+
+### Before you start: what you need to know
+You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+
+| Topic | What you must know | Used here for |
+|---|---|---|
+| [Embeddings and vector search](#vector-search) | An **embedding** is a list of numbers for a text. Similar meanings lie near each other, so a question finds texts with other words. The search is fast and nearly exact. | The first search |
+| [Chunking, hybrid search and reranking](#hybrid-search) | Cut documents at headings, search by meaning *and* by words, join both lists, then let a slower model (**reranker**) choose the best few. | Finding the right text |
+| [Permissions and freshness](#access-freshness) | Filter by the user's groups inside the search, and ask the source again before showing a text. The model must never see what the user may not see. | The hardest part of this case |
+
+**Helpful for deeper questions, not required:** [Advanced RAG and its alternatives](#advanced-rag), [Hallucination and uncertainty](#hallucination), [Training embedding models](#embedding-training), [Evaluation](#evaluation).
+
+<!--/pre-->
 
 @html
 <div id="lvUI"></div>

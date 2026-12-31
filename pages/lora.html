@@ -1,4 +1,9 @@
 <header class="ph"><div class="eb">Concepts: how models learn</div><h1>LoRA and other small additions</h1><p class="lead">How you can teach a 70-billion-weight model something new by training less than 1% of it, with the calculation, the settings and the limits.</p><div class="meta"></div></header>
+<!--use-->
+
+<p><strong>No case requires this page.</strong> It helps with deeper questions in case <a href="#case-posttraining">17</a>.</p>
+<!--/use-->
+
 <h2>The question behind this page</h2>
 <p>You want to adapt an 8B model to your task. Training all weights needs 128 GB and changes everything the model knows. <strong><button type="button" class="tm" data-n="LoRA" data-x="A small set of extra weights that changes a model&#x27;s behaviour. Many of them can share one base model.">LoRA</button></strong> needs a fifth of the memory and leaves the original untouched. It is the method most teams use, so interviewers ask how it works, not only what it is called.</p>
 <p>When you should train at all is on <a href="#fine-tuning">Fine-tuning</a>.</p>

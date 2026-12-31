@@ -2,6 +2,12 @@ group: Concepts: foundations
 title: Latency and cost
 lead: What people feel when they wait, what an answer costs, and what to change first.
 ---
+<!--use-->
+
+**Used in case [10](#case-search).** Also helpful for [1](#case-inference), [7](#case-coding), [11](#case-api). This case has a short version of what you need, so this page is optional for it.
+
+<!--/use-->
+
 ## Two times, not one {must}
 When an answer appears word by word, the user starts to read at the first word. So the total time does not tell you much. You need two times.
 

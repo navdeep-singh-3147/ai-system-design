@@ -2,6 +2,12 @@ group: Concepts: images
 title: Vision-language models
 lead: How a model that only knows tokens can look at a picture, why it misreads small numbers, and what CLIP, ViT and "patches" mean.
 ---
+<!--use-->
+
+**No case requires this page.** It helps with deeper questions in cases [13](#case-multimodal), [16](#case-documents).
+
+<!--/use-->
+
 ## The question behind this page
 You send a photo of a bill, and the model answers: "The total is 1,284 rupees." How did pixels become language? And why does the same model say that there are five people in a photo with seven? The answer explains most limits of these systems.
 

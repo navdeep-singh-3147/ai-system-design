@@ -8,7 +8,18 @@ meta: 45-minute design round, mostly at AI labs
 
 **What it really tests.** Can you divide the work so that each part of the network does what it is good at? And do you design for failure as the normal state? The mathematics of learning is only a small part. This is a question about a large machine that must not stand still.
 
-**Read this first:** [Training across many GPUs](#training-scale). It explains copies, gradients, ZeRO and saves. This page uses all of them for one design.
+<!--pre-->
+
+### Before you start: what you need to know
+You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+
+| Topic | What you must know | Used here for |
+|---|---|---|
+| [Training across many GPUs](#training-scale) | Many copies of a model read different text and exchange what they learned after each step. All wait for the slowest. Something breaks every few hours, so the state is saved all the time. | Copies, exchange, saves: used for one design |
+
+**Helpful for deeper questions, not required:** [How a network learns](#how-learn), [Pretraining, data and scaling laws](#pretraining), [Models across many GPUs](#multi-gpu), [Debugging a training run](#ml-debugging).
+
+<!--/pre-->
 
 @html
 <div id="lvUI"></div>

@@ -2,6 +2,12 @@ group: Concepts: retrieval
 title: Embeddings and vector search
 lead: How a computer finds a text that means the same but uses other words, and how it does this in 60 million texts in a few milliseconds.
 ---
+<!--use-->
+
+**Used in case [2](#case-rag).** This case has a short version of what you need, so this page is optional for it.
+
+<!--/use-->
+
 ## The question behind this page
 An employee asks: "Can I work from another country?" The right page has the title "Remote work abroad policy". The two texts share almost no words. A normal word search finds nothing useful. How can we find texts by their *meaning*? And how can we do it for a whole company, for thousands of people?
 

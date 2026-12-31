@@ -8,7 +8,22 @@ meta: 45-minute design round
 
 **What it really tests.** Do you measure the right thing? Can you decide what the agent may do alone? And do you design the moment when it gives the case to a person, which is where most of these projects fail?
 
-**Read these first:** [Tools and the agent loop](#agent-loop), [Chunking and hybrid search](#hybrid-search). The platform under it is [case 8](#case-agents).
+<!--pre-->
+
+### Before you start: what you need to know
+You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+
+| Topic | What you must know | Used here for |
+|---|---|---|
+| [Tools and the agent loop](#agent-loop) | An agent is a model in a loop: it chooses a tool, a program runs it, the result comes back. With 95% per step, 20 steps work only in 36% of the cases, so it needs checks and limits. | Looking up orders, starting refunds |
+| [Chunking, hybrid search and reranking](#hybrid-search) | Cut documents at headings, search by meaning *and* by words, join both lists, then let a slower model (**reranker**) choose the best few. | Questions about products and rules |
+| [Safety and prompt injection](#agent-safety) | Text from outside can contain orders for the model (**prompt injection**). No filter stops this surely, so code must limit what the model can do after reading it. | Customers who try to trick it |
+
+The platform under it is [case 8](#case-agents).
+
+**Helpful for deeper questions, not required:** [Hallucination and uncertainty](#hallucination), [Saving state and recovery](#agent-state), [Evaluation](#evaluation).
+
+<!--/pre-->
 
 @html
 <div id="lvUI"></div>

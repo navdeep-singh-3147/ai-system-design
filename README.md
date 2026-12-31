@@ -49,6 +49,7 @@ Every case has a live interview with weak and strong answers, a clickable archit
 
 ## Where to start
 
+- **Only the cases:** open any of them. Each begins with a short table of what you need to know. The page "Which concepts does a case need?" shows the complete map. Concept pages are optional.
 - **New to LLM serving:** How LLMs generate text, then GPU and capacity math.
 - **Interview soon:** How to answer in 45 minutes, then case 1.
 - **Time for all of it:** the study plan.

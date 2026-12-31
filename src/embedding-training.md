@@ -2,6 +2,12 @@ group: Concepts: retrieval
 title: Training embedding models
 lead: How a model learns that two sentences mean the same, why the difficult wrong examples matter most, and how to adapt an embedding model or a reranker to your own documents.
 ---
+<!--use-->
+
+**No case requires this page.** It helps with deeper questions in case [2](#case-rag).
+
+<!--/use-->
+
 ## The question behind this page
 Your search finds "delivery is late" for the question "Where is my parcel?". But it does not know that in your company "RTO" means "returned to origin". The embedding model has never seen your words. Can you teach it? This is one of the most useful trainings for a company, and one of the cheapest.
 

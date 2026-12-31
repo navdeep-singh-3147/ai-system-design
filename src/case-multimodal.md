@@ -8,7 +8,21 @@ meta: 45-minute design round
 
 **What it really tests.** Do you know what a picture is for a model, and what it costs? Can you decide between "read the text out" and "show the page as a picture"? And do you treat a file from a stranger as a danger?
 
-**Read these first:** [GPU and capacity math](#capacity), [Prompt caching](#prompt-caching). The normal chat part is [case 3](#case-chat). This page is only about files and images.
+<!--pre-->
+
+### Before you start: what you need to know
+You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+
+| Topic | What you must know | Used here for |
+|---|---|---|
+| [GPU and capacity math](#capacity) | Count tokens and not requests. Our example copy of a 70B model (a **replica**, 4 GPUs) reads 22,600 tokens a second and writes 4,770. Plan with 70% use. | What a picture costs |
+| [Prompt caching](#prompt-caching) | If two prompts have exactly the same *beginning*, that part is not calculated again. So fixed text stands first, and one changed letter at the start destroys the gain. | The second question about the same file |
+
+The normal chat part is [case 3](#case-chat). This page is only about files and images.
+
+**Helpful for deeper questions, not required:** [Vision-language models](#vision), [Chunking, hybrid search and reranking](#hybrid-search), [Safety and prompt injection](#agent-safety).
+
+<!--/pre-->
 
 @html
 <div id="lvUI"></div>

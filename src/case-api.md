@@ -8,7 +8,21 @@ meta: 45-minute design round
 
 **What it really tests.** The model servers exist already. The question is about everything around them: who may enter, how much, in which order, and how you count it exactly. It is close to classic system design, with one difficult addition: you do not know the size of a request before it is finished.
 
-**Read these first:** [Rate limits and many customers](#limits-tenancy), [Latency and cost](#latency-cost). The inside of the model servers is [case 1](#case-inference).
+<!--pre-->
+
+### Before you start: what you need to know
+You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+
+| Topic | What you must know | Used here for |
+|---|---|---|
+| [Rate limits and many customers](#limits-tenancy) | Limit customers by tokens. Reserve before the answer and correct after it. If many wait, take the next one from the customer who has received the least. | Limits, fair queue and bill |
+| [Queues, retries and failures](#queues-failures) | A queue takes a short peak, but not too much work for hours. Try again only a few times, with a random pause, and only if doing it twice is harmless. | Full systems and failing parts |
+
+The inside of the model servers is [case 1](#case-inference).
+
+**Helpful for deeper questions, not required:** [Latency and cost](#latency-cost), [GPU and capacity math](#capacity), [Observability](#observability).
+
+<!--/pre-->
 
 @html
 <div id="lvUI"></div>

@@ -12,7 +12,14 @@ A smaller version asks for one machine:
 
 **What it really tests.** Three things. Do you first work out the best possible time, the **lower bound**, before you design? Do you see that the servers can help each other? And do you also think about correct files and a safe release, not only about speed?
 
-**Read these first:** [GPU and capacity math](#capacity). The rest is explained here.
+<!--pre-->
+
+### Before you start: what you need to know
+You need no concept page. It is a design about moving a large file, and everything else is explained here.
+
+**Helpful for deeper questions, not required:** [GPU and capacity math](#capacity), [Queues, retries and failures](#queues-failures).
+
+<!--/pre-->
 
 @html
 <div id="lvUI"></div>
