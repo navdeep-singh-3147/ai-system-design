@@ -1,26 +1,92 @@
-import torch,math,time,torch.nn as nn,torch.nn.functional as F
-torch.manual_seed(0)
-# 1 residual vs none, depth 30: gradient at first layer
-def net(depth,res,norm,d=64):
-    L=nn.ModuleList([nn.Sequential(nn.Linear(d,4*d),nn.GELU(),nn.Linear(4*d,d)) for _ in range(depth)]);N=nn.ModuleList([nn.LayerNorm(d) if norm else nn.Identity() for _ in range(depth)])
-    def f(x):
-        for l,n in zip(L,N): x=x+l(n(x)) if res else l(n(x))
-        return x
-    return L,f
-for depth in(4,12,30):
-    for res,norm in((0,0),(1,0),(1,1)):
-        torch.manual_seed(0);L,f=net(depth,res,norm);x=torch.randn(64,64);y=f(x);(y**2).mean().backward()
-        g=[l[0].weight.grad.norm().item() for l in L];print('depth',depth,'res',res,'norm',norm,'first %.2e last %.2e out %.2e'%(g[0],g[-1],y.std().item()))
-# 2 attention vs ffn cost crossover
-d=4096;ff=14336
-for n in(1000,4000,16000,64000,128000):
-    att=2*n*n*2*d/2*1  # QK^T + weights*V, causal half: 2*n^2*d mults/adds
-    proj=2*n*(d*d+2*d*(d//4)+d*d)
-    ffn=2*n*3*d*ff
-    print(n,'pair %.2e proj %.2e ffn %.2e share pair %.2f'%(att,proj,ffn,att/(att+proj+ffn)))
-# 3 rope: similarity of position p with 0 per clock
-base=1e4;dim=128
-inv=1/base**(torch.arange(0,dim,2)/dim);print('periods',[round(2*math.pi/inv[i].item()) for i in(0,8,16,32,48,63)])
-def sim(delta):return torch.cos(delta*inv).mean().item()
-print([(k,round(sim(k),3)) for k in(0,1,2,5,20,100,1000,8000,32000)])
-# 4 lora svd: delta W of a fine-tune on small net
+"""Three small calculations about the inside of a transformer.
+
+Pages:     The transformer, step by step; Positions and long context
+Run:       python3 transformer_signal_and_cost.py    (a few seconds)
+
+    1. Why do blocks ADD their result to the input (residual connection)?
+    2. Which part of a block costs the most, for short and for long texts?
+    3. How fast do the clocks of RoPE turn, and what do two positions look like to each other?
+"""
+
+import math
+
+import torch
+import torch.nn as nn
+
+# --- 1. Learning signal at the first block -------------------------------------------------------
+#
+# Learning goes backwards: from the error at the end to the first block. Each block multiplies
+# the signal. Example: if each block keeps 10%, then after 12 blocks 0.1^12 is left: nothing.
+# With adding (y = x + block(x)), there is always a direct way back, and the signal survives.
+
+
+def signal_at_first_block(blocks, add_input, normalize, width=64):
+    """Build a network with random weights. Return the size of the gradient at its first block."""
+    torch.manual_seed(0)  # the same random start for each variant
+    layers = nn.ModuleList(
+        [
+            nn.Sequential(nn.Linear(width, 4 * width), nn.GELU(), nn.Linear(4 * width, width))
+            for _ in range(blocks)
+        ]
+    )
+    norms = [nn.LayerNorm(width) if normalize else nn.Identity() for _ in range(blocks)]
+
+    x = torch.randn(64, width)
+    for layer, norm in zip(layers, norms):
+        change = layer(norm(x))
+        x = x + change if add_input else change
+
+    (x**2).mean().backward()  # any simple error is enough, we only want to see the signal
+    return layers[0][0].weight.grad.norm().item()
+
+
+print("1. Learning signal at the first block (near 0 = this block learns nothing)")
+print(f"{'blocks':>8}{'without adding':>18}{'with adding':>14}{'adding + norm':>16}")
+for blocks in (4, 12, 30):
+    plain = signal_at_first_block(blocks, add_input=False, normalize=False)
+    adding = signal_at_first_block(blocks, add_input=True, normalize=False)
+    both = signal_at_first_block(blocks, add_input=True, normalize=True)
+    print(f"{blocks:>8}{plain:>18.1e}{adding:>14.2f}{both:>16.2f}")
+
+
+# --- 2. Cost of one block, by length of the text -------------------------------------------------
+#
+# Comparing all tokens with all tokens grows with length x length. The rest grows with length.
+# Example: twice the text = 4 times the comparing, but only 2 times the rest.
+# The sizes are those of Llama 3.1 8B.
+
+WIDTH = 4096
+INNER_WIDTH = 14336  # inside the feed-forward network
+KEY_VALUE_WIDTH = WIDTH // 4  # keys and values are shared by 4 heads, so they are smaller
+
+print("\n2. Calculations in one block")
+print(
+    f"{'tokens':>8}{'comparing':>14}{'tables q,k,v,o':>18}{'feed-forward':>16}{'share of it':>14}"
+)
+for tokens in (1_000, 4_000, 16_000, 64_000, 128_000):
+    # Two times: compare query with key, then collect the values. Half of it is hidden by the mask.
+    comparing = 2 * tokens**2 * 2 * WIDTH / 2
+    # Four tables: query and output are full size, key and value are smaller.
+    tables = 2 * tokens * (2 * WIDTH * WIDTH + 2 * WIDTH * KEY_VALUE_WIDTH)
+    # Three tables in the feed-forward network (SwiGLU).
+    feed_forward = 2 * tokens * 3 * WIDTH * INNER_WIDTH
+    share = comparing / (comparing + tables + feed_forward)
+    print(f"{tokens:>8}{comparing:>14.1e}{tables:>18.1e}{feed_forward:>16.1e}{share:>14.0%}")
+
+
+# --- 3. The clocks of RoPE -----------------------------------------------------------------------
+#
+# A vector with 128 numbers has 64 pairs, so 64 clocks. The first one makes a full turn in about
+# 6 tokens, the last one in about 54,000. It is like the hands for seconds, minutes and hours.
+
+SIZE = 128
+speed = 1 / 10_000 ** (torch.arange(0, SIZE, 2) / SIZE)
+
+print("\n3. Tokens for one full turn")
+for clock in (0, 8, 16, 32, 48, 63):
+    print(f"   clock {clock:>2}: {2 * math.pi / speed[clock].item():>8,.0f}")
+
+print("\n   How similar do two positions look? (1 = the same)")
+for distance in (0, 1, 2, 5, 20, 100, 1_000, 8_000, 32_000):
+    similarity = torch.cos(distance * speed).mean().item()
+    print(f"   {distance:>6} tokens apart: {similarity:>6.2f}")

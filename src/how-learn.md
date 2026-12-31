@@ -132,7 +132,7 @@ Back to the first example: answer = w × 3, right answer 12, start with w = 2. A
 ```text file="Adam remembers the direction (m) and the size (v) of the gradient"
 Step     w        gradient     m, corrected     root of v, corrected     step = 0.1 x m / root(v)
 1       2.000      -36.0          -36.0                36.0                      +0.100
-2       2.100      -34.2          -35.0                35.1                      +0.100
+2       2.100      -34.2          -35.1                35.1                      +0.100
 3       2.200      -32.4          -34.1                34.2                      +0.100
 ```
 Look at the last column. The gradient is 36, but the step is 0.1, exactly the learning rate. If the gradient were 0.0036, the step would also be 0.1. **With Adam, the learning rate is nearly the size of the step itself.** That is why 0.0001 is a normal rate for Adam: each weight moves about 0.0001 in each step.

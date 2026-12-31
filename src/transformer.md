@@ -162,9 +162,9 @@ I built three small networks and measured how strong the learning signal is at t
 Number of blocks       Without adding         With adding       With adding + normalization
   4                      0.00003                 0.14                  0.13
  12                      0.00000000001           0.29                  0.17
- 30                      0                       0.89                  0.23
+ 30                      0                       0.88                  0.23
 ```
-Read the first column: with 12 blocks, almost nothing arrives, and with 30 the computer says exactly zero. **A deep network without residual connections cannot learn at all.** Then compare the other two: with adding alone, the signal *grows* with the depth (0.14, 0.29, 0.89). With normalization it stays nearly the same. So the two parts solve two different problems. Adding keeps the signal alive. Normalization keeps it at a steady size.
+Read the first column: with 12 blocks, almost nothing arrives, and with 30 the computer says exactly zero. **A deep network without residual connections cannot learn at all.** Then compare the other two: with adding alone, the signal *grows* with the depth (0.14, 0.29, 0.88). With normalization it stays nearly the same. So the two parts solve two different problems. Adding keeps the signal alive. Normalization keeps it at a steady size.
 
 **Why RMSNorm?** LayerNorm subtracts the average and then divides by the size. RMSNorm only divides. It is a little faster, and tests showed no loss of quality, so the subtraction was simply not needed.
 

@@ -20,16 +20,16 @@ Step 50    hair, sand, small light</code></pre>
 <div class="live"><h4>The interviewer checks if you have understood it</h4><div class="tn i"><b>Interviewer</b><p>Why not train a network that draws the picture in one step?</p></div><div class="tn y"><b>You</b><p>For one description, "a dog", there are millions of right pictures. A network that must give one answer learns the <em>average</em> of all of them, and that is a grey, blurred spot. In small steps, there is not much to choose in each one, so the average is harmless. The choice is made slowly, step by step.</p></div><div class="tn i"><b>Interviewer</b><p>The network is trained to find the noise and not the picture. Is that different?</p></div><div class="tn y"><b>You</b><p>It is the same information: if I know the noise, I get the picture by subtracting. But for the training it is useful, because noise always has the same size, at each step. Newer methods let the network say the <em>direction</em> from noise to picture. The idea is the same.</p></div><div class="tn n"><b>What just happened</b><p>"The average of all dogs is a blurred spot" is the sentence that shows real understanding.</p></div></div>
 <h3>Measured: why one step gives a blurred average</h3>
 <p>You can see this with the smallest "picture" of the world: one number. The real data has only two values, <strong>−2</strong> and <strong>+2</strong>, each in half of the cases (think of "dog looks left" and "dog looks right"). I trained two models to draw such numbers from noise.</p>
-<pre data-lang="text" data-file="Drawing one number. Right would be: near -2 or near +2 (measured)"><code>Direct, in one step                     always 0.00           never a real value. The average of both
+<pre data-lang="text" data-file="Drawing one number. Right would be: near -2 or near +2 (measured)"><code>Direct, in one step                     about 0.00            never a real value. The average of both
 In small steps:      1 step               0% near a real value
-                     2 steps             60%
-                     4 steps             93%
+                     2 steps             49%
+                     4 steps             92%
                      8 steps             97%
                     20 steps             99%,  and half of them left, half right</code></pre>
 <p>The direct model is not stupid. For its training, "0" is the <em>best</em> answer, because it has the smallest average error to −2 and +2. For pictures, this 0 is the grey spot.</p>
 <p>And here is the way of two numbers in ten steps:</p>
-<pre data-lang="text" data-file="Two starting points and their way (measured)"><code>Start  0.30 -&gt;  0.27  0.25  0.25  0.30  0.44  0.71  1.02  1.33  1.60   1.84
-Start -0.80 -&gt; -0.73 -0.70 -0.73 -0.84 -1.02 -1.23 -1.43 -1.63 -1.82  -2.02</code></pre>
+<pre data-lang="text" data-file="Two starting points and their way (measured)"><code>Start  0.30 -&gt;  0.26  0.24  0.24  0.29  0.43  0.71  1.04  1.36  1.64   1.90
+Start -0.80 -&gt; -0.71 -0.66 -0.68 -0.78 -0.95 -1.16 -1.38 -1.58 -1.77  -1.97</code></pre>
 <p>Look at the first four steps: almost nothing happens. Then the number "decides" for a side and runs to it. In pictures it is the same: early steps decide the large things (is there a dog, where does it look?), late steps draw the hair. This has a practical use: if you want to change the <em>content</em>, change something early. For a better <em>finish</em>, only the last steps matter.</p>
 <h2>Trick 1: draw in a small space</h2>
 <div class="lvl must">Must know</div>
@@ -353,5 +353,5 @@ With a 4-step model (0.35 s with text model and unpacking)   = 12 GPUs</code></p
 <div class="lvl extra">Extra depth</div>
 <details class="qa"><summary><span>30 steps, guidance, 0.04 seconds for each run. How many pictures in an hour?</span></summary><div><p>30 x 2 x 0.04 = 2.4 seconds. 3,600 / 2.4 = 1,500.</p></div></details>
 <details class="qa"><summary><span>A user wants the same picture again, only with a green bus. What do you keep, and what do you change?</span></summary><div><p>Keep the seed, the size, the steps and the guidance. Change only the word. The picture is similar but not equal. For an exact change of one part, the rest is masked and only the bus is drawn again.</p></div></details>
-<details class="qa"><summary><span>In the small experiment, one step gives 0% good results and four steps 93%. Why do real models with one step exist?</span></summary><div><p>They are <em>students</em>. They do not learn from "noise and any real picture" but from "this noise and the picture that the teacher made from exactly this noise". Now there is only one right answer for each start, so there is nothing to average.</p></div></details>
+<details class="qa"><summary><span>In the small experiment, one step gives 0% good results and four steps 92%. Why do real models with one step exist?</span></summary><div><p>They are <em>students</em>. They do not learn from "noise and any real picture" but from "this noise and the picture that the teacher made from exactly this noise". Now there is only one right answer for each start, so there is nothing to average.</p></div></details>
 <details class="qa"><summary><span>A customer wants 500 product photos with *exactly* the same bottle. Which way?</span></summary><div><p>Do not draw the bottle. Photograph it, cut it out, and let the model draw only the surroundings (inpainting). A trained LoRA makes a similar bottle, but the label will have small mistakes, and customers notice them.</p></div></details></section>

@@ -140,8 +140,8 @@ With adding       each block multiplies by (1 + a small number)              sta
 <pre data-lang="text" data-file="Learning signal at the first block (measured, random start)"><code>Number of blocks       Without adding         With adding       With adding + normalization
   4                      0.00003                 0.14                  0.13
  12                      0.00000000001           0.29                  0.17
- 30                      0                       0.89                  0.23</code></pre>
-<p>Read the first column: with 12 blocks, almost nothing arrives, and with 30 the computer says exactly zero. <strong>A deep network without residual connections cannot learn at all.</strong> Then compare the other two: with adding alone, the signal <em>grows</em> with the depth (0.14, 0.29, 0.89). With normalization it stays nearly the same. So the two parts solve two different problems. Adding keeps the signal alive. Normalization keeps it at a steady size.</p>
+ 30                      0                       0.88                  0.23</code></pre>
+<p>Read the first column: with 12 blocks, almost nothing arrives, and with 30 the computer says exactly zero. <strong>A deep network without residual connections cannot learn at all.</strong> Then compare the other two: with adding alone, the signal <em>grows</em> with the depth (0.14, 0.29, 0.88). With normalization it stays nearly the same. So the two parts solve two different problems. Adding keeps the signal alive. Normalization keeps it at a steady size.</p>
 <p><strong>Why RMSNorm?</strong> LayerNorm subtracts the average and then divides by the size. RMSNorm only divides. It is a little faster, and tests showed no loss of quality, so the subtraction was simply not needed.</p>
 <h2>From the last vector to a word</h2>
 <div class="lvl must">Must know</div>

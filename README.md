@@ -69,7 +69,7 @@ Then open http://localhost:8000.
 
 ## Check the measured numbers
 
-Examples marked "measured" on the concept pages come from the small programs in `experiments/`. They need Python with PyTorch, scikit-learn and faiss-cpu. `tokenizers.js` needs Node with `gpt-tokenizer`.
+Most examples marked "measured" on the concept pages come from the small programs in `experiments/`. Each program has one topic, explains itself with comments and examples, and prints the table that the page shows. See [experiments/README.md](experiments/README.md) for the list and how to run them.
 
 ## Change a page
 

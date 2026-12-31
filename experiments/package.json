@@ -1,0 +1,8 @@
+{
+  "name": "tokenizer-experiment",
+  "private": true,
+  "description": "Only needed for tokenizers.js",
+  "dependencies": {
+    "gpt-tokenizer": "^4.1.2"
+  }
+}

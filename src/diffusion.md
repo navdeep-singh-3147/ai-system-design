@@ -40,10 +40,10 @@ N: "The average of all dogs is a blurred spot" is the sentence that shows real u
 You can see this with the smallest "picture" of the world: one number. The real data has only two values, **−2** and **+2**, each in half of the cases (think of "dog looks left" and "dog looks right"). I trained two models to draw such numbers from noise.
 
 ```text file="Drawing one number. Right would be: near -2 or near +2 (measured)"
-Direct, in one step                     always 0.00           never a real value. The average of both
+Direct, in one step                     about 0.00            never a real value. The average of both
 In small steps:      1 step               0% near a real value
-                     2 steps             60%
-                     4 steps             93%
+                     2 steps             49%
+                     4 steps             92%
                      8 steps             97%
                     20 steps             99%,  and half of them left, half right
 ```
@@ -52,8 +52,8 @@ The direct model is not stupid. For its training, "0" is the *best* answer, beca
 And here is the way of two numbers in ten steps:
 
 ```text file="Two starting points and their way (measured)"
-Start  0.30 ->  0.27  0.25  0.25  0.30  0.44  0.71  1.02  1.33  1.60   1.84
-Start -0.80 -> -0.73 -0.70 -0.73 -0.84 -1.02 -1.23 -1.43 -1.63 -1.82  -2.02
+Start  0.30 ->  0.26  0.24  0.24  0.29  0.43  0.71  1.04  1.36  1.64   1.90
+Start -0.80 -> -0.71 -0.66 -0.68 -0.78 -0.95 -1.16 -1.38 -1.58 -1.77  -1.97
 ```
 Look at the first four steps: almost nothing happens. Then the number "decides" for a side and runs to it. In pictures it is the same: early steps decide the large things (is there a dog, where does it look?), late steps draw the hair. This has a practical use: if you want to change the *content*, change something early. For a better *finish*, only the last steps matter.
 
@@ -239,7 +239,7 @@ After about 30, almost nobody sees a difference. You only pay more.
 @q A user wants the same picture again, only with a green bus. What do you keep, and what do you change?
 Keep the seed, the size, the steps and the guidance. Change only the word. The picture is similar but not equal. For an exact change of one part, the rest is masked and only the bus is drawn again.
 @end
-@q In the small experiment, one step gives 0% good results and four steps 93%. Why do real models with one step exist?
+@q In the small experiment, one step gives 0% good results and four steps 92%. Why do real models with one step exist?
 They are *students*. They do not learn from "noise and any real picture" but from "this noise and the picture that the teacher made from exactly this noise". Now there is only one right answer for each start, so there is nothing to average.
 @end
 @q A customer wants 500 product photos with *exactly* the same bottle. Which way?
