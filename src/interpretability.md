@@ -26,6 +26,21 @@ That is fine as long as dog, legal and music rarely appear at the same time.
 ```
 This works because most things are *rare*: a text about dogs is usually not also about law and music. So the task is to find the directions, and not to look at single neurons.
 
+### Measured: a model that squeezes 20 things into 5 places
+Superposition sounds like a theory. You can watch it happen. I trained a tiny model that must store **20 things in only 5 numbers** and then give them back. The only thing I changed was how often each thing appears.
+
+```text file="How many of the 20 things are stored? (measured)"
+Each thing is present in        Stored
+100% of the examples             5 of 20        one place for each. Clean, and 15 things are thrown away
+ 30%                            10 of 20
+ 10%                            15 of 20
+  3%                            19 of 20
+  1%                            20 of 20        all of them, mixed over the 5 places
+```
+If everything is always there, two things in one place would disturb each other all the time. So the model keeps the 5 most important ones, each in a clean place. If things are *rare*, two of them almost never meet, and the model risks the mix. In language, nearly everything is rare: a certain name, a certain error message, a certain city. **So a language model will always mix.** That is the reason why you cannot read single neurons, and it is not a mistake of the training.
+
+It also explains why the next tools look for directions, and why an SAE needs far more places than the model has numbers.
+
 ## Four tools, from simple to deep {must}
 | Tool | Question | How | What it proves |
 |---|---|---|---|
@@ -59,6 +74,27 @@ Y: Something simpler. For a legal decision, I would not explain a large model fr
 N: "There" is not "used". This difference is the most important one in the field, and it fits every question about it.
 @end
 
+### Build a probe yourself, with all traps
+You want to know during the writing if an answer will be wrong. With an open model, this is a day of work:
+
+@steps
+1. **Data.** 4,000 questions with known answers. Let the model answer, and mark each answer right or wrong.
+2. **Collect the inner numbers.** For each answer, take the 4,096 numbers after block 20, at the last token of the *question*, before the first word of the answer.
+3. **Train** a logistic regression from 4,096 numbers to "will be wrong". It takes seconds.
+4. **Try several blocks.** Early blocks know only words, the last ones only the next token. The middle is usually best.
+5. **Test on other topics.** Train with geography and history, test with medicine.
+@end
+
+```text file="Results (typical picture, invented numbers)"
+Block                                    5       12      20      28
+Right, same topics                      58%     74%     83%     79%
+Right, new topics                       51%     66%     76%     70%        <- report this line
+
+Simple comparison: length of the question     61%
+Simple comparison: chance of the first token  72%
+```
+Without the last two lines, "76%" sounds great. With them, you see that the probe is only 4 points better than a number that you get for free. **Always compare a look inside with a simple look from outside.** This is the most frequent weakness of such projects.
+
 ## Unmixing: sparse autoencoders {must}
 @flow How an SAE makes readable directions. Click a box.
 col: a|Inner numbers|4,096, mixed|bx|Taken from one place in the model, for millions of tokens.
@@ -82,6 +118,35 @@ In 2024, researchers found millions of such directions in a large commercial mod
 So in 2025 and 2026, the field became more careful. A good answer names one success and one doubt.
 
 **Circuits.** The next question is how directions are connected: which one causes which. With such maps, researchers showed for some examples that a model plans the rhyme *before* it writes the line, and that it uses partly the same steps in different languages. But each map covers only a small case and needs much work.
+
+### From an SAE direction to a claim
+You find place 31,412, and its 20 strongest examples are all about refunds. May you call it "refund"? Not yet. Four tests make a name trustworthy:
+
+| Test | Question | Example of a failure |
+|---|---|---|
+| **Weak examples** | What is in the texts where it is only a little active? | "Money back", but also "come back" and "background" |
+| **The other direction** | Of 100 new texts about refunds, in how many is it active? | Only in 35. There are other places for the rest |
+| **Change it** | If you switch it off, does the model speak less about refunds? | Nothing changes. It was there, but not used |
+| **Chance** | Do random directions give equally nice examples? | Yes. People find a pattern in everything |
+
+```text file="How to steer, and its price (typical picture)"
+Strength of the direction      What happens
+0                              normal
+4                              mentions refunds a little more often
+10                             speaks about refunds in each answer
+20                             broken sentences: "refund the refund of refunds"
+```
+Between "no effect" and "broken" there is only a small useful area. It is different for each direction and each model. That is why a clear sentence in the prompt is still the better tool for most products.
+
+@live The interviewer asks what you would do with a result
+I: You found a direction for "the user is angry" in our support model. What can we do with it?
+Y: Three things, from safe to risky. Watch: measure for each day how many users are angry, without a second model. Decide: if it is high for three messages, offer a person. Steer: make the model calmer. I would do the first two.
+I: Why not the third?
+Y: The direction may hold more than anger, for example "short messages" or "capital letters". If I push against it, the answers may become long or strange. For a calmer tone, I write a sentence in the prompt and test it.
+I: How do you check the first use?
+Y: 500 messages, judged by people as angry or not, with sarcasm and with Hinglish. And I compare with the simplest idea: a small classifier on the text. If that is as good, I use it, because it also works after we change the model. The direction does not.
+N: The last sentence is practical: everything from inside a model is lost with the next model.
+@end
 
 ## What can an engineer use today? {must}
 | Task | What works | Effort |
@@ -155,4 +220,10 @@ No. You have shown that information about spam can be read from its numbers. You
 @end
 @q Why must only a few places of an SAE be active at once?
 If all may be active, there are many ways to rebuild the numbers, and the places mean nothing. With few, each one must stand for something clear.
+@end
+@q In my table, why does the model store only 5 things if all are always present?
+It has 5 numbers. Each clean direction needs one. A sixth thing would disturb another one in *every* example, and that costs more than leaving it out. So the least important 15 are dropped.
+@end
+@q A paper says: "We removed the deception feature, and the model became honest: 71% to 88%." Name three questions.
+What happens if you remove a *random* direction of the same size? Did other abilities fall (is it only less talkative)? And how was "honest" measured, on the same data that was used to find the direction?
 @end

@@ -53,6 +53,20 @@ edge: a>b, b>c, c>d, d>e, e>f, e>a_:stopped: learn and repair
 | 5 single cases lost, others won | Warn, show the cases |
 | 15% more expensive | Warn, a person decides |
 
+### How long must a canary run?
+"First 1% of the users" is a good habit. But how many answers do you need to *see* that something is worse?
+
+```text file="How many answers in EACH group to notice a change (calculated, usual certainty)"
+Bad answers before       after the change       Needed in each group
+2%                             4%                       1,140
+2%                             3%                       3,800
+10%                           12%                       3,800
+12%                           15%                       2,000
+```
+With 200,000 answers a day, 1% are 2,000 answers a day. So a doubling from 2 to 4% is seen on the first day, and a rise from 2 to 3% after two days. If your product has only 5,000 answers a day, 1% are 50, and you will see *nothing* for weeks. Then a canary with 1% is only theater. Take 20%, or compare in shadow mode with a judge, where each question is answered by both versions.
+
+**Automatic stop.** Do not wait for certainty if something is terrible. Use two rules: a hard one, checked each minute (errors over 5%, cost over twice, form broken) and a careful one, checked each day (quality).
+
 ## Tests that are cheap and catch much {must}
 Not every test needs a model:
 
@@ -85,6 +99,20 @@ Y: With an alarm for a new topic: a group of questions that did not exist last m
 N: The calculation "18% times 31 points" shows how much a cause explains. Few people do this step.
 @end
 
+### A release that went wrong, minute by minute
+```text file="Release support-2026-12-30-2: new prompt v42"
+10:00   1% of the users. Version is written into each trace
+10:06   hard rules: errors 0.2%, cost +4%, form fine
+10:40   "talk to a person": 9% -> 13% in the new group. 380 conversations, so it may be chance
+11:30   1,100 conversations: 9.1% against 12.8%. Not chance any more. The program stops the release by itself
+11:31   all users have v41 again. 1,100 people saw the new version
+11:45   somebody reads 40 of the lost conversations: 31 are about invoices
+12:10   cause: the new prompt has the sentence "For money questions, offer to connect to a person."
+        meant were disputes, and it applies to each invoice
+14:00   v43 with "disputed payments", quick test + 12 new cases about invoices
+```
+What made this a small story and not a big one? The version in each trace. A number that shows real behavior ("talk to a person") and not only errors. A stop without a meeting. And the 12 new cases, so that this mistake cannot come back.
+
 ## The day the model goes away {must}
 Providers retire models, often with some months of notice. Your prompt was tuned for the old one. So plan it like a move:
 
@@ -112,6 +140,40 @@ API      $0.60 per million tokens (mix of in and out)      = $240 for 400 millio
 So: under 400 million tokens a day, the API is cheaper. And that does not include the people who run it.
 One replica at 70% could do more than one billion a day. The question is: do you have the traffic at 3 at night?
 ```
+
+## What happens in one hour of operation {must}
+People ask: "What does your team do after the release?" A good answer is a rhythm:
+
+| How often | What | Time |
+|---|---|---|
+| Each hour, by program | 50 fixed questions, prices, errors | 0 |
+| Each day | Look at new alarms, the 10 most expensive requests, the 10 longest conversations | 15 minutes |
+| Each week | Read 50 bad conversations, sort by cause, repair the largest group. Topics against last week | 3 hours |
+| Each month | 20 new test cases from real failures, delete old ones, test the second model | 1 day |
+| Each quarter | Is the test set still like real life? Try a new model. Turn off the main provider for 10 minutes on purpose | 2 days |
+
+The last point is called a **game day**. A second provider that was never used under real load does not work when you need it: the key has expired, the limit is too low, or the tool calls have another form.
+
+@live The interviewer describes a real problem
+I: Your bill rose by 40% in a month. The number of users is the same. Find the reason.
+Y: Cost is users × conversations × steps × tokens × price. I look which factor has changed. Conversations for each user: same. Steps for each conversation: from 3.1 to 3.2. Input tokens for each step: from 4,000 to 6,900. There it is.
+I: Why did the input grow?
+Y: Three usual reasons: a longer tool list, more or longer search results, or the history is not shortened any more. In the traces, I compare one typical request from each month, part by part. Let us say: a new tool returns 3,000 tokens of JSON.
+I: How do you prevent it?
+Y: The release test measures tokens for each solved case, and more than 10% needs a yes. And each tool has a maximum size for its answer, by code.
+N: The candidate wrote the bill as a multiplication and went through the factors. This works for nearly each "suddenly more expensive" question.
+@end
+
+### Who may change what?
+| Change | Who | Before it goes live |
+|---|---|---|
+| Text on a help page | The department | Automatic import. 50 fixed questions after it |
+| Prompt | Product and engineering together | Full test, canary |
+| Model or its settings | Engineering | Full test, shadow, canary |
+| A new tool | Engineering + security | The question of the three dangers, see [Safety](#agent-safety) |
+| Test cases | The expert for the topic | A second person reads them |
+
+The first line is often forgotten: an editor who deletes a page changes the behavior of the assistant within minutes, and nobody calls it a release.
 
 ## What goes wrong in production {must}
 @story An invented incident: the small correction on Friday
@@ -164,4 +226,10 @@ The embedding model (and a new index) and the order of the tools, because both c
 @end
 @q In shadow mode, the new version costs 20% more, and the answers are equally good. Release?
 Only if there is another reason. First look where the 20% come from. Often it is longer answers, and one sentence in the prompt repairs it.
+@end
+@q Your product has 2,000 answers a day. You want to notice if bad answers rise from 10 to 12%. What do you do?
+You would need about 3,800 answers in each group, so four days with half of the users in each. Better: let both versions answer the same 500 saved questions and compare them case by case. This needs far fewer answers, because each question is compared with itself.
+@end
+@q The provider announces: "The model will be retired in 60 days." Write a plan in five lines.
+Week 1: old prompt on two candidates, full test. Weeks 2 and 3: read the lost cases, clean the prompt. Week 4: shadow with real questions, compare price and speed. Weeks 5 and 6: 1, 10, 50, 100%. The last two weeks stay free for surprises.
 @end

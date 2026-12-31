@@ -18,6 +18,19 @@ Step 35    face, waves, shadows
 Step 50    hair, sand, small light</code></pre>
 <p><strong>Why does noise become a picture, and not always the same one?</strong> Each start noise is different, and each leads to another picture. The same start number (<strong>seed</strong>) gives the same picture again.</p>
 <div class="live"><h4>The interviewer checks if you have understood it</h4><div class="tn i"><b>Interviewer</b><p>Why not train a network that draws the picture in one step?</p></div><div class="tn y"><b>You</b><p>For one description, "a dog", there are millions of right pictures. A network that must give one answer learns the <em>average</em> of all of them, and that is a grey, blurred spot. In small steps, there is not much to choose in each one, so the average is harmless. The choice is made slowly, step by step.</p></div><div class="tn i"><b>Interviewer</b><p>The network is trained to find the noise and not the picture. Is that different?</p></div><div class="tn y"><b>You</b><p>It is the same information: if I know the noise, I get the picture by subtracting. But for the training it is useful, because noise always has the same size, at each step. Newer methods let the network say the <em>direction</em> from noise to picture. The idea is the same.</p></div><div class="tn n"><b>What just happened</b><p>"The average of all dogs is a blurred spot" is the sentence that shows real understanding.</p></div></div>
+<h3>Measured: why one step gives a blurred average</h3>
+<p>You can see this with the smallest "picture" of the world: one number. The real data has only two values, <strong>−2</strong> and <strong>+2</strong>, each in half of the cases (think of "dog looks left" and "dog looks right"). I trained two models to draw such numbers from noise.</p>
+<pre data-lang="text" data-file="Drawing one number. Right would be: near -2 or near +2 (measured)"><code>Direct, in one step                     always 0.00           never a real value. The average of both
+In small steps:      1 step               0% near a real value
+                     2 steps             60%
+                     4 steps             93%
+                     8 steps             97%
+                    20 steps             99%,  and half of them left, half right</code></pre>
+<p>The direct model is not stupid. For its training, "0" is the <em>best</em> answer, because it has the smallest average error to −2 and +2. For pictures, this 0 is the grey spot.</p>
+<p>And here is the way of two numbers in ten steps:</p>
+<pre data-lang="text" data-file="Two starting points and their way (measured)"><code>Start  0.30 -&gt;  0.27  0.25  0.25  0.30  0.44  0.71  1.02  1.33  1.60   1.84
+Start -0.80 -&gt; -0.73 -0.70 -0.73 -0.84 -1.02 -1.23 -1.43 -1.63 -1.82  -2.02</code></pre>
+<p>Look at the first four steps: almost nothing happens. Then the number "decides" for a side and runs to it. In pictures it is the same: early steps decide the large things (is there a dog, where does it look?), late steps draw the hair. This has a practical use: if you want to change the <em>content</em>, change something early. For a better <em>finish</em>, only the last steps matter.</p>
 <h2>Trick 1: draw in a small space</h2>
 <div class="lvl must">Must know</div>
 <p>A picture with 1,024 × 1,024 pixels has 3 million numbers. To calculate 50 steps on it is very expensive. Most of these numbers are details that the eye hardly sees.</p>
@@ -81,6 +94,19 @@ Step = B + 5 x (A - B)      go in the direction that the text adds, but five tim
 </tbody>
 </table>
 <p>With DiT, the known rule came back: larger models with more calculation become better in a regular way. For video, the squares get a third direction: time.</p>
+<h3>The complete machine for one picture</h3>
+<pre data-lang="text" data-file="&#x27;A red bus in the rain&#x27;, 1,024 x 1,024, 20 steps, guidance 5"><code>1  Text model        text -&gt; 77 to 512 vectors                                   20 ms, once
+2  Start noise       128 x 128 x 16 random numbers, from the seed
+3  20 times:
+     network with the text                                                       50 ms
+     network without the text                                                    50 ms
+     mix both with the guidance, take one step                                   ~0
+4  Unpack            latent -&gt; 1,024 x 1,024 pixels                              80 ms
+5  Checks            is the picture allowed? add a hidden mark                   40 ms
+Together             about 2.1 seconds</code></pre>
+<p>A trick for servers: the two runs in step 3 can be put into one batch of 2. And after the first steps, the difference between "with text" and "without text" becomes small, so some systems leave out the second run in the last third.</p>
+<p><strong>Editing a part (inpainting).</strong> Keep the seed and the picture, mark an area, and in each step replace everything <em>outside</em> of the area with the original picture plus the right amount of noise. So the network always sees the correct surroundings, and only the marked part is new. A soft border avoids a visible edge.</p>
+<p><strong>Control by a sketch (ControlNet).</strong> A second, small network reads a drawing, a pose or the edges of a photo, and adds its result to the large one. The large network stays frozen. So "the same pose, another person" is possible without a new training.</p>
 </section><h2>Faster: from 50 steps to 4</h2>
 <div class="lvl must">Must know</div>
 <table class="stack">
@@ -193,7 +219,50 @@ Step = B + 5 x (A - B)      go in the direction that the text adds, but five tim
 </section><section class="xtra"><h2>Can language models draw too?</h2>
 <div class="lvl extra">Extra depth</div>
 <p>Yes. A picture can be packed into <em>tokens</em>, and a language model writes them one after another. Several large assistants draw in this or in a mixed way. Its advantage: it understands the conversation, follows long instructions, and writes text in pictures better. Its disadvantage: it is slower. Often both are joined: the language model plans, and a diffusion part draws the details.</p>
-</section><h2>What goes wrong in production</h2>
+</section><h2>From a demo to a service</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Question</th>
+<th>Answer</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>How are requests queued?</td>
+<td>One queue for each size and number of steps</td>
+<td>Only equal jobs fit into one batch</td>
+</tr>
+<tr>
+<td>What does the user see?</td>
+<td>A place in the queue and a time that is really kept</td>
+<td>The time is known: steps × time</td>
+</tr>
+<tr>
+<td>What if a GPU dies?</td>
+<td>Do the job again from the start</td>
+<td>A picture takes 2 seconds, saving steps is not worth it. For video: save every 10 steps</td>
+</tr>
+<tr>
+<td>Popular requests?</td>
+<td>A cache by text + seed + settings</td>
+<td>Only for exact repetition. Another seed is another picture</td>
+</tr>
+<tr>
+<td>Which files are kept?</td>
+<td>Text, seed, model version, result</td>
+<td>You can make the same picture again, and answer complaints</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="text" data-file="Capacity: 100,000 pictures an hour at the peak, 2.1 seconds each"><code>100,000 x 2.1 s = 210,000 GPU-seconds in 3,600 seconds   = 58 GPUs
+At 80% use, because jobs do not fit exactly              = 73 GPUs
+With a 4-step model (0.35 s with text model and unpacking)   = 12 GPUs</code></pre>
+<p>Look at the last line. The steps fell by five, and guidance is built in, so the network work fell by ten. But the total fell only by six, because the text model, unpacking and checks stay. When the main part gets fast, the small parts become important.</p>
+<div class="live"><h4>The interviewer goes to video</h4><div class="tn i"><b>Interviewer</b><p>Now five seconds of video, 24 pictures a second.</p></div><div class="tn y"><b>You</b><p>Not 120 single pictures, because the bus would change its form in each one. The latent has a third direction for the time, packed too, so perhaps 30 layers and not 120. The transformer looks over space and time together.</p></div><div class="tn i"><b>Interviewer</b><p>What does it cost?</p></div><div class="tn y"><b>You</b><p>The number of squares is about 30 times larger, and attention between all of them grows even faster. So it is minutes and not seconds, often on several GPUs for one video. I would give the user a small, quick preview with few steps, and draw the final version only after a yes.</p></div><div class="tn i"><b>Interviewer</b><p>Users want one minute.</p></div><div class="tn y"><b>You</b><p>Then I make parts of five seconds, and each part begins with the last pictures of the one before. The danger is that small mistakes add up: the color of the bus drifts. So each part also gets the first picture as a reminder.</p></div><div class="tn n"><b>What just happened</b><p>Time as a third direction, preview before the expensive work, and the drift of long videos. Three points that show an understanding of the machine.</p></div></div>
+<h2>What goes wrong in production</h2>
 <div class="lvl must">Must know</div>
 <div class="story"><h4>An invented incident: the same face</h4><p>A shop lets a fast model draw people for its product photos. After a month, a customer writes: "Why do all your models have the same face?" The fast student had lost variety, and the guidance was set to 12. For the prompt "a professional woman", it had one answer.</p></div>
 <p>They reduced the guidance to 4, used the slower model for people, and added variety to the text itself: age, light, place. They also began to look at <em>100 pictures for one prompt</em> side by side, because no single picture shows this problem.</p>
@@ -283,4 +352,6 @@ Step = B + 5 x (A - B)      go in the direction that the text adds, but five tim
 <section class="xtra"><h2>Check yourself</h2>
 <div class="lvl extra">Extra depth</div>
 <details class="qa"><summary><span>30 steps, guidance, 0.04 seconds for each run. How many pictures in an hour?</span></summary><div><p>30 x 2 x 0.04 = 2.4 seconds. 3,600 / 2.4 = 1,500.</p></div></details>
-<details class="qa"><summary><span>A user wants the same picture again, only with a green bus. What do you keep, and what do you change?</span></summary><div><p>Keep the seed, the size, the steps and the guidance. Change only the word. The picture is similar but not equal. For an exact change of one part, the rest is masked and only the bus is drawn again.</p></div></details></section>
+<details class="qa"><summary><span>A user wants the same picture again, only with a green bus. What do you keep, and what do you change?</span></summary><div><p>Keep the seed, the size, the steps and the guidance. Change only the word. The picture is similar but not equal. For an exact change of one part, the rest is masked and only the bus is drawn again.</p></div></details>
+<details class="qa"><summary><span>In the small experiment, one step gives 0% good results and four steps 93%. Why do real models with one step exist?</span></summary><div><p>They are <em>students</em>. They do not learn from "noise and any real picture" but from "this noise and the picture that the teacher made from exactly this noise". Now there is only one right answer for each start, so there is nothing to average.</p></div></details>
+<details class="qa"><summary><span>A customer wants 500 product photos with *exactly* the same bottle. Which way?</span></summary><div><p>Do not draw the bottle. Photograph it, cut it out, and let the model draw only the surroundings (inpainting). A trained LoRA makes a similar bottle, but the label will have small mistakes, and customers notice them.</p></div></details></section>

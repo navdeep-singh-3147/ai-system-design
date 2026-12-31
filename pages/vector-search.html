@@ -143,6 +143,32 @@ At 100 GB per second from memory            =  2.7 seconds for one question, on 
 </tbody>
 </table>
 <div class="live"><h4>The interviewer pushes on approximate search</h4><div class="tn i"><b>Interviewer</b><p>You find 96% of the top 10. So 4% of the answers are wrong?</p></div><div class="tn y"><b>You</b><p>No. The missing text is often number 9 or 10, and the first ones are found almost always. And I do not take only 10. I take 50 and let a second step choose. Then a missing number 47 changes nothing.</p></div><div class="tn i"><b>Interviewer</b><p>How do you know your recall in production?</p></div><div class="tn y"><b>You</b><p>I take 1,000 real questions each night and run the exact search for them, slowly, in the background. Then I compare. If recall falls below 95%, there is an alarm.</p></div><div class="tn i"><b>Interviewer</b><p>Why should it fall? The program does not change.</p></div><div class="tn y"><b>You</b><p>The data changes. New texts about new topics make some groups very large, and deleted texts leave holes in the network. After some months, a rebuild helps.</p></div><div class="tn n"><b>What just happened</b><p>"Approximate" sounds dangerous. The candidate showed when it matters, how to measure it, and why it gets worse over time.</p></div></div>
+<h3>Measured: the dial of a graph index</h3>
+<p>HNSW has one setting that you use every day: how many candidates it keeps while it walks (<code>ef_search</code>). I built an index with 100,000 texts and compared it with the exact result:</p>
+<pre data-lang="text" data-file="100,000 texts, 64 numbers each, one processor core (measured)"><code>Candidates (ef)      Of the true top 10, found      Time for one question
+   10                         84%                        0.02 ms
+   20                         95%                        0.02 ms
+   50                         99.7%                      0.04 ms
+  100                        100%                        0.06 ms
+  400                        100%                        0.30 ms
+Exact search                 100%                        0.88 ms</code></pre>
+<p>So there is a point (here near 50) from which more work brings nothing. It is different for each collection. Find it with your own questions: raise the value until recall stops growing, then take one step more.</p>
+<p>Two other settings are fixed when the index is <em>built</em>: the number of links for each text (<code>M</code>, 16 to 32) and the care while building (<code>ef_construction</code>, 200 to 400). More links give better recall and need more memory. They can only be changed by a new build.</p>
+<h3>Measured: the filter problem</h3>
+<p>Now the part that most people do not know. Users may see only some of the texts. I tested three ways, with the same graph:</p>
+<pre data-lang="text" data-file="How many of the right texts are found? (measured, ef = 100)"><code>The user may see      Filter AFTER the search      Filter INSIDE the graph      Exact search in the allowed texts
+20%                          100%                         100%                       100%    0.18 ms
+ 2%                           20%                          71%                       100%    0.02 ms
+ 0.5%                          5%                          27%                       100%    0.005 ms
+ 0.1%                          1%                           7%                       100%    0.002 ms</code></pre>
+<p>Filtering <em>after</em> the search is bad, and everybody knows it. But the third column is the surprise: a filter <em>inside</em> a simple graph search also loses a lot when the user may see little. The walk goes through a landscape where 98 of 100 places are forbidden. With 100 candidates, it meets only a few allowed ones and stops.</p>
+<p>The last column shows the way out. If only 2% are allowed, comparing with <em>all</em> of them is faster than the graph, and it is perfect. So a good engine looks at the size of the allowed set first:</p>
+<ol class="walk">
+<li><strong>Large set (over about 10 to 20%):</strong> walk through the graph, with the filter inside.</li>
+<li><strong>Small set:</strong> exact search in the allowed texts only.</li>
+<li><strong>Between:</strong> the graph with many more candidates, or a special graph for filters.</li>
+</ol>
+<p>Ask your database for this point, and test it with a user who may see very little. In the average over all users, the problem is invisible.</p>
 <h2>How much memory do you need?</h2>
 <div class="lvl must">Must know</div>
 <p>Each number can be stored with fewer bits, as in <a href="#smaller-faster">Smaller and faster models</a>.</p>
@@ -193,6 +219,12 @@ One server with 128 GB       is enough. Two more copies for failures and speed.<
 <li><strong>A normal search engine with vectors</strong>, such as OpenSearch. Keykeyword search and vector search in one place. Often the best choice for company documents, because you need both.</li>
 <li><strong>Everything on disk.</strong> Much cheaper for a billion texts, and a little slower. See DiskANN below.</li>
 </ul></div>
+<h3>Measured: fewer bits</h3>
+<pre data-lang="text" data-file="The same 100,000 texts, true top 10 found (measured)"><code>8 bits for each number                                        97%
+1 bit for each number, take the best 10                       18%
+1 bit, take the best 100, then sort them with exact numbers   69%
+1 bit, take the best 400, then sort them                      95%</code></pre>
+<p>With 8 bits, almost nothing is lost, for a quarter of the memory. With 1 bit alone, the result is useless, and with a second look at 400 candidates it is good again. (My vectors have only 64 numbers. With 1,024, one bit works better, because there are more bits to compare.) The lesson: <strong>rough search + exact second look</strong> beats a single middle way.</p>
 <section class="xtra"><h2>When one server is not enough</h2>
 <div class="lvl extra">Extra depth</div>
 <p>At one billion texts, even 8-bit numbers need 1 TB. Then the texts are split over several servers, called <strong>shards</strong>.</p>
@@ -308,4 +340,5 @@ The answer is as slow as the slowest shard</code></pre>
 <div class="lvl extra">Extra depth</div>
 <details class="qa"><summary><span>A larger model gives 3,072 numbers for each text, not 1,024. What changes?</span></summary><div><p>Three times the memory and about three times the reading for each comparison. Quality may be only a little better. Many modern models are trained so that you can cut the list and use only the first part. So test 1,024 against 3,072 with your own questions before you pay for it.</p></div></details>
 <details class="qa"><summary><span>How would you find almost identical documents in the collection?</span></summary><div><p>Search the nearest neighbors of each document and look at very high scores. Then compare the words, because "price 100" and "price 200" are almost the same for an embedding. For exact copies, a hash of the text is enough and much cheaper.</p></div></details>
-<details class="qa"><summary><span>Users ask in Hindi, and the documents are in English. What do you need?</span></summary><div><p>An embedding model that was trained on pairs in both languages, so that the same meaning is close in both. Test it with real Hindi questions. The keyword search does not help here, so also translate the question into English and search with both.</p></div></details></section>
+<details class="qa"><summary><span>Users ask in Hindi, and the documents are in English. What do you need?</span></summary><div><p>An embedding model that was trained on pairs in both languages, so that the same meaning is close in both. Test it with real Hindi questions. The keyword search does not help here, so also translate the question into English and search with both.</p></div></details>
+<details class="qa"><summary><span>Your search has 98% recall in the test, and one department complains that it finds nothing. What do you check first?</span></summary><div><p>How many texts this department may see. If it is 1% of all, the filter inside the graph can lose most of the results. Measure recall <em>by the size of the allowed set</em>, and switch to exact search for small sets.</p></div></details></section>

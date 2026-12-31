@@ -58,6 +58,21 @@ NEXT        Ask the user if we may delete the old logs on db-2
 FILES       /work/log-14.txt, /work/plan.md</code></pre>
 <p>Two lines are missing in most bad summaries: the <strong>rules</strong> of the user and the things that <strong>failed</strong>. Without them, the agent breaks a rule or tries the same wrong thing again.</p>
 <div class="live"><h4>The interviewer pushes on summaries</h4><div class="tn i"><b>Interviewer</b><p>Our model takes a million tokens. Why do you delete anything?</p></div><div class="tn y"><b>You</b><p>Because of quality first, and cost second. With 100 results of old steps, the model finds the important rule less well. And each step reads everything again.</p></div><div class="tn i"><b>Interviewer</b><p>Then summarize after every step. The context is always small.</p></div><div class="tn y"><b>You</b><p>Then I break the prompt cache in every step, because the beginning of the text changes each time. And each summary loses a little. After 40 summaries of summaries, important details are gone. I do it rarely, and then a lot at once.</p></div><div class="tn i"><b>Interviewer</b><p>What do you never summarize?</p></div><div class="tn y"><b>You</b><p>The user's own words. They are short and they are the rules. I copy them as they are. The database rule would have survived.</p></div><div class="tn n"><b>What just happened</b><p>Three forces that work against each other: attention, cache and lost details. The candidate balanced them and named the one thing that must stay.</p></div></div>
+<h3>The budget of a step, planned</h3>
+<p>Do not wait until the context is full. Give each part a budget before you start, like money:</p>
+<pre data-lang="text" data-file="A plan for 60,000 tokens per step"><code>Instructions and tools          4,000      fixed, cached
+Rules of the user                 500      fixed, word for word
+Plan and open points              500      new in each step, at the end
+Last 5 steps, complete         20,000      5 x 4,000
+Older steps, one line each      3,000      40 x 75
+Room for the next result       10,000
+Room for thinking and answer    8,000
+Reserve                        14,000</code></pre>
+<p>Two rules make it work. Each tool result has a maximum (here 4,000), and the rest goes into a file. And when "last 5 steps" move on, the oldest one is turned into one line <em>by the program</em>: name of the tool, important result, file name.</p>
+<p><strong>When does it pay to clean up?</strong> Each change in the middle of the text breaks the <a href="#prompt-caching">prompt cache</a> from this place on. So do not remove a little in each step. Calculate:</p>
+<pre data-lang="text" data-file="Clean up in each step, or every 10 steps? (60,000 tokens, cached reading costs 10%)"><code>In each step       the cache breaks each time:   60,000 x 100%                         = 60,000 per step
+Every 10 steps     9 steps: 60,000 x 10% + 3,000 new;  1 step: 60,000 x 100%           = 14,100 per step</code></pre>
+<p>Four times cheaper, with the same quality. So: rarely, and then a lot at once.</p>
 <h2>Put the important things where the model looks</h2>
 <div class="lvl must">Must know</div>
 <p>Models pay most attention to the beginning and the end. So a rule from step 3 should not only stand at step 3.</p>
@@ -100,6 +115,55 @@ FILES       /work/log-14.txt, /work/plan.md</code></pre>
 </tr>
 </tbody>
 </table>
+<h3>A store for memories, in detail</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Field</th>
+<th>Example</th>
+<th>Why it is needed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>What</td>
+<td>"Lives in Bangalore"</td>
+<td>-</td>
+</tr>
+<tr>
+<td>About</td>
+<td>user / home city</td>
+<td>To find what it <em>replaces</em></td>
+</tr>
+<tr>
+<td>Since</td>
+<td>2026-11-03</td>
+<td>Newer wins</td>
+</tr>
+<tr>
+<td>From</td>
+<td>Message of the user, 3 November</td>
+<td>To prove it, and to delete it later</td>
+</tr>
+<tr>
+<td>Until</td>
+<td>- , or "31 March" for "I am on a project in Delhi until March"</td>
+<td>Things that end by themselves</td>
+</tr>
+<tr>
+<td>How sure</td>
+<td>said / concluded</td>
+<td>"Said" always wins against "concluded"</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="text" data-file="What happens with a new sentence: &#x27;We moved to Bangalore last week&#x27;"><code>1  A small model takes out facts                   home city = Bangalore, since about 27 October
+2  Search for the same kind                        home city = Pune, since 2024
+3  Decide: new / the same / replaces / contradicts     -&gt; replaces
+4  The old entry gets an end date. It is not deleted: "Where did I live before?" stays possible
+5  Entries that came from it are checked           "nearest office: Pune" -&gt; to be asked again</code></pre>
+<p>Step 5 is almost always missing. One changed fact makes others wrong: the office, the time to work, the favorite restaurant.</p>
+<p><strong>How is it read?</strong> Not all of it. The short list (name, language, diet, city) is always there. The rest is searched with the question, and only entries above a limit are used. The most frequent complaint about memory is not "it forgot something". It is "why does it talk about my cat when I ask about taxes?"</p>
 <h3>When to write something down</h3>
 <p>Not after every sentence. A good rule: write down what will still be true and useful in a month.</p>
 <pre data-lang="text" data-file="From one conversation"><code>"I am vegetarian"                        store: true for years
@@ -236,4 +300,6 @@ Good   "Find out why PostgreSQL 15 refuses connections when the disk is full, an
 <section class="xtra"><h2>Check yourself</h2>
 <div class="lvl extra">Extra depth</div>
 <details class="qa"><summary><span>An agent must read 200 files to answer one question. How?</span></summary><div><p>Not all in one context. Read them one by one or in groups, write a short note for each, and then answer from the notes. Several agents can do this at the same time, because the files do not depend on each other.</p></div></details>
-<details class="qa"><summary><span>How do you know when a summary is good?</span></summary><div><p>Give the summary to a fresh model and let it continue the task. If it asks for something that was already known, or repeats a mistake, that point was missing. Do this with 50 stored tasks before you change the summary prompt.</p></div></details></section>
+<details class="qa"><summary><span>How do you know when a summary is good?</span></summary><div><p>Give the summary to a fresh model and let it continue the task. If it asks for something that was already known, or repeats a mistake, that point was missing. Do this with 50 stored tasks before you change the summary prompt.</p></div></details>
+<details class="qa"><summary><span>A tool returns 30,000 tokens, and your maximum is 4,000. What exactly does the model get?</span></summary><div><p>The most important part (first rows, errors, a summary by code), the total ("412 rows, 40 shown"), the name of the file with everything, and how to get more: "Use filter= or page=". Never cut silently. Otherwise the model believes that 40 rows are all.</p></div></details>
+<details class="qa"><summary><span>A user says: &quot;Forget that I am vegetarian.&quot; Two weeks later, the assistant suggests vegetarian food. How can that be?</span></summary><div><p>The sentence was deleted, but a conclusion from it stayed: "likes restaurant X", or a summary of an old conversation. Each entry needs its origin, so that everything that came from it can be deleted too.</p></div></details></section>

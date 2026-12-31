@@ -42,6 +42,15 @@
 <figure class="ix flow"><div class="fs"><svg viewBox="0 0 673 87" style="width:673px" role="img" aria-label="The life of a job in a queue. Click a box."><defs><marker id="mkqueuesfailures1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M92.4 27.5H121.4" marker-end="url(#mkqueuesfailures1)"/><path class="ed" d="M220.5 27.5H280.7" marker-end="url(#mkqueuesfailures1)"/><path class="ed" d="M171.5 53.0V71.0H467.4V56.0" marker-end="url(#mkqueuesfailures1)"/><path class="ed" d="M513.6 27.5H573.8" marker-end="url(#mkqueuesfailures1)"/><g class="nd n-bx" data-t="Waiting" data-d="The job is stored on disk, so a crash does not lose it."><rect x="2.0" y="2.0" width="88.4" height="51" rx="9"/><text class="nt" x="46.2" y="24.0" text-anchor="middle">Waiting</text><text class="ns" x="46.2" y="39.0" text-anchor="middle">in the queue</text></g><g class="nd n-b" data-t="Taken" data-d="A worker takes it. It is not deleted. It is only invisible to others for a time."><rect x="124.4" y="2.0" width="94.1" height="51" rx="9"/><text class="nt" x="171.5" y="24.0" text-anchor="middle">Taken</text><text class="ns" x="171.5" y="39.0" text-anchor="middle">for 5 minutes</text></g><g class="nd n-t" data-t="Done" data-d="Only now is it removed from the queue."><rect x="283.7" y="2.0" width="105.5" height="51" rx="9"/><text class="nt" x="336.5" y="24.0" text-anchor="middle">Done</text><text class="ns" x="336.5" y="39.0" text-anchor="middle">worker confirms</text></g><g class="nd n-a" data-t="Failed" data-d="If the worker dies, nobody confirms. After 5 minutes the job is visible again, and another worker takes it."><rect x="423.2" y="2.0" width="88.4" height="51" rx="9"/><text class="nt" x="467.4" y="24.0" text-anchor="middle">Failed</text><text class="ns" x="467.4" y="39.0" text-anchor="middle">time is over</text></g><g class="nd n-r" data-t="Set aside" data-d="A job that fails three times goes into a separate list. A person looks at it. Without this, one bad job blocks workers forever."><rect x="576.8" y="2.0" width="94.1" height="51" rx="9"/><text class="nt" x="623.9" y="24.0" text-anchor="middle">Set aside</text><text class="ns" x="623.9" y="39.0" text-anchor="middle">after 3 tries</text></g><text class="el" x="250.6" y="21.5" text-anchor="middle">confirm</text><text class="el" x="319.4" y="74.5" text-anchor="middle">no answer</text><text class="el" x="543.7" y="21.5" text-anchor="middle">3 times</text></svg></div><figcaption>The life of a job in a queue. Click a box.</figcaption></figure>
 <p>Because a job can be taken twice, each job must be safe to repeat. <a href="#agent-state">Saving state and recovery</a> explains how.</p>
 <div class="live"><h4>The interviewer pushes on the queue</h4><div class="tn i"><b>Interviewer</b><p>How long may a job be invisible?</p></div><div class="tn y"><b>You</b><p>Longer than the job normally needs. If p99 is two minutes, I take five. If it is too short, a second worker starts the same job. If it is too long, a job of a dead worker waits for nothing. For jobs with very different lengths, the worker extends the time while it works.</p></div><div class="tn i"><b>Interviewer</b><p>The list of jobs that were set aside grows. Who looks at it?</p></div><div class="tn y"><b>You</b><p>An alarm on its size, and each entry has the last error. Often 500 entries have the same reason, for example a new file type. We repair it once and send all of them again.</p></div><div class="tn i"><b>Interviewer</b><p>Must the order be kept?</p></div><div class="tn y"><b>You</b><p>Only where it matters, and then only inside a group. Changes to the same document must stay in order. Changes to different documents can run at the same time. So I use the document id as the group.</p></div><div class="tn n"><b>What just happened</b><p>Three good habits: a number with a reason, a plan for the failures, and "order only where it is needed".</p></div></div>
+<h3>How long should the queue be?</h3>
+<p>A queue that is too long is a promise that you cannot keep. Calculate it from the time that people wait:</p>
+<pre data-lang="text" data-file="Longest useful queue"><code>Users give up after                     8 seconds
+The answer itself needs                 2 seconds       -&gt; at most 6 seconds of waiting
+The service finishes                    50 requests per second
+Longest useful queue                    6 x 50 = 300 places
+Number 301                              refuse at once: "try again in 10 seconds"</code></pre>
+<p>With 5,000 places, the last one would wait 100 seconds. The user is long gone, but the GPU still works for them. In an overload, such a service is 100% busy and helps nobody. This simple rule has a name, <strong><button type="button" class="tm" data-n="Little&#x27;s law" data-x="Number inside the system = arrival rate x time each one stays.">Little's law</button></strong>: <em>number inside = arrivals per second × time inside</em>.</p>
+<p><strong>Who comes next?</strong> Normally the oldest. In an overload, the <em>newest</em> is sometimes better: the oldest have probably given up already. Some systems switch the order when the waiting time is over a limit. It sounds unfair, and it serves more people.</p>
 <h2>How retries destroy a service</h2>
 <div class="lvl must">Must know</div>
 <p>I simulated this. A service has room for 1,000 calls per second and gets 900. It stops for 10 seconds, then it is healthy again.</p>
@@ -152,6 +161,17 @@ The remaining time is passed on: "You have 8.9 seconds left"</code></pre>
 </table>
 <p>It protects both sides. The broken service gets time to recover, and your users do not wait ten seconds for an error.</p>
 <div class="live"><h4>The interviewer pushes on dependencies</h4><div class="tn i"><b>Interviewer</b><p>Your model provider is down. What do your users see?</p></div><div class="tn y"><b>You</b><p>After 20 calls, the switch opens, and we go to the second provider. Users notice a pause of a second. We have tested the prompts with both models before, because the same prompt can behave differently.</p></div><div class="tn i"><b>Interviewer</b><p>All traffic goes to the second one now. Can it take that?</p></div><div class="tn y"><b>You</b><p>Not without a plan. We have a contract for half of our traffic there, and 5% goes there every day, so that we know it works. In an emergency, the important functions get this half, and summaries and drafts wait.</p></div><div class="tn i"><b>Interviewer</b><p>And if both are down?</p></div><div class="tn y"><b>You</b><p>Then the assistant shows the documents that it found, without a written answer. That is still useful. An error page is not.</p></div><div class="tn n"><b>What just happened</b><p>A second provider that is never used does not work on the day you need it. The candidate sends 5% there every day. That is experience.</p></div></div>
+<h3>One request, and the budget runs out</h3>
+<pre data-lang="text" data-file="Budget 10 seconds. The reranker and the first model replica are slow today"><code> 0.00 s   request arrives.                                    left: 10.0 s
+ 0.04 s   search done
+ 0.34 s   reranker: no answer after 0.3 s -&gt; go on without     left:  9.6 s
+ 0.35 s   model, replica 3, limit 4 s for the first word
+ 4.35 s   no word -&gt; stop. Replica 3 gets a bad point          left:  5.6 s
+ 4.36 s   model, replica 8, limit min(4 s, 5.6 s) = 4 s
+ 4.80 s   first word
+ 6.90 s   last word                                            the user waited 4.8 s for the first word</code></pre>
+<p>Without limits, this request would have waited 30 seconds for the <button type="button" class="tm" data-n="reranker" data-x="A model that reads the question and one text together and says how well the text answers it.">reranker</button>, and then the same for replica 3. Two details: the <em>second</em> try goes to <strong>another</strong> replica, and the first call is really <strong>cancelled</strong>. If you only stop waiting, replica 3 still writes the complete answer for nobody.</p>
+<p><strong>Do not wait for the limit: ask twice.</strong> If the first word usually comes after 0.4 seconds and in 95% of the cases before 1.2, send a second request after 1.2 seconds to another replica and take the faster one. That costs 5% more requests and removes most of the very slow cases. It is called a <strong><button type="button" class="tm" data-n="hedged request" data-x="The same call is sent to a second server if the first one is late. The faster answer is used.">hedged request</button></strong>. Only for reading, or with an id.</p>
 <h2>Staying useful when something is broken</h2>
 <div class="lvl must">Must know</div>
 <p>For each part, answer one question before it breaks: "What do we show without it?"</p>
@@ -164,7 +184,7 @@ The remaining time is passed on: "You have 8.9 seconds left"</code></pre>
 </thead>
 <tbody>
 <tr>
-<td><button type="button" class="tm" data-n="reranker" data-x="A model that reads the question and one text together and says how well the text answers it.">Reranker</button></td>
+<td>Reranker</td>
 <td>The unsorted list. A little worse</td>
 </tr>
 <tr>
@@ -200,7 +220,48 @@ The remaining time is passed on: "You have 8.9 seconds left"</code></pre>
 100%
 Old jobs from the queue             slowly, beside the live traffic
 Jobs that are too old               throw them away. Nobody needs a push message from three hours ago</code></pre>
-</section><h2>What goes wrong in production</h2>
+</section><h2>Break it on purpose</h2>
+<div class="lvl must">Must know</div>
+<p>You do not know if a fallback works until you have used it. So teams create failures, in a controlled way:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Test</th>
+<th>What you do</th>
+<th>What often happens the first time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kill a worker</td>
+<td>One of 40, during the day</td>
+<td>Fine. This is the easy one</td>
+</tr>
+<tr>
+<td>Make a part <strong>slow</strong> and not dead</td>
+<td>The reranker answers after 5 seconds</td>
+<td>Everything hangs: a time limit is missing</td>
+</tr>
+<tr>
+<td>Turn off the main provider</td>
+<td>For 10 minutes, announced</td>
+<td>The key of the second one has expired</td>
+</tr>
+<tr>
+<td>Fill the queue</td>
+<td>10 times the load, in a test system</td>
+<td>The program needs too much memory and dies</td>
+</tr>
+<tr>
+<td>Send a broken job</td>
+<td>A file that crashes the parser</td>
+<td>It goes round and round, all workers die one after the other</td>
+</tr>
+</tbody>
+</table>
+<p>The second line finds the most. <strong>Slow is worse than dead:</strong> a dead part gives an error at once, and a slow one keeps everybody waiting. Start small: one worker, five minutes, during the day when everybody is there.</p>
+<div class="live"><h4>The interviewer describes a strange evening</h4><div class="tn i"><b>Interviewer</b><p>Your system runs at 60% load. At 20:00, everything becomes slow. The load is still 60%. What happened?</p></div><div class="tn y"><b>You</b><p>If the arrivals are the same and people wait longer, then each request needs longer. More are inside at the same time. I look at the time of each part. Is one of them slow, for example the database for permissions?</p></div><div class="tn i"><b>Interviewer</b><p>The database needs 400 ms and not 5. A backup is running.</p></div><div class="tn y"><b>You</b><p>Then all workers wait for it, and the processors are idle. That is why the load looks normal. The number that would have shown it is "requests inside right now", and not "processor in %".</p></div><div class="tn i"><b>Interviewer</b><p>What do you change?</p></div><div class="tn y"><b>You</b><p>Today: a limit of 50 ms and the kept rights from the last minute. Tomorrow: the backup from a copy of the database. And a new alarm on the number inside.</p></div><div class="tn n"><b>What just happened</b><p>Little's law again: same arrivals, longer time, more inside. The candidate used it without naming it.</p></div></div>
+<h2>What goes wrong in production</h2>
 <div class="lvl must">Must know</div>
 <div class="story"><h4>An invented incident: the slow address book</h4><p>The address service becomes slow: 30 seconds, and before it was 20 ms. It is not important, it only shows the user's photo. But each request of the assistant waits for it. After one minute, all 400 workers wait for photos. The assistant is down, although the model, the search and the database are healthy.</p></div>
 <p>A photo stopped the whole product. The repair needed one line: a time limit of 200 ms, and without an answer there is no photo.</p>
@@ -299,4 +360,6 @@ Jobs that are too old               throw them away. Nobody needs a push message
 <section class="xtra"><h2>Check yourself</h2>
 <div class="lvl extra">Extra depth</div>
 <details class="qa"><summary><span>Why is the age of the oldest job a better alarm than the number of jobs?</span></summary><div><p>10,000 small jobs can be done in a minute, and 50 large ones can need a day. The age says directly how long somebody waits.</p></div></details>
-<details class="qa"><summary><span>A user sends a message and the app shows an error. The user sends it again. Now the message is there twice. Repair it.</span></summary><div><p>The app creates an id for each message <em>before</em> sending it. The second try has the same id, and the server ignores it. The server must return the same good answer as for the first one, and not an error.</p></div></details></section>
+<details class="qa"><summary><span>A user sends a message and the app shows an error. The user sends it again. Now the message is there twice. Repair it.</span></summary><div><p>The app creates an id for each message <em>before</em> sending it. The second try has the same id, and the server ignores it. The server must return the same good answer as for the first one, and not an error.</p></div></details>
+<details class="qa"><summary><span>80 requests per second arrive, and each one stays 3 seconds. How many are inside? The time rises to 5 seconds. And now?</span></summary><div><p>80 × 3 = 240. Then 400. If you have places for 300, a queue begins, although not a single request more arrives.</p></div></details>
+<details class="qa"><summary><span>Why should the second try not go to the same server?</span></summary><div><p>The server was probably the reason: too hot, too full, broken. A second one is an independent try. If the <em>request</em> is the reason (for example a prompt that crashes the engine), a second server will crash too. So after two failures on two servers, stop.</p></div></details></section>

@@ -95,6 +95,30 @@ Round      On the training examples      On examples that it never saw
 ```
 Always keep some examples outside the training. When the second column rises, stop.
 
+### What really happens in one step
+```text file="One example, seen from inside"
+Tokens         <system> You are ... <user> order came broken <assistant> I am sorry about that . Please send a photo ...
+Counts?           no   no  no         no    no    no             yes yes yes ...
+Chance now                                                        0.31 0.88 0.95 0.40 0.77 ...        for the RIGHT next token
+Loss = average of -ln(chance), only where "yes"                  1.17 0.13 0.05 0.92 0.26 ...   -> 0.51
+```
+The part with "no" is called the **mask**. Two of the most frequent mistakes in fine-tuning are here:
+
+- **The mask is wrong.** The customer's text is learned too. Later, the model answers with questions, or continues as the customer.
+- **The end mark is missing.** If the mark for "I am finished" is not among the "yes" tokens, the model never learns to stop. It writes until the limit.
+
+So before each training, print *one* example with its mask, token by token, and look at it. It takes two minutes and saves days.
+
+### Where do 1,000 good examples come from?
+| Source | Work | Quality | Careful |
+|---|---|---|---|
+| Real chats that ended well | Sorting, removing names | Real questions, mixed answers | Let an expert rewrite the answers |
+| Experts write them | 10 to 15 minutes each | Best | Expensive. Experts write longer than users want |
+| A strong model writes, people check | 1 to 2 minutes each | Good | License of the model, and its style is copied |
+| Mistakes of the present model, corrected | 3 minutes each | **Teaches most** | Needs a list of mistakes |
+
+A good mix for a start: 300 corrected mistakes, 500 checked model answers, 200 real ones that were rewritten. And write down for each example where it came from, so that you can remove a bad source later.
+
 ## Way 2: learn from comparisons {must}
 For some things, nobody can write the perfect answer. But everybody can say which of two answers is better. This is called learning from **preferences**.
 
@@ -112,6 +136,17 @@ For some things, nobody can write the perfect answer. But everybody can say whic
 | **Reward model + PPO** | First train a judge from the comparisons. Then the model writes new answers, and the judge gives points | Can get better than the examples | Complicated. The model learns to trick the judge |
 
 **Choice for most teams:** first examples, then DPO. The second way is for teams that train large models all the time.
+
+### Build the pairs so that they teach the right thing
+A pair has *all* differences in it, and the model learns all of them:
+
+```text file="What does this pair teach?"
+better   "Your refund of 540 rupees was sent today. It arrives in 5 to 7 days. Is there anything else I can help with?"
+worse    "refund sent"
+You wanted:   friendly and complete
+It learns:    longer is better, end with a question, numbers are good, start with a capital letter ...
+```
+So make pairs that differ in *one* thing, and balance the rest. A simple test: calculate how often the longer answer is the better one. If it is 80%, your model will learn to write long. Bring it to 50 to 60% by leaving out some pairs. Do the same for "contains a list" and "ends with a question".
 
 ### The model tricks the judge
 If the judge likes long and polite answers, the model learns to write long and polite answers, not good ones. The points rise, and the quality falls. This is called **reward hacking**. It always happens if you train long enough.
@@ -172,6 +207,27 @@ Y: No, first I test on tasks that it never saw, and on everything else: does it 
 I: How many tasks do you need?
 Y: Some thousand, and more important, in different difficulties. I test each task with the old model first: 16 tries. I keep those where 2 to 12 are right.
 N: The candidate always asked: can a program check it? This one question decides whether way 3 is possible.
+@end
+
+### From 40% to 90%: what a healthy training looks like
+| Sign | Healthy | Sick |
+|---|---|---|
+| Right results | Rise slowly, with noise | Jump in one night |
+| Length of the answers | Rises, then stays | Grows without end, or falls to almost nothing |
+| Variety: how different are 16 tries? | Falls slowly | Collapses: all 16 are equal. Nothing more to learn |
+| New tasks, never trained | Rise too, with less | Stay flat: it learns the tasks by heart |
+| Old abilities (languages, safety) | Within 1 point | Fall |
+
+Look at the third line. If all tries are the same, their difference is zero, and the training stops, even if the model is not good yet. Then use a higher temperature for writing, or a smaller learning rate, or harder tasks.
+
+@live The interviewer asks for the complete plan
+I: Our agent uses the wrong tool in 12% of the cases. You have four weeks. What do you do?
+Y: Week one, no training. I read 100 of these cases. Usually, half of them have the same reason: two tools with similar descriptions. I repair these, and perhaps 6% are left.
+I: 6% are still too many.
+Y: Weeks two and three: I collect these situations, about 800, and write the right call for each. That is easy to check, because a call is right or wrong. With 2,000 normal situations mixed in, so that it does not forget the rest, I train a LoRA. One evening on one GPU.
+I: And week four?
+Y: Test: wrong tool on *new* situations, and everything else: languages, safety, answers without tools. Then 5% of the users. If a tool is added next month, I must train again. So I would tell the team now: each new tool costs a day.
+N: Repair first, small and checkable data, mixed with normal cases, and the price of the future was named.
 @end
 
 ## Before you release a trained model {must}
@@ -242,4 +298,10 @@ First a prompt with the table descriptions and good examples. If that is not eno
 @end
 @q How do you get 1,000 good examples in two weeks?
 Let the large model write answers for real questions. An expert only accepts, repairs or throws away. This needs about two minutes each. 1,000 examples are 33 hours of work, so two experts need about three days. Check if the license of the large model allows this.
+@end
+@q After the training, your model never stops writing. What is the most likely reason?
+The end mark was not part of what it learned: it was cut off, or the mask left it out. Print one example with ids and mask, and look at the last token.
+@end
+@q Your loss on new examples is lowest after round 2, but the answers read best after round 3. Which version do you take?
+Decide by answers and not by the loss: let people or a tested judge compare 200 answers of both. A small difference in the loss says little about usefulness. If they are equal, take the earlier one, because it has forgotten less.
 @end

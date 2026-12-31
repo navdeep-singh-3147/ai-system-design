@@ -14,6 +14,16 @@
 Three directions, 120 degrees apart. They disturb each other a little.
 That is fine as long as dog, legal and music rarely appear at the same time.</code></pre>
 <p>This works because most things are <em>rare</em>: a text about dogs is usually not also about law and music. So the task is to find the directions, and not to look at single neurons.</p>
+<h3>Measured: a model that squeezes 20 things into 5 places</h3>
+<p>Superposition sounds like a theory. You can watch it happen. I trained a tiny model that must store <strong>20 things in only 5 numbers</strong> and then give them back. The only thing I changed was how often each thing appears.</p>
+<pre data-lang="text" data-file="How many of the 20 things are stored? (measured)"><code>Each thing is present in        Stored
+100% of the examples             5 of 20        one place for each. Clean, and 15 things are thrown away
+ 30%                            10 of 20
+ 10%                            15 of 20
+  3%                            19 of 20
+  1%                            20 of 20        all of them, mixed over the 5 places</code></pre>
+<p>If everything is always there, two things in one place would disturb each other all the time. So the model keeps the 5 most important ones, each in a clean place. If things are <em>rare</em>, two of them almost never meet, and the model risks the mix. In language, nearly everything is rare: a certain name, a certain error message, a certain city. <strong>So a language model will always mix.</strong> That is the reason why you cannot read single neurons, and it is not a mistake of the training.</p>
+<p>It also explains why the next tools look for directions, and why an <button type="button" class="tm" data-n="sparse autoencoder" data-x="A small network that unmixes the inner numbers of a model into many directions, of which only a few are active.">SAE</button> needs far more places than the model has numbers.</p>
 <h2>Four tools, from simple to deep</h2>
 <div class="lvl must">Must know</div>
 <table class="stack">
@@ -45,7 +55,7 @@ That is fine as long as dog, legal and music rarely appear at the same time.</co
 <td>Cause and effect. The strongest</td>
 </tr>
 <tr>
-<td><strong><button type="button" class="tm" data-n="sparse autoencoder" data-x="A small network that unmixes the inner numbers of a model into many directions, of which only a few are active.">Sparse autoencoder</button> (SAE)</strong></td>
+<td><strong>Sparse autoencoder (SAE)</strong></td>
 <td>Which things does it know?</td>
 <td>Unmix the numbers into many thousand directions, of which only a few are active</td>
 <td>Names for directions, with care</td>
@@ -65,6 +75,22 @@ After block 30     " Mumbai"</code></pre>
 </ol>
 <p>With this method, researchers found that many facts are looked up in the middle blocks, in the feed-forward parts, at the last word of the name. Then they changed single facts there.</p>
 <div class="live"><h4>The interviewer checks your judgment</h4><div class="tn i"><b>Interviewer</b><p>A probe finds "this customer is a woman" inside our credit model with 94%. Does the model use it?</p></div><div class="tn y"><b>You</b><p>Not proven. The information is <em>there</em>. It can be there because names contain it. To know if it is used, I change it: I exchange the direction in the inner numbers, or simpler, I change the first name in the input and compare the decision. If the decision changes, it is used.</p></div><div class="tn i"><b>Interviewer</b><p>You need a tool for the bank supervision. Probe, SAE or something simpler?</p></div><div class="tn y"><b>You</b><p>Something simpler. For a legal decision, I would not explain a large model from inside. I would use a model whose reasons can be calculated, and test with pairs of equal cases that differ in one thing. Interpretability is good for finding problems. It is not yet good enough as a legal proof.</p></div><div class="tn n"><b>What just happened</b><p>"There" is not "used". This difference is the most important one in the field, and it fits every question about it.</p></div></div>
+<h3>Build a probe yourself, with all traps</h3>
+<p>You want to know during the writing if an answer will be wrong. With an open model, this is a day of work:</p>
+<ol class="walk">
+<li><strong>Data.</strong> 4,000 questions with known answers. Let the model answer, and mark each answer right or wrong.</li>
+<li><strong>Collect the inner numbers.</strong> For each answer, take the 4,096 numbers after block 20, at the last token of the <em>question</em>, before the first word of the answer.</li>
+<li><strong>Train</strong> a logistic regression from 4,096 numbers to "will be wrong". It takes seconds.</li>
+<li><strong>Try several blocks.</strong> Early blocks know only words, the last ones only the next token. The middle is usually best.</li>
+<li><strong>Test on other topics.</strong> Train with geography and history, test with medicine.</li>
+</ol>
+<pre data-lang="text" data-file="Results (typical picture, invented numbers)"><code>Block                                    5       12      20      28
+Right, same topics                      58%     74%     83%     79%
+Right, new topics                       51%     66%     76%     70%        &lt;- report this line
+
+Simple comparison: length of the question     61%
+Simple comparison: chance of the first token  72%</code></pre>
+<p>Without the last two lines, "76%" sounds great. With them, you see that the probe is only 4 points better than a number that you get for free. <strong>Always compare a look inside with a simple look from outside.</strong> This is the most frequent weakness of such projects.</p>
 <h2>Unmixing: sparse autoencoders</h2>
 <div class="lvl must">Must know</div>
 <figure class="ix flow"><div class="fs"><svg viewBox="0 0 637 55" style="width:637px" role="img" aria-label="How an SAE makes readable directions. Click a box."><defs><marker id="mkinterpretability1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M119.0 27.5H148.0" marker-end="url(#mkinterpretability1)"/><path class="ed" d="M252.8 27.5H281.8" marker-end="url(#mkinterpretability1)"/><path class="ed" d="M392.3 27.5H421.3" marker-end="url(#mkinterpretability1)"/><path class="ed" d="M392.3 27.5H538.0" marker-end="url(#mkinterpretability1)"/><g class="nd n-bx" data-t="Inner numbers" data-d="Taken from one place in the model, for millions of tokens."><rect x="2.0" y="2.0" width="115.0" height="51" rx="9"/><text class="nt" x="59.5" y="24.0" text-anchor="middle">Inner numbers</text><text class="ns" x="59.5" y="39.0" text-anchor="middle">4,096, mixed</text></g><g class="nd n-b" data-t="Make wide" data-d="Each place should stand for one thing."><rect x="151.0" y="2.0" width="99.8" height="51" rx="9"/><text class="nt" x="200.9" y="24.0" text-anchor="middle">Make wide</text><text class="ns" x="200.9" y="39.0" text-anchor="middle">100,000 places</text></g><g class="nd n-r" data-t="Only a few" data-d="A penalty forces nearly all places to zero. This makes them clean."><rect x="284.8" y="2.0" width="105.5" height="51" rx="9"/><text class="nt" x="337.6" y="24.0" text-anchor="middle">Only a few</text><text class="ns" x="337.6" y="39.0" text-anchor="middle">about 50 active</text></g><g class="nd n-a" data-t="Rebuild" data-d="Must be nearly equal to the start. Else something was lost."><rect x="424.3" y="2.0" width="82.7" height="51" rx="9"/><text class="nt" x="465.7" y="24.0" text-anchor="middle">Rebuild</text><text class="ns" x="465.7" y="39.0" text-anchor="middle">4,096 again</text></g><g class="nd n-t" data-t="Give names" data-d="Look at the texts in which place 31,412 is active. All about the Golden Gate Bridge? Then this is its name."><rect x="541.0" y="2.0" width="94.0" height="51" rx="9"/><text class="nt" x="588.0" y="24.0" text-anchor="middle">Give names</text><text class="ns" x="588.0" y="39.0" text-anchor="middle">by examples</text></g></svg></div><figcaption>How an SAE makes readable directions. Click a box.</figcaption></figure>
@@ -94,6 +120,46 @@ After block 30     " Mumbai"</code></pre>
 </table>
 <p>So in 2025 and 2026, the field became more careful. A good answer names one success and one doubt.</p>
 <p><strong>Circuits.</strong> The next question is how directions are connected: which one causes which. With such maps, researchers showed for some examples that a model plans the rhyme <em>before</em> it writes the line, and that it uses partly the same steps in different languages. But each map covers only a small case and needs much work.</p>
+<h3>From an SAE direction to a claim</h3>
+<p>You find place 31,412, and its 20 strongest examples are all about refunds. May you call it "refund"? Not yet. Four tests make a name trustworthy:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Test</th>
+<th>Question</th>
+<th>Example of a failure</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Weak examples</strong></td>
+<td>What is in the texts where it is only a little active?</td>
+<td>"Money back", but also "come back" and "background"</td>
+</tr>
+<tr>
+<td><strong>The other direction</strong></td>
+<td>Of 100 new texts about refunds, in how many is it active?</td>
+<td>Only in 35. There are other places for the rest</td>
+</tr>
+<tr>
+<td><strong>Change it</strong></td>
+<td>If you switch it off, does the model speak less about refunds?</td>
+<td>Nothing changes. It was there, but not used</td>
+</tr>
+<tr>
+<td><strong>Chance</strong></td>
+<td>Do random directions give equally nice examples?</td>
+<td>Yes. People find a pattern in everything</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="text" data-file="How to steer, and its price (typical picture)"><code>Strength of the direction      What happens
+0                              normal
+4                              mentions refunds a little more often
+10                             speaks about refunds in each answer
+20                             broken sentences: "refund the refund of refunds"</code></pre>
+<p>Between "no effect" and "broken" there is only a small useful area. It is different for each direction and each model. That is why a clear sentence in the prompt is still the better tool for most products.</p>
+<div class="live"><h4>The interviewer asks what you would do with a result</h4><div class="tn i"><b>Interviewer</b><p>You found a direction for "the user is angry" in our support model. What can we do with it?</p></div><div class="tn y"><b>You</b><p>Three things, from safe to risky. Watch: measure for each day how many users are angry, without a second model. Decide: if it is high for three messages, offer a person. Steer: make the model calmer. I would do the first two.</p></div><div class="tn i"><b>Interviewer</b><p>Why not the third?</p></div><div class="tn y"><b>You</b><p>The direction may hold more than anger, for example "short messages" or "capital letters". If I push against it, the answers may become long or strange. For a calmer tone, I write a sentence in the prompt and test it.</p></div><div class="tn i"><b>Interviewer</b><p>How do you check the first use?</p></div><div class="tn y"><b>You</b><p>500 messages, judged by people as angry or not, with sarcasm and with Hinglish. And I compare with the simplest idea: a small classifier on the text. If that is as good, I use it, because it also works after we change the model. The direction does not.</p></div><div class="tn n"><b>What just happened</b><p>The last sentence is practical: everything from inside a model is lost with the next model.</p></div></div>
 <h2>What can an engineer use today?</h2>
 <div class="lvl must">Must know</div>
 <table class="stack">
@@ -214,4 +280,6 @@ Together: the probe looks at everything, the second model only at the 3% that lo
 <section class="xtra"><h2>Check yourself</h2>
 <div class="lvl extra">Extra depth</div>
 <details class="qa"><summary><span>A classifier for spam uses the inner numbers of a language model and is excellent. Have you explained the language model?</span></summary><div><p>No. You have shown that information about spam can be read from its numbers. You do not know if the model itself ever uses it.</p></div></details>
-<details class="qa"><summary><span>Why must only a few places of an SAE be active at once?</span></summary><div><p>If all may be active, there are many ways to rebuild the numbers, and the places mean nothing. With few, each one must stand for something clear.</p></div></details></section>
+<details class="qa"><summary><span>Why must only a few places of an SAE be active at once?</span></summary><div><p>If all may be active, there are many ways to rebuild the numbers, and the places mean nothing. With few, each one must stand for something clear.</p></div></details>
+<details class="qa"><summary><span>In my table, why does the model store only 5 things if all are always present?</span></summary><div><p>It has 5 numbers. Each clean direction needs one. A sixth thing would disturb another one in <em>every</em> example, and that costs more than leaving it out. So the least important 15 are dropped.</p></div></details>
+<details class="qa"><summary><span>A paper says: &quot;We removed the deception feature, and the model became honest: 71% to 88%.&quot; Name three questions.</span></summary><div><p>What happens if you remove a <em>random</em> direction of the same size? Did other abilities fall (is it only less talkative)? And how was "honest" measured, on the same data that was used to find the direction?</p></div></details></section>

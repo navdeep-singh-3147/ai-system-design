@@ -42,6 +42,26 @@ Y: The learning rate. LoRA needs about ten times more than full training, near 2
 N: Each answer has a mechanism. "Rank is a hyperparameter" would have been correct and useless.
 @end
 
+## Test the idea: how much rank does a change need? {must}
+"The change is simple" is a claim. I tested it with a small network. First it learned task A (92% right). Then the task changed a little, in a way that needs exactly **two** independent directions. Without new training, it had 43%.
+
+```text file="Adapting to the new task (measured, small network with 35,600 numbers)"
+Method                 Numbers that are trained        Right on new data
+No training                        0                         43%
+LoRA, rank 1                     650                         75%        too little
+LoRA, rank 2                   1,300                         93%        enough
+LoRA, rank 4                   2,600                         94%
+LoRA, rank 32                 20,800                         93%        nothing gained
+All weights                   35,594                         93%
+```
+At rank 2, it is as good as the full training, with 4% of the numbers. More rank brings nothing. This is the reason behind the advice "start with 16": you do not know how many directions your task needs, and 16 is usually more than enough.
+
+I also looked at the change that the *full* training made. Its two largest directions carried 71% of it. The other 29% were spread over all other directions. They did not help the task: this is noise that the full training adds, and a part of the reason why full training forgets more.
+
+@why
+**What does this mean for your settings?** If quality is bad at rank 16, a higher rank is rarely the solution. Try rank 64 *once*. If it brings nothing, the problem is the data or the learning rate.
+@end
+
 ## QLoRA: a large model on one GPU {must}
 In LoRA, the frozen weights are only read. So they can be stored roughly, in 4 bits, while the small additions stay in 16 bits.
 
@@ -51,6 +71,27 @@ LoRA, frozen part in 16 bits     140 GB + about 25 GB                165 GB     
 QLoRA, frozen part in 4 bits      35 GB + about 25 GB                 60 GB        one GPU with 80 GB
 ```
 **What you give up:** the 4-bit weights must be unfolded for each calculation, so a step is slower. And the additions learn to work with the *rough* weights. If you add them to the exact weights later, test again.
+
+### What 4 bits really store
+"4 bits" means that each weight is one of only 16 values. How can a model survive that? The weights are cut into small blocks, for example 64 numbers, and each block gets its own scale:
+
+```text file="A block of weights in 4 bits (shortened to 4 numbers)"
+Original            0.021     -0.107      0.064      0.003
+Scale of the block  0.107                                              the largest value, stored exactly
+Divided             0.20      -1.00       0.60       0.03
+Nearest of the 16   0.20      -1.00       0.54       0.00
+Back again          0.021     -0.107      0.058      0.000             small errors
+```
+The 16 values are not at equal distances. Weights are often near zero, so more values lie there. This format is called **NF4**. With the scales, it needs about 4.5 bits for each weight and not 4.
+
+```text file="Memory for QLoRA with Llama 3.1 8B on one GPU with 16 GB"
+Frozen weights          8B x 0.56 bytes                             4.5 GB
+Additions, rank 16      about 42 million numbers, 2 bytes           0.1 GB
+Their gradients + Adam  42 million x (2 + 8) bytes                  0.4 GB
+Intermediate results    batch 2, 2,048 tokens, with checkpointing   about 5 GB       <- the part that you can change
+Together                                                            about 10 GB. It fits
+```
+If it does not fit, make the *texts* shorter or the batch smaller. A smaller rank saves almost nothing.
 
 ## How good is it, compared with training everything? {must}
 | Task | LoRA | All weights |
@@ -86,6 +127,36 @@ Y: Then this one gets a merged copy on its own replicas, and the other 199 share
 I: Can I use two additions at the same time, one for the style and one for the task?
 Y: Technically you can add both. But they were trained alone and can disturb each other, so I would test it, or train one with both kinds of data.
 N: The first two answers use the traffic to decide. The third one is honest about something that only sometimes works.
+@end
+
+## 200 additions on one server: what the engine does {must}
+```text file="One step with four requests, two customers, and one without an addition"
+Request   Customer      Work in one layer
+1         A             W x input  +  B_A x (A_A x input)
+2         A             W x input  +  B_A x (A_A x input)
+3         B             W x input  +  B_B x (A_B x input)
+4         -             W x input
+
+The large part (W x input) is done once for all four together: one large, fast multiplication
+The small parts are done by group: customer A with 2 requests, B with 1
+```
+The small part is less than 1% of the work, but it is many small pieces, and GPUs like large ones. So the real loss is often 5 to 20%, and it grows with the number of *different* additions in the same step.
+
+| Situation | What happens | What you do |
+|---|---|---|
+| The addition of customer C is not in the GPU | It is loaded from normal memory: some milliseconds. From disk or network: up to seconds | Keep the 50 most used in the GPU, load at the *arrival* of the request and not when its turn comes |
+| 60 different additions in one batch | Many small calculations | A limit for different additions in one step, for example 32 |
+| Customers with rank 8 and rank 64 | Space is reserved for the largest | One rank for all, for example 16 |
+| Customer D sends one request a day | Its addition is never in the GPU | Fine. The first answer is a little slower |
+
+@live The interviewer builds a product with it
+I: Every customer can upload examples and gets an own model by pressing a button. Design it.
+Y: The button starts a job in a queue: check the examples, train an addition with fixed settings, test it, and offer it. The training needs one GPU for less than an hour. The customer never sees settings.
+I: How do you know that it is better than before?
+Y: I keep 10% of the examples back. The new version must beat the base model *with a good prompt* on them. If it does not, I say so: "Your examples did not improve the model." That happens often with fewer than 100 examples.
+I: Customer A uploads harmful examples.
+Y: The addition can weaken the safety of the model, also by accident. So the same safety test as for the base model runs on each addition, and the examples are checked before the training. And the addition belongs to one customer only, so nobody else can load it.
+N: The candidate treats the training as the small part, and the check before and after as the product.
 @end
 
 ## Other small ways {extra}
@@ -159,4 +230,10 @@ It learns more, forgets more, needs more memory and learns small data sets by he
 @end
 @q You can train with 500 examples. All weights or LoRA?
 LoRA, with a small rank such as 8. With 500 examples, full training would learn them by heart and forget other things.
+@end
+@q You merge an addition into the model and then store it in 4 bits. Quality falls more than expected. Why?
+The addition changes each weight only a little. If the rounding to 16 values is larger than this change, a part of the addition disappears. Compare the merged model in 16 bits and in 4 bits. If only the second is bad, keep the addition separate in 16 bits.
+@end
+@q Why does LoRA forget less than full training?
+It can move the weights only in a few directions, so most of what the model knew stays untouched. Full training moves everything a little, also in directions that have nothing to do with the task. In my small test, 29% of the full change was in such directions.
 @end

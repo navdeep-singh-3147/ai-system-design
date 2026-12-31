@@ -47,6 +47,28 @@ Y: Not at all. There is no single right result to vote on, and the customer wait
 N: Independence, holes in the judge, and then "not at all" for a case where it does not fit. That is good judgment.
 @end
 
+### Vote or not? It depends on the wrong answers
+The table above used the hardest case: only one possible wrong answer. In real tasks, wrong answers are often *different* from each other. I simulated 20,000 votes:
+
+```text file="Share of right votes. One try is right in 40% (simulated)"
+Kinds of wrong answers             Vote over 5       Vote over 15
+1    (yes or no questions)             32%               21%          voting harms
+3    (four choices)                    51%               69%          voting helps
+10   (a number as the result)          64%               92%          voting helps a lot
+```
+The right answer is always the same, and the wrong ones are spread. So for a calculation with a number as the result, voting works even if the model is wrong more often than right. For yes-or-no questions, it does not. This detail is missing in most answers in interviews.
+
+**In reality the gain is smaller,** because the wrong answers are not random. If a task has a typical trap, most tries fall into the same one. So measure the real spread: run 50 tasks 15 times each and look at the second most frequent answer.
+
+### Stop early and save money
+You rarely need all 15 tries. If the first 4 answers are equal, the vote is almost decided:
+
+```text file="Adaptive voting (example, 1,000 questions)"
+Always 15 tries                                  15,000 tries       86% right
+Stop when one answer leads by 3                   5,900 tries       86% right        61% cheaper
+```
+There is a free signal in it too: *how equal* the answers are. If 14 of 15 agree, the answer is right much more often than with 6 of 15. So a system can say "I am not sure" or ask a person when the tries disagree. This is one of the best simple measures of uncertainty, see [Hallucination](#hallucination).
+
 ## How a model learns to think {must}
 Asking "think step by step" helps a little. Reasoning models were *trained* for it.
 
@@ -76,6 +98,33 @@ The last line is a real problem: **overthinking**. So newer models get different
 | Problem | A right result by luck gets points too | Expensive, and the step judge can be tricked |
 | Used | Most large trainings since 2025 | Good for *choosing* the best of many tries |
 
+### What happens inside a long solution
+The number of tokens alone does not make a solution good. Researchers have looked at which parts matter. In typical long solutions you find four kinds of steps:
+
+| Kind | Example | Useful? |
+|---|---|---|
+| Plan | "First I need the price without tax" | Yes. A wrong plan costs everything after it |
+| Calculate | "450 / 1.18 = 381.36" | Yes, if it is right |
+| Check | "381.36 × 1.18 = 450. Good" | Yes, once |
+| Repeat | "Let me check again ... and again ..." | No. It only costs |
+
+```text file="Where the tokens go in one long solution (example, 6,200 tokens)"
+Plan           400
+Calculate    1,700         the answer was already right here, after 2,100 tokens
+Check          900
+Repeat       3,200         half of the bill, and nothing changed
+```
+In several studies, the first solution inside a long text was already right in most cases. So newer models are trained to stop: points for the right result, minus a small price for tokens *after* the result was found.
+
+### The budget as a tool
+```text file="The same model with a limit for thinking tokens (typical picture, invented numbers)"
+Limit                 500       2,000       8,000       32,000
+Easy questions        93%        94%         94%          93%
+Medium                61%        78%         83%          83%
+Hard                  12%        29%         47%          58%
+```
+Read it by rows. Easy questions need nothing. Medium ones need up to 8,000. Only the hard ones use the large budget. So one limit for all is always wrong: too expensive for the first row and too small for the last. A small model that sorts questions into three groups pays for itself on the first day.
+
 ## Can you believe the thoughts? {must}
 You see 2,000 tokens of thinking and an answer. It looks like an explanation. Is it the real reason?
 
@@ -95,6 +144,32 @@ Y: No. The explanation must be the real reason, and I cannot prove that the text
 I: Should users see the thoughts?
 Y: A short summary, yes. It shows that something happens, and it helps them to notice a misunderstanding. The raw text can contain wrong ideas on the way, private data from tools, or rules of the system.
 N: The first answer separates "makes a decision" from "writes a text". This separation solves many problems with language models in banks and hospitals.
+@end
+
+## Thinking while using tools {must}
+In an agent, thinking and acting take turns. This changes three things:
+
+@steps
+1. **The model can check with the world and not only with itself.** "Is the file there?" is answered by a tool in 10 ms. Thinking about it for 500 tokens brings nothing.
+2. **The thoughts between the steps must be kept.** If your program removes them, the model does not know *why* it called the tool. It then often calls the same tool again. Many APIs therefore give the thoughts back to you in a protected form, and you must send them unchanged with the next request.
+3. **Thoughts fill the context.** 30 steps with 1,000 tokens of thinking each are 30,000 tokens. Old thoughts, from tasks that are finished, can be removed.
+@end
+
+```text file="An agent with and without thoughts in the history"
+Step 4   thought: "The price is missing in table A, so I look into table B."
+         tool: query(B)      result: 1,499
+Step 5   WITH the thought:       "B has the price. Now I can calculate the total."
+         WITHOUT the thought:    "I need the price. I look into table A."             a circle begins
+```
+
+@live The interviewer asks for a decision
+I: Our support agent uses the highest effort for all steps. It costs a lot. What would you change?
+Y: I would look at the steps separately. Choosing the next tool is easy in 80% of the cases: no or low effort. Deciding if a refund is allowed has many conditions: medium. Writing the answer: none. Then I compare the solved rate on 300 saved chats.
+I: And if the solved rate falls by one point?
+Y: Then I ask what one point is worth. With 50,000 chats a day, it is 500 people who call a person instead, about 3 dollars each, so $1,500 a day. If I save $4,000 a day in tokens, it is a good trade in money. But I would first look *which* chats are lost. If they are all refunds, I raise the effort only there.
+I: How do you find the right level for a new product?
+Y: Start high, so that I know what is possible. Then go down until the quality falls, and go one step back.
+N: Effort for each step, a value for one point of quality, and a simple search from the top. Practical and complete.
 @end
 
 ## When does it pay? {must}
@@ -169,4 +244,10 @@ All wrong: 0.7 to the power of n. For n = 7: 0.082. So 7 tries give 92%, if they
 @end
 @q Your model is right in 55% of yes-or-no questions. Vote over 5?
 It rises to about 59%. A little gain for five times the price. A better prompt or more information in it would probably bring more.
+@end
+@q Your voting system has 15 tries. In 30% of the questions, the best answer has only 5 or 6 votes. What do you do with them?
+Do not hide it. These are the questions where the system is unsure. Give them to a stronger model or a person, or answer "I am not sure". In most tests, the share of right answers is far lower in this group than in the group with 12 or more votes.
+@end
+@q A reasoning model gets 5 examples with complete solutions in the prompt and becomes worse. Why?
+It copies the style of your solutions, which are shorter or less careful than its own way. For such models, describe the goal, the rules and how the result is checked. Give examples only for the *form* of the final answer.
 @end

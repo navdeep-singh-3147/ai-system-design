@@ -35,6 +35,24 @@ Best for training               91B              20                   $1.8M     
 Best for many users             30B             250                   about 1.3 x     0.33</code></pre>
 <p>Llama 3.1 8B read about 15 trillion tokens. That is almost 1,900 for each weight, and nearly 100 times more than the rule says.</p>
 <div class="live"><h4>The interviewer pushes on size</h4><div class="tn i"><b>Interviewer</b><p>So how large is your model?</p></div><div class="tn y"><b>You</b><p>First I ask: how many people will use it? If it is a research test, I take the 90 billion. If a million people use it each day, the answers cost more than the training after some weeks. Then I take about 30 billion and train it longer. I would also ask if there is enough <em>good</em> text. 30 billion times 250 are 7.5 trillion tokens.</p></div><div class="tn i"><b>Interviewer</b><p>How do you know that your model will be good before you spend the money?</p></div><div class="tn y"><b>You</b><p>I train five small models, from 100 million to 3 billion weights, with exactly the same data and settings. I draw the line and predict the loss of the large one. In the first two days of the large run, I compare. If it is above the line, something is wrong, and I stop.</p></div><div class="tn i"><b>Interviewer</b><p>The loss is as predicted. But the users are not happy.</p></div><div class="tn y"><b>You</b><p>The line predicts the <em>loss</em>, not if the model can follow an instruction or solve a task. Those can come late or suddenly. So I also test some tasks at each size.</p></div><div class="tn n"><b>What just happened</b><p>Size from the use, a prediction before the money, and the limits of the prediction. This is the reasoning of somebody who has responsibility for a budget.</p></div></div>
+<h3>Make the prediction yourself</h3>
+<pre data-lang="text" data-file="Five small runs, then one large prediction (invented, but typical numbers)"><code>Weights       Operations      Loss on new text
+0.1B           1e19             3.10
+0.3B           1e20             2.72
+1B             1e21             2.42
+3B             1e22             2.18
+                                              each time 10 times more work: the part above 1.2 shrinks by about 20%
+                                              (1.90 -&gt; 1.52 -&gt; 1.22 -&gt; 0.98)
+Prediction
+30B            1e24             1.2 + 0.98 x 0.8 x 0.8 = 1.83</code></pre>
+<p>The number 1.2 in this example is the part of the loss that <em>no</em> model can remove. Text has real surprise: after "My favorite color is", nobody can know the next word. So the curve does not go to zero. It goes to this floor.</p>
+<p>Three rules, so that the prediction is worth something:</p>
+<ul>
+<li><strong>Everything else stays the same:</strong> same data, same tokenizer, same way to set the learning rate for each size. If you use the best rate for the small ones and guess the large one, the line breaks.</li>
+<li><strong>Look at least two sizes before the target.</strong> From 3B to 30B is one step. From 3B to 1,000B is hope.</li>
+<li><strong>Compare during the run.</strong> After 1% of the training, the large model must lie on its predicted curve. This is the cheapest moment to find a mistake.</li>
+</ul>
+<div class="why"><h4>Why this choice</h4><p><strong>The learning rate for a size that you cannot test.</strong> You cannot search the best rate for a model that costs millions. A method called <strong>muP</strong> changes the start values and rates of each layer with the width, in such a way that the best rate of a <em>small</em> model is also the best for a large one. So the search happens at 1% of the cost.</p></div>
 <h3>Do abilities appear suddenly?</h3>
 <p>You may hear: "At 10 billion weights it could not add, at 100 billion it suddenly could." Such jumps are called <strong>emergent abilities</strong>. Part of the jump comes from how we measure. If only a completely right result counts, 5 digits with 80% each give 33%, and with 95% each 77%. The skill grew slowly, and the score jumped. So look at a finer measure before you speak of magic.</p>
 <h2>The data</h2>
@@ -69,6 +87,33 @@ Best for many users             30B             250                   about 1.3 
 </table>
 <p><strong>Generated text (synthetic data).</strong> A strong model writes textbooks, exercises and explanations for a smaller one. This works well if three things are true: there is a <em>check</em> (does the program run, is the result right?), there is <em>variety</em> (many topics, many styles), and real text stays in the mix. If models learn again and again only from their own unchecked texts, rare things disappear first, and then the quality. This is called <strong>model collapse</strong>.</p>
 <div class="live"><h4>The interviewer pushes on data</h4><div class="tn i"><b>Interviewer</b><p>Your quality filter is a model. Who decides what is "quality"?</p></div><div class="tn y"><b>You</b><p>That is the important question. If I train the filter with encyclopedia pages as "good", it prefers formal English. Forum posts of a nurse with practical tips get low points. So I look at samples of what is <em>removed</em>, for each language and topic, and I set the limits for each group. And in the end, only the test with a small model counts: does the mix make it better?</p></div><div class="tn i"><b>Interviewer</b><p>How do you find out if your test questions are in the training data?</p></div><div class="tn y"><b>You</b><p>I search for longer word groups, for example 13 words in a row, of all test questions in the training texts, and remove these pages. It does not find translated or rewritten questions. So I also use a test that was written after the data was collected.</p></div><div class="tn n"><b>What just happened</b><p>"Look at what is removed" is a habit of people who have really built such a pipeline.</p></div></div>
+<h2>Removing copies from 10 billion pages</h2>
+<div class="lvl must">Must know</div>
+<p>"We remove duplicates" is one line on a slide and one of the largest jobs in the project. Exact copies are easy: calculate a hash of each page and keep one page for each hash. But most copies are <em>almost</em> equal: the same news article with another date and another menu.</p>
+<p>You cannot compare 10 billion pages with each other. That would be 5 × 10^19 pairs. The usual method is <strong>MinHash</strong>:</p>
+<ol class="walk">
+<li><strong>Cut each page into short word groups,</strong> for example all groups of 5 words. Two pages are similar if they share most groups.</li>
+<li><strong>Give each group a random number</strong> (a hash), and keep only the <em>smallest</em> number of the page. The useful fact: two pages have the same smallest number with exactly the chance that they are similar. 80% common groups = 80% chance.</li>
+<li><strong>Do this with 128 different hash functions.</strong> Now each page is a short list of 128 numbers, whatever its length is.</li>
+<li><strong>Sort into boxes.</strong> Take the 128 numbers in 16 bands of 8. Two pages that agree completely in one band land in the same box. Only pages in the same box are compared.</li>
+</ol>
+<pre data-lang="text" data-file="How sharp is the cut? (16 bands of 8 numbers, calculated)"><code>Similarity of two pages        Chance to land in the same box
+50%                                   6%
+70%                                  61%
+80%                                  95%
+90%                                  99.99%</code></pre>
+<p>So nearly all pages that are 80% equal are found, and most different ones are never compared. The work grows with the number of pages and not with its square.</p>
+<p><strong>Then a decision that people forget:</strong> which copy stays? The longest, the oldest, the one from the original site? And a poem that is quoted on 1,000 pages: once is too rarely for something that everybody should know. Some teams therefore keep 2 or 3 copies of texts that are repeated very often.</p>
+<h2>Judging the quality filter</h2>
+<div class="lvl must">Must know</div>
+<p>A filter is a small model that gives each page points. Before it decides about trillions of tokens, test it like any other product:</p>
+<pre data-lang="text" data-file="1,000 pages, read by people, compared with the filter (invented)"><code>                             People: good       People: bad
+Filter keeps                     410                 90          82% of the kept pages are good
+Filter removes                   140                360          but 140 of 550 good pages are lost = 25%
+
+Where are the 140 lost ones?     58 forum answers, 31 Indian English, 24 recipes, 27 others</code></pre>
+<p>The average looks fine. The last line shows the problem: practical knowledge and Indian English disappear. The model would later be weak exactly there. So look at the lost pages <strong>for each group</strong>, and give each group its own limit.</p>
+<div class="live"><h4>The interviewer asks for a plan</h4><div class="tn i"><b>Interviewer</b><p>You have 200,000 dollars for data experiments, before the large run. How do you use them?</p></div><div class="tn y"><b>You</b><p>I train small models, about 1 billion weights, each for some thousand dollars, and change one thing at a time: the limit of the filter, the share of code, with and without generated texts. Each is measured on the same tests. That gives me about 40 experiments.</p></div><div class="tn i"><b>Interviewer</b><p>Do results from 1 billion hold for 100 billion?</p></div><div class="tn y"><b>You</b><p>Mostly for the <em>order</em>: a better mix for the small one is usually better for the large one. Not always for details. So I repeat the two best mixes with a 7B model before I decide.</p></div><div class="tn i"><b>Interviewer</b><p>The business wants 30% Hindi in the mix.</p></div><div class="tn y"><b>You</b><p>Then I ask for the goal. The web has perhaps 0.1% to 1% good Hindi text. For 30%, I would repeat the same pages twenty times, and that brings little. I would use everything that exists, repeat it up to four times, add translated textbooks with a check, and move the rest to the later training steps. And I need a tokenizer that treats Hindi well.</p></div><div class="tn n"><b>What just happened</b><p>Money for experiments, the limits of small models, and a wish that is translated into something possible.</p></div></div>
 <h2>What goes wrong in production</h2>
 <div class="lvl must">Must know</div>
 <div class="story"><h4>An invented incident: the model that loved cookies</h4><p>A team trains a 3B model. The loss is excellent, better than predicted. But the model ends many answers with "We use cookies to improve your experience." The step that removes menus had failed for one large site, and 2% of all pages had this line. It is so easy to predict that it <em>improved</em> the average loss.</p></div>
@@ -165,4 +210,6 @@ Best for many users             30B             250                   about 1.3 
 <section class="xtra"><h2>Check yourself</h2>
 <div class="lvl extra">Extra depth</div>
 <details class="qa"><summary><span>You have 100 GPUs for 10 days. Which size does the 20-token rule give?</span></summary><div><p>100 x 240 h = 24,000 GPU-hours x 3,600 x 989e12 x 0.4 = 3.4e22 operations. N x N = 3.4e22 / 120 = 2.8e20, so N is about 17 billion, with 340 billion tokens.</p></div></details>
-<details class="qa"><summary><span>A startup wants a model for Indian law. Pretrain from zero?</span></summary><div><p>No. Take an open model, continue the pretraining with the law texts (some billion tokens), then fine-tune. And use search for the exact text of the laws, because they change.</p></div></details></section>
+<details class="qa"><summary><span>A startup wants a model for Indian law. Pretrain from zero?</span></summary><div><p>No. Take an open model, continue the pretraining with the law texts (some billion tokens), then fine-tune. And use search for the exact text of the laws, because they change.</p></div></details>
+<details class="qa"><summary><span>You have 8,000 GPUs for 90 days, with the same speed as in the example. How large is the best model by the 20-tokens rule?</span></summary><div><p>The work is 8 × 3 = 24 times more: 2.4e25 operations. 120 × N² = 2.4e25, so N = 450 billion weights and 9 trillion tokens. If you want cheap answers later, choose fewer weights and more tokens.</p></div></details>
+<details class="qa"><summary><span>Your loss is exactly as predicted, but the model is bad at math. What went wrong?</span></summary><div><p>Maybe nothing in the training. The loss is an average over all text, and math is a small part. If only 0.5% of the tokens are math, a weakness there is invisible in the average. Measure the loss for each kind of text separately, and look at the mix.</p></div></details></section>

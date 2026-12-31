@@ -79,6 +79,33 @@ Step 4   model    "Your order is cancelled, and 540 rupees are in your wallet."<
 <pre data-lang="text" data-file="Before: five small tools, five chances to fail"><code>find_customer -&gt; list_orders -&gt; get_order -&gt; check_refund_rule -&gt; create_refund</code></pre>
 <pre data-lang="text" data-file="After: one tool that does the job"><code>refund_last_order(customer_id)  -&gt;  {"refunded": 540, "order_id": "BLR-20931"}
                                  or {"error": "too_late", "message": "Refunds are possible for 24 hours"}</code></pre>
+<h3>The program around the loop, complete</h3>
+<p>People draw the loop as a circle. This is what really stands in it. It is about 40 lines in every framework:</p>
+<pre data-lang="python" data-file="The heart of every agent"><code>def run(task, user, tools, limits):
+    messages = [system_prompt(tools), task]
+    seen = Counter()
+    for step in range(limits.steps):
+        if spent(messages) &gt; limits.money or clock() &gt; limits.time:
+            return finish(messages, reason="limit")          # one last answer WITHOUT tools
+
+        reply = model(messages, tools)
+        save(step, reply)                                    # before anything is done
+        messages.append(reply)
+        if not reply.tool_calls:
+            return check_result(reply)                       # is it really done?
+
+        for call in reply.tool_calls:                        # may be several at once
+            seen[call.key()] += 1
+            if call.name not in tools:            result = error(f"No tool {call.name}. Available: {names(tools)}")
+            elif not valid(call.args):            result = error(explain(call))
+            elif not allowed(user, call):         result = error("Not allowed for this user")
+            elif seen[call.key()] &gt; 2:            result = error("Same call for the third time. Try another way or stop")
+            elif needs_yes(call):                 return pause(messages, call)
+            else:                                 result = tools[call.name].run(call.args, user=user, id=f"{task.id}-{step}")
+            messages.append(shorten(result, max_tokens=2000))
+    return finish(messages, reason="steps")</code></pre>
+<p>Read it with the eyes of an interviewer. The model appears in <em>one</em> line. All others are normal code, and there are nine decisions in it: limits, saving, finding the end, known tool, valid fields, rights, repetition, a yes, and the size of the result. If somebody asks "what does a framework do for you?", these lines are the answer.</p>
+<p><strong>Several calls at once.</strong> If the model asks for three independent reads in one answer, run them at the same time. One step and not three: faster, cheaper, and by the table above also more reliable. But never two <em>writes</em> at once that touch the same thing.</p>
 <h2>Good tools</h2>
 <div class="lvl must">Must know</div>
 <p>Many teams work on the prompt for weeks, when the tools are the problem. Compare:</p>
@@ -183,6 +210,46 @@ Same call twice    stop after the third time with the same fields</code></pre>
 <pre data-lang="text" data-file="30 steps, 3,000 tokens of instructions and tools, 800 new tokens per step"><code>Read without a cache      438,000 tokens
 Read with a prompt cache   26,000 tokens</code></pre>
 <p>That is why the <a href="#prompt-caching">prompt cache</a> decides if an agent is affordable, and why the next page is about keeping the context small.</p>
+<h2>How does it know that it is finished?</h2>
+<div class="lvl must">Must know</div>
+<p>"The model says so" is the weakest form. In a study of failures, agents that stop too early or never belong to the most frequent problems. Three stronger ways:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Way</th>
+<th>Example</th>
+<th>Strength</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>The state of the world</strong></td>
+<td>The order has the status "cancelled"</td>
+<td>Strongest. Code checks</td>
+</tr>
+<tr>
+<td><strong>A list from the start</strong></td>
+<td>"1. cancel, 2. refund, 3. tell the customer". All three have a result</td>
+<td>Strong</td>
+</tr>
+<tr>
+<td><strong>A second look</strong></td>
+<td>A fresh model gets the task and the result: "What is missing?"</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>The model says "done"</td>
+<td>-</td>
+<td>Weak</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="text" data-file="Why the check matters"><code>Model:   "I have cancelled your order and refunded 540 rupees."
+Check:   order BLR-20931: status "cancelled"  ok      refunds for this order: 0      NOT ok
+Program: gives back "The refund does not exist yet. Finish it or explain why not."
+Model:   refund_to_wallet(...)</code></pre>
+<p>The first sentence was a lie without bad will: the model wrote what usually comes at the end. The check costs one database query.</p>
+<div class="live"><h4>The interviewer asks about a hard case</h4><div class="tn i"><b>Interviewer</b><p>The goal is "find the cheapest hotel near the office". When is that finished?</p></div><div class="tn y"><b>You</b><p>It has no exact end, because there could always be a cheaper one. So I turn it into something that can be checked: "Three hotels under 2 km, prices from today, from at least two sources". Then code can count.</p></div><div class="tn i"><b>Interviewer</b><p>The agent finds one after two steps and stops.</p></div><div class="tn y"><b>You</b><p>Then the list from the start helps: "at least two sources" has only one entry. The program returns that as an open point.</p></div><div class="tn i"><b>Interviewer</b><p>And if the second source is down?</p></div><div class="tn y"><b>You</b><p>Then it must be allowed to end with a gap: "Only one source was available." An agent that is never allowed to fail invents a result.</p></div><div class="tn n"><b>What just happened</b><p>Make the goal countable, check it by code, and allow an honest failure.</p></div></div>
 <h2>When must a person say yes?</h2>
 <div class="lvl must">Must know</div>
 <table class="stack">
@@ -322,4 +389,6 @@ Good     "Refund 52,000 rupees to Priya K. for order BLR-20931 (delivered 28 Dec
 <div class="lvl extra">Extra depth</div>
 <details class="qa"><summary><span>When would you not use an agent at all?</span></summary><div><p>If the steps are known. "Read an invoice, check the sum, store it" is a fixed process with one model call. An agent would do the same with more cost and more ways to fail.</p></div></details>
 <details class="qa"><summary><span>How do you test an agent?</span></summary><div><p>Set up a test system with known data. Give it a task and look at the <em>data</em> at the end: is the order cancelled, is the right amount refunded, was nothing else changed? Do not judge the text. Repeat each task five to ten times. See <a href="#evaluation">Evaluation</a>.</p></div></details>
-<details class="qa"><summary><span>A tool needs four minutes. What does the agent do in this time?</span></summary><div><p>Nothing that costs money. The tool returns a job id at once. The agent's state is saved, and it continues when the job sends its result. Never keep a model call or a connection open for four minutes.</p></div></details></section>
+<details class="qa"><summary><span>A tool needs four minutes. What does the agent do in this time?</span></summary><div><p>Nothing that costs money. The tool returns a job id at once. The agent's state is saved, and it continues when the job sends its result. Never keep a model call or a connection open for four minutes.</p></div></details>
+<details class="qa"><summary><span>In the program above, why is `save` called before the tools run and not after?</span></summary><div><p>If the server dies during a tool, the decision of the model is already stored. The next worker continues with the same decision and does not ask the model again, which could choose something else. See <a href="#agent-state">Saving state and recovery</a>.</p></div></details>
+<details class="qa"><summary><span>Your agent has 95% per step and needs 12 steps. You can (a) go to 97% or (b) join steps so that only 7 are left. Which is better?</span></summary><div><p>(a) 0.97^12 = 69%. (b) 0.95^7 = 70%. About equal, and today it is 54%. (b) is often easier: write two better tools. And both together give 0.97^7 = 81%.</p></div></details></section>

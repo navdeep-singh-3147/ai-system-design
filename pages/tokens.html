@@ -105,6 +105,82 @@ Now        low       low e r       new est         w i d est</code></pre>
 <pre data-lang="text" data-file="Why arithmetic is hard. Both lines are the same sum"><code>What you see             1234 + 987
 What the model may see   [123][4] + [987]         the 4 of the ones is alone, the 7 of the ones is inside a block
 What it should align              4   with   7    but they are in different kinds of pieces</code></pre>
+<h2>Real cuts, measured</h2>
+<div class="lvl must">Must know</div>
+<p>The table above shows typical cuts. These are real ones, from two public tokenizers of OpenAI: an older one with 100,000 entries (<code>cl100k</code>) and a newer one with 200,000 (<code>o200k</code>). I ran both.</p>
+<pre data-lang="text" data-file="How real tokenizers cut"><code>Text              Newer list (200,000)                     What you learn
+strawberry        [st][raw][berry]                         no letter r is visible
+" strawberry"     [ strawberry]                            with a space before it: ONE token
+Bengaluru         [B][eng][al][uru]                        4 tokens at the start of a line
+" Bengaluru"      [ Bengaluru]                             1 token in the middle of a sentence
+1234567           [123][456][7]                            always three digits from the left
+1,234,567         [1][,][234][,][567]                      now the groups fit to the thousands
+2026-12-31        [202][6][-][12][-][31]                   the year is cut in two
+4500088213        [450][008][821][3]                       an order number is four tokens</code></pre>
+<p>Three practical results:</p>
+<ol class="walk">
+<li><strong>The same word has two forms.</strong> "Bengaluru" costs four tokens at the start of a line and one after a space. So a list with one name on each line is more expensive than the same names in a sentence.</li>
+<li><strong>Commas help with numbers.</strong> In <code>1,234,567</code>, each group stands for thousands or millions. In <code>1234567</code>, the groups are cut from the left and mean nothing. If a model must read large numbers, write them with commas.</li>
+<li><strong>Ids are copied piece by piece.</strong> To repeat <code>4500088213</code>, the model must write four tokens without a mistake. So a wrong digit in an order number is a normal error. Let the model choose <em>the row</em>, and let code copy the number.</li>
+</ol>
+<h3>The price of a language</h3>
+<p>I gave the same message ("The parcel will arrive tomorrow between nine and eleven. Please keep the invoice ready ...") to both:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Language</th>
+<th>Words</th>
+<th>Older list</th>
+<th>Newer list</th>
+<th>Compared with English, older → newer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>English</td>
+<td>20</td>
+<td>23</td>
+<td>23</td>
+<td>1</td>
+</tr>
+<tr>
+<td>German</td>
+<td>21</td>
+<td>33</td>
+<td>26</td>
+<td>1.4 → 1.1 times</td>
+</tr>
+<tr>
+<td>Hinglish (Latin letters)</td>
+<td>19</td>
+<td>36</td>
+<td>35</td>
+<td>1.6 → 1.5 times</td>
+</tr>
+<tr>
+<td>Hindi</td>
+<td>19</td>
+<td><strong>112</strong></td>
+<td>36</td>
+<td>4.9 → 1.6 times</td>
+</tr>
+<tr>
+<td>Tamil</td>
+<td>16</td>
+<td><strong>197</strong></td>
+<td>48</td>
+<td>8.6 → 2.1 times</td>
+</tr>
+</tbody>
+</table>
+<p>With the older list, a Tamil user waited more than eight times longer for the same message, paid eight times more, and could write only an eighth of the text into the context. Nothing in the <em>model</em> was slow. The list was made mostly from English text, so Tamil was cut nearly into single bytes: the message has 393 bytes and became 197 tokens.</p>
+<p>Look at Hinglish too. The newer list repaired Hindi and Tamil, and Hinglish hardly changed. Millions of people in India write like this, and it is easily forgotten in tests.</p>
+<h3>The price of a format</h3>
+<pre data-lang="text" data-file="20 orders with 4 fields each, newer list"><code>JSON, nicely printed with spaces and lines       742 tokens
+JSON, compact                                    422 tokens        43% less
+A table with commas (CSV)                        227 tokens        69% less</code></pre>
+<p>In JSON, the field names are repeated in each row. A table writes them once. So a tool that returns 200 rows should return a table, or only the needed fields. This is one of the cheapest savings in an agent system, because tool results are read again in <em>each</em> following step.</p>
+<div class="live"><h4>The interviewer pushes on numbers and money</h4><div class="tn i"><b>Interviewer</b><p>Your agent reads 200 rows of JSON from a tool in each of 15 steps. What would you change?</p></div><div class="tn y"><b>You</b><p>First I count: nicely printed, 200 rows are about 7,400 tokens. They stay in the conversation, so with 15 steps the model reads them up to 15 times, more than 100,000 tokens. As a table they are 2,300. And I ask if the model needs 200 rows at all. Usually code can sort them and return the best five.</p></div><div class="tn i"><b>Interviewer</b><p>Does a table not make the model worse? JSON is clearer.</p></div><div class="tn y"><b>You</b><p>For many columns, yes: in row 150 it can confuse column 7 and 8. So I use tables for a few columns, and JSON for deep structures. I would test both with 50 questions.</p></div><div class="tn i"><b>Interviewer</b><p>A user complains that the bot changes digits in order numbers.</p></div><div class="tn y"><b>You</b><p>Then the model writes them itself. The number is four tokens, and each one is a new chance for a mistake. I give the model short names, <code>order_1</code>, <code>order_2</code>, and code replaces them by the real number afterwards.</p></div><div class="tn n"><b>What just happened</b><p>Measured thinking: count, reduce, test, and take away the task that the model is bad at.</p></div></div>
 <h2>The marks that build a conversation</h2>
 <div class="lvl must">Must know</div>
 <p>A chat is one long text for the model. Special tokens show who speaks. They are single ids that normal text can never produce.</p>
@@ -117,7 +193,74 @@ What it should align              4   with   7    but they are in different kind
 <li><strong>User text must never become a special token.</strong> If a user writes <code>&lt;|system|&gt;</code> and your program turns it into the real mark, the user has written your system prompt. So user text is always cut with special tokens <em>switched off</em>.</li>
 </ul>
 <div class="live"><h4>The interviewer asks about special tokens</h4><div class="tn i"><b>Interviewer</b><p>A user types the characters of your system mark. What happens?</p></div><div class="tn y"><b>You</b><p>In a correct program, nothing special. The characters are cut like normal text, into <code>&lt;</code>, <code>|</code>, <code>system</code> and so on. These are other ids than the single special id. I would have a test for exactly this in the release checks.</p></div><div class="tn i"><b>Interviewer</b><p>You add a new special token, for example for tool calls. What must you do?</p></div><div class="tn y"><b>You</b><p>The list grows by one, so both tables of the model get a new row. The row is random at first. So the model must be trained with examples of the token, or it means nothing. A good start is to copy the average of the existing rows.</p></div><div class="tn n"><b>What just happened</b><p>The first answer is a security answer, the second a training answer. Both come from one small fact: a special token is only an id.</p></div></div>
-<section class="xtra"><h2>How do you judge a tokenizer?</h2>
+<section class="xtra"><h2>How a tokenizer works inside</h2>
+<div class="lvl extra">Extra depth</div>
+<p>A complete tokenizer has four stages. Bugs usually hide in the first two, because nobody looks there.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Stage</th>
+<th>What it does</th>
+<th>Typical bug</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Normalize</td>
+<td>Makes equal characters equal: "é" can be stored as one sign or as "e" + accent</td>
+<td>The same word gets different ids, and the search misses it</td>
+</tr>
+<tr>
+<td>2. Cut roughly</td>
+<td>Splits at spaces, digits and signs by a fixed rule. BPE never joins across these borders</td>
+<td>Digits in groups of three come from here</td>
+</tr>
+<tr>
+<td>3. Merge</td>
+<td>BPE inside each rough part</td>
+<td>Slow for very long "words", such as 10,000 letters without a space</td>
+</tr>
+<tr>
+<td>4. Special marks</td>
+<td>Adds begin, end and speaker marks</td>
+<td>Added twice: once by you and once by the library</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Why the rough cut?</strong> Without it, BPE would learn tokens such as "of the" or "2026 in". They are frequent, but bad pieces, because the word "the" would then exist in a thousand combinations. The borders keep words and numbers clean.</p>
+<p><strong>How fast?</strong> The simple method looks through all pairs again after each merge. For a word with n letters, that is about n² work. Good libraries keep the pairs in a queue and store the result of frequent words. One processor core then cuts some megabytes per second. For a long prompt of 100,000 tokens this still costs tens of milliseconds, so large services do it on separate machines and not on the GPU server.</p>
+<pre data-lang="text" data-file="An attack that uses stage 3"><code>Normal text         100,000 letters, words of about 5 letters        some milliseconds
+Attack              "aaaaaaaa..." 100,000 letters without a space     seconds or minutes with a simple library
+Protection          limit the length in BYTES before you count tokens, and stop after 100 ms</code></pre>
+<h3>Other methods besides BPE</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Method</th>
+<th>How it chooses</th>
+<th>Used in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>BPE</strong></td>
+<td>Joins the most <em>frequent</em> pair</td>
+<td>GPT, Llama, most models</td>
+</tr>
+<tr>
+<td><strong>WordPiece</strong></td>
+<td>Joins the pair that is surprising: frequent together, rare alone</td>
+<td>BERT</td>
+</tr>
+<tr>
+<td><strong>Unigram</strong></td>
+<td>Starts with a large list and <em>removes</em> pieces that are not needed. Knows a chance for each piece, so one text can be cut in several ways</td>
+<td>T5, many models for several languages</td>
+</tr>
+</tbody>
+</table>
+<p>In an interview, one sentence is enough: "BPE grows a list, Unigram shrinks one."</p>
+</section><section class="xtra"><h2>How do you judge a tokenizer?</h2>
 <div class="lvl extra">Extra depth</div>
 <table class="stack">
 <thead>
@@ -240,4 +383,6 @@ Model B    $0.45 per million      1,000 words = 1,690 tokens      $0.000761     
 <div class="lvl extra">Extra depth</div>
 <details class="qa"><summary><span>Cut &quot;newer&quot; with the merges from the example.</span></summary><div><p><code>new</code> + <code>e</code> + <code>r</code>. The merges <code>n e</code> and <code>ne w</code> make <code>new</code>. There is no merge for <code>e r</code> in the first six rounds.</p></div></details>
 <details class="qa"><summary><span>Why is &quot; Paris&quot; (with a space) often one token and &quot;Paris&quot; at the start of a line another one?</span></summary><div><p>The space is a part of the token. Both appear often enough to get their own entry. The model has learned that they mean almost the same.</p></div></details>
-<details class="qa"><summary><span>A model answers well in the playground and badly in your code. What do you check first?</span></summary><div><p>Print the exact ids that both send to the model. Usually, a mark is missing, a space is too much, or the marks are written twice.</p></div></details></section>
+<details class="qa"><summary><span>A model answers well in the playground and badly in your code. What do you check first?</span></summary><div><p>Print the exact ids that both send to the model. Usually, a mark is missing, a space is too much, or the marks are written twice.</p></div></details>
+<details class="qa"><summary><span>A model needs 2 tokens for each Hindi word and 1.2 for each English word. Your limit is 500 output tokens. What do Hindi users see?</span></summary><div><p>Answers that stop after about 250 words, where English users get about 415. The limit looks fair and is not. Set the limit in words or for each language, and check how many answers end with <code>finish_reason: length</code>, separately for each language.</p></div></details>
+<details class="qa"><summary><span>Why do digits come in groups of three, and what does it do to 1234 + 987?</span></summary><div><p>The rough cut allows at most three digits in one token. So 1234 becomes <code>123</code> + <code>4</code>, and 987 is one token. The model must add a 4 that stands alone to a 7 in the middle of another token. If you write <code>1,234</code>, the token <code>234</code> stands next to <code>987</code>, and the task becomes easier.</p></div></details></section>

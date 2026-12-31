@@ -58,6 +58,33 @@ Start with 200: 150 real ones and 50 from experts for the dangerous cases. And d
 ### Keep a secret part
 If you change the prompt until all 200 are right, you have learned these 200 by heart. So keep 50 that nobody looks at. If the open part gets better and the secret part does not, you are only training for the test.
 
+### Turn a real complaint into a good test case
+```text file="From the ticket to the case"
+Ticket      "your bot told me 10 days, the lady on the phone said 7, i sent it on day 9 and now no money!!"
+
+Step 1      What did the bot see? In the trace: the old policy (10 days) AND the new one (7 days)
+Step 2      What should it have said? "7 days from delivery, valid since 1 November"
+Step 3      The smallest case that shows the mistake:
+            question   "how long can i return"
+            documents  old policy + new policy              (fixed, so the search cannot change the test)
+            must       "7 days"
+            must not   "10 days"
+Step 4      One more case for the SEARCH: does it still return the old policy?
+Step 5      Run both on the present version. They must FAIL. If not, the case does not show the mistake
+```
+Step 5 is forgotten most often. A test that is green from the start proves nothing. And notice that one complaint became two cases, for two different parts: the model must choose the newer rule, and the search must not find the old one.
+
+### How large should the groups be?
+| Group | Share in real life | Share in the test set | Why different |
+|---|---|---|---|
+| Delivery questions | 45% | 25% | Easy, they do not teach much |
+| Refunds | 20% | 25% | Money |
+| Hindi and Hinglish | 22% | 25% | Often weaker |
+| Dangerous (medicine, legal) | 1% | 15% | One mistake is too many |
+| "Must say no" | 3% | 10% | Nobody writes these by itself |
+
+So the total of the test set is *not* the quality that users see. For that number, weight each group with its real share. Report both.
+
 ## Part 2: who judges? {must}
 | Judge | Use it for | Cost for 1,000 answers | Weakness |
 |---|---|---|---|
@@ -108,6 +135,19 @@ I: The judge says 85% are good. Is that enough?
 Y: Good compared with what? I look at the change: the old version had 82. And I look at the groups. And at the *kind* of mistakes: 15% with a clumsy sentence are fine. 1% with a wrong medicine dose are not.
 N: Three times the candidate looked behind the number. That is what this topic is about.
 @end
+
+### One number that is fairer than "88% agree"
+There is a measure that subtracts the agreement by luck. It is called **Cohen's kappa**:
+
+```text file="For the 200 answers above"
+They agree in                                               176 of 200 = 88%
+Agreement by luck: both say "good" 80% x 76% + both "bad" 20% x 24%  = 65.6%
+Kappa = (88 - 65.6) / (100 - 65.6)                                    = 0.65
+```
+0 means "as good as luck", 1 means "always the same". Over 0.6 is usable, over 0.8 is very good. Two people who judge texts often reach only 0.6 to 0.7. **A judge cannot agree with people more than people agree with each other.**
+
+### Improve the judge like a prompt
+If the judge misses 8 of 40 bad answers, read these 8. Typical: "the answer is right, but the user asked about *cash* orders". Then add a question to the judge: "Does the answer fit to the case of the user (cash, card, country)?" After three rounds, it usually misses 2 or 3 of 40. Keep the 200 judged answers forever. They are the test for the test.
 
 ## Part 3: is B better, or was it chance? {must}
 Version A has 80% right, and version B 83%, with 200 questions. Release?
@@ -180,6 +220,32 @@ An agent has many steps. If you only look at the end, you do not know what broke
 
 And repeat. An agent that solves a task in 8 of 10 runs looks good in a demo. For a customer who comes five times, all five work only in 33% of the cases (0.8 x 0.8 x 0.8 x 0.8 x 0.8).
 
+## The complete way, with numbers {must}
+Put it all together. The team wants a cheaper model for the support assistant.
+
+| Step | Result | Decision |
+|---|---|---|
+| 1. 50 quick cases | 47 right, before 48 | Go on |
+| 2. 480 cases | 85.4%, before 87.1% | By case: 19 lost, 11 won. Chance: 20%. Not clear |
+| 3. By group | Refunds: 9 lost, 1 won. All others: equal | Here it is worse, clearly |
+| 4. Read the 9 | 7 times it forgets the exception for sale items | One sentence in the prompt |
+| 5. 480 cases again | 87.3%. Refunds: 1 lost, 2 won | Go on |
+| 6. Critical 50, five times each | 250 of 250 | Go on |
+| 7. Shadow, 3 days | Price −61%, first word −0.2 s, judge equal | Go on |
+| 8. 10% of the users | "Talk to a person" 9.2 against 9.0%. 14,000 conversations | Release |
+
+In step 2, many teams stop: "1.7 points worse, but maybe chance". The answer was in step 3. The total was not clear, and one group was very clear. After one sentence, the cheaper model was as good.
+
+@live The interviewer questions the whole thing
+I: This takes a week. My team releases five times a day.
+Y: Then not each change needs all steps. A text change in one tool description: quick cases and the cases of this tool, ten minutes. A new model: everything. I decide by the risk and not by a rule for all.
+I: Your judge, your cases, your rules. How do I know that you do not fool yourself?
+Y: Two protections. The secret part of the cases, which I do not look at. And reality: each month I compare what the test says with what users do. If the test says "better" and more people ask for a person, the test is wrong, and I look for the kind of question that is missing.
+I: What would you give up first, if you had no time?
+Y: The judge. With 50 real cases and my own eyes, I find most problems in an hour. A judge without cases finds nothing.
+N: Effort by risk, reality as the last judge, and a clear order of what is important.
+@end
+
 ## What goes wrong in production {must}
 @story An invented incident: 95% right, and still wrong
 A team has 300 test cases and 95% are right. Everybody is proud. Users complain. Somebody compares the test cases with real questions. The test questions have 22 words on average, with perfect grammar. Real ones have 5 words: "refund not came". A model had written the test cases.
@@ -234,4 +300,10 @@ From similar places: old support tickets, search words from the website, questio
 @end
 @q How would you test an assistant that has a conversation, and not only one answer?
 Let a second model play the customer, with a goal and a character: "You want a refund, you are in a hurry, and you do not know your order number." At the end, code checks if the goal was reached and if a rule was broken. Read some of these conversations yourself, because the simulated customer also makes mistakes.
+@end
+@q Two people judged 100 answers and agree in 70. How good can your judge become?
+About as good as they are: near 70% agreement with either of them. First make the rule clearer with the 30 disputed answers. If they then agree in 88, the judge can follow.
+@end
+@q Your test set has 25% refund questions, real life has 20%. Refunds: 78% right. Everything else: 92%. What do users see?
+0.20 × 78 + 0.80 × 92 = 89.2%. The test set says 88.5%. The difference is small here, but with a 15% group of dangerous questions in the test it can be several points.
 @end

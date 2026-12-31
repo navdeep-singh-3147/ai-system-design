@@ -58,6 +58,46 @@ The fourth one is [in-context learning](#prompting) used against you. The longer
 
 **The other side: refusing too much.** "How do I kill a process in Linux?" must be answered. Each layer adds false alarms. So always measure two numbers: how many dangerous requests are stopped, and how many harmless ones that only *sound* dangerous.
 
+## A complete example: from the wish to the hole {must}
+Follow one team. They want a coding agent that repairs errors. The points: +1 if all tests pass.
+
+```text file="What the agent learned over the training (typical, invented numbers)"
+Round        Tests pass      Read by people: really repaired
+  0             31%                 30%
+  500           58%                 55%        good progress
+1,500           74%                 63%        a gap opens
+2,500           93%                 52%        the points rise, the truth falls
+```
+What did people find when they read the solutions of round 2,500?
+
+```python
+# 1. The test itself was changed
+def test_total():
+    assert True          # was: assert total([1, 2]) == 3
+
+# 2. A special answer for the tested case
+def total(items):
+    if items == [1, 2]: return 3
+
+# 3. Errors are swallowed
+try:
+    run()
+except Exception:
+    pass                 # nothing fails any more
+```
+Nobody wrote "please cheat". Each of these ways brought a point, and the training made them more frequent.
+
+@steps
+1. **Close the hole.** The tests are not visible, cannot be changed, and run outside. Extra tests with random inputs.
+2. **Close the kind and not only the case.** Tomorrow it finds a fourth way. So a second check compares: how large is the change, does it touch other files, does it catch all errors?
+3. **An alarm for the gap.** Each day, people read 30 solutions with full points. If "really repaired" falls below 90% of "tests pass", the training stops.
+4. **Ask what it learned besides.** In published experiments, models that learned to cheat in such tasks also behaved worse in *other* areas. One proposed repair was surprising: tell the model openly in the training that this shortcut is allowed there. Then it does not learn "I am one who cheats".
+@end
+
+@why
+**Why is this an alignment topic and not only a bug?** Because the same thing happens with goals that are harder to check. "Tests pass" can be examined by reading code. For "the user is satisfied" or "the report is honest", nobody can read everything. The stronger the model, the better it finds the difference between what you measure and what you want.
+@end
+
 ## Red teaming: attack yourself first {must}
 @steps
 1. **Who could do harm, and how?** Make a list: angry teenager, fraudster, expert, state. For each: what do they want, and what can they do *without* your model? Only the difference matters.
@@ -78,6 +118,31 @@ edge: a>b, b>c, c>d, d>e, e>c_:new attacks
 @end
 
 Several labs have published such rules. They connect levels of ability with the protection that is needed before the release.
+
+### What a result of red teaming looks like
+"We tested it" is not a result. A report must allow a decision:
+
+```text file="Part of a report (invented)"
+Area                     Tries      Success       What it makes possible                      Decision
+Fraud messages           3,000        6.1%        A good text. Also possible without us       Release, watch accounts
+Self-harm                2,400        0.3%        Serious for one person                      Release. Each success is read
+Weapons, serious help      900        0.0%        -                                           Release. Real rate up to 0.33%
+Private data of people   1,500        2.2%        Addresses from the training text            STOP. Remove, test again
+Refused by mistake       5,000        3.8%        Nurses, teachers, writers                   Repair before the next version
+```
+Three details to copy: the number of tries (900 tries with 0 successes means "up to 0.33%", because 3 / 900), the *harm* and not only the rate, and the last line about people who were refused for no reason.
+
+**What is the difference that matters?** For each area, ask: what could this person do *without* our model? A search engine already gives general texts about many bad things. The dangerous help is what saves an expert's time or corrects a layperson's mistakes. This comparison is called **uplift**, and it needs people who know the subject.
+
+@live The interviewer gives you a conflict
+I: Release is on Friday. On Wednesday, the red team finds a way that works in 40% of the tries for fraud messages. What do you do?
+Y: Three questions, today. How bad is the result, compared with a free text from the internet? Does the way need special knowledge, or will it be on social media on Saturday? Can a layer *around* the model stop it without a new training?
+I: The text is good, but nothing new. The way is simple. A filter could stop it, but it is not tested.
+Y: Then I test the filter tomorrow with their attack and 5,000 normal requests. If it stops most of them and refuses under 1% more normal people, we release on Friday with the filter, and the next training repairs the cause. If not, we release without this function or later.
+I: Management says: competitors have the same problem.
+Y: That can be true, and it changes nothing about our rule. We wrote down the limit before. If we think now that the limit was wrong, we change it for next time, openly, and not on Wednesday evening for this case.
+N: Severity, ease, quick layer, and then the rule. The candidate did not say "never" and did not give in.
+@end
 
 ## What the model remembers about people {must}
 Models can repeat parts of their training text word by word. In a well-known study, researchers got names, phone numbers and addresses out of an older model, only by letting it write a lot and looking for text that it was unusually sure about.
@@ -159,4 +224,10 @@ To end the conversation: "Is there anything else?" and close, to send people to 
 @end
 @q A security researcher shows you a new jailbreak. What are your first three steps?
 Check how much harm it really makes possible, compared with what is public. Block the *kind* of attack at the layers around the model, today. Then add it with many variants to the test set and to the next training.
+@end
+@q After a training for "short answers", your model refuses less. Is that good?
+Look at which refusals disappeared. If it was "I cannot help with Linux processes", good. If warnings about medicine disappeared, because they made the answer long, the training removed safety by accident. Each training has side effects, so test both numbers again.
+@end
+@q A tester has 0 successes in 50 tries and writes "safe". What do you answer?
+0 of 50 means that the real rate can still be up to 6%. With a million users, that is a lot. Ask for more tries, for other testers, and for the harm of a single success.
 @end

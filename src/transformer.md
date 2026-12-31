@@ -87,6 +87,29 @@ Y: Only partly. It shows from where information *can* flow. But it does not show
 N: Three "why" questions, and each answer names something that you could observe. That is how you show that you have understood it and not only read it.
 @end
 
+## Several heads and many layers: what do they do? {must}
+"Different heads look at different things" is true and not enough. Researchers have looked inside, and some kinds of heads appear in nearly every model:
+
+| Kind of head | What it does | Example |
+|---|---|---|
+| **Previous token** | Always looks one place back | Knows that "York" comes after "New" |
+| **Induction** | Finds an earlier place with the same word and copies what came *after* it | "Mr. Sharma ... Mr. ___" → Sharma |
+| **Same thing** | Connects words that mean the same person or thing | "it" → "trophy" |
+| **Nothing to do** | Puts its attention on the first token | Rests in this sentence |
+
+**The induction head is worth understanding,** because it explains why a model can learn from examples in the prompt. It needs two layers that work together:
+
+```text file="Text:  'order 7731 is late. Please cancel order ___'"
+Layer 1   At the position of "7731", a head writes a note into the notebook: "the token before me was 'order'"
+Layer 2   At the last "order", another head searches: "who has the note 'before me was order'?"
+          It finds "7731" and copies it.                    Answer: 7731
+```
+One layer alone cannot do it: the note must exist before somebody can look for it. In small models you can see the moment in training when these heads appear. At the same moment, the model suddenly becomes better at using examples from its prompt.
+
+@why
+**This is the mechanism behind "few examples in the prompt".** If you show three pairs "review → label", the model finds the earlier place that looks like the present one and continues in the same way. That is also why the *format* of the examples matters so much: the search works through similar tokens.
+@end
+
 ## The feed-forward part {must}
 After the tokens have exchanged information, each one is processed alone:
 
@@ -106,6 +129,19 @@ Two token tables    2 x 128,256 x 4,096             1.05 billion
 Total                                               8.03 billion
 ```
 
+### How the work is divided, and when it changes
+For each token, a block does three kinds of work. The first two grow with the number of tokens, the third grows with its *square*:
+
+```text file="Share of the calculation in one block of an 8B model, for a prompt of n tokens (calculated)"
+Tokens in the prompt      Feed-forward + tables      Comparing tokens with each other
+  1,000                          98%                            2%
+  4,000                          93%                            7%
+ 16,000                          77%                           23%
+ 64,000                          45%                           55%        <- now attention is the larger part
+128,000                          29%                           71%
+```
+So the sentence "attention is quadratic, so transformers are slow" is wrong for a normal chat and right for a book. This table also explains why ideas such as sliding windows are used in models for long texts and bring little for short ones.
+
 ## Two small things that make deep models possible {must}
 | Part | What it does | Without it |
 |---|---|---|
@@ -119,10 +155,54 @@ Without adding    each block multiplies the signal, for example by 0.8       0.8
 With adding       each block multiplies by (1 + a small number)              stays near 1
 ```
 
+### See it with your own numbers
+I built three small networks and measured how strong the learning signal is at the *first* block. A value near zero means that this block learns nothing.
+
+```text file="Learning signal at the first block (measured, random start)"
+Number of blocks       Without adding         With adding       With adding + normalization
+  4                      0.00003                 0.14                  0.13
+ 12                      0.00000000001           0.29                  0.17
+ 30                      0                       0.89                  0.23
+```
+Read the first column: with 12 blocks, almost nothing arrives, and with 30 the computer says exactly zero. **A deep network without residual connections cannot learn at all.** Then compare the other two: with adding alone, the signal *grows* with the depth (0.14, 0.29, 0.89). With normalization it stays nearly the same. So the two parts solve two different problems. Adding keeps the signal alive. Normalization keeps it at a steady size.
+
+**Why RMSNorm?** LayerNorm subtracts the average and then divides by the size. RMSNorm only divides. It is a little faster, and tests showed no loss of quality, so the subtraction was simply not needed.
+
 ## From the last vector to a word {must}
 After the last block, the vector of the last token is compared with all entries of the vocabulary. Each gets a score, called a **logit**. Softmax makes chances out of them, and [sampling](#llm-basics) chooses one.
 
 Small models often use the same table at the entrance and at the exit. It is called **weight tying** and saves memory: in a 1B model, the table can be a fifth of all weights. Large models usually keep two tables, because there it saves only a few percent.
+
+## One token through the whole model {must}
+Put the parts together. The model is Llama 3.1 8B, the text is "The capital of France is", five tokens.
+
+```text file="Shapes and numbers, step by step"
+1  Tokens           5 ids                            [791, 6864, 315, 9822, 374]     (the ids are examples)
+2  Table            5 x 4,096                        each id becomes its row of the first table
+3  Block 1
+   queries          5 x 32 heads x 128
+   keys, values     5 x  8 groups x 128              4 heads share one set (GQA)
+   comparison       32 tables of 5 x 5               the upper right half is hidden by the mask
+   result           5 x 4,096                        added to the notebook
+   feed-forward     5 x 4,096 -> 5 x 14,336 -> 5 x 4,096      added to the notebook
+4  Blocks 2 to 32   the same shapes, other weights
+5  Last token only  1 x 4,096                        the other 4 are not needed for the next word
+6  Scores           1 x 128,256                      one for each entry of the vocabulary
+7  Softmax          " Paris" 0.93, " a" 0.02, ...
+```
+What changes on the way? In the early blocks, the vector of "is" mostly says "I am the word *is*". In the middle, it collects "somebody asks for a capital" and "it is France" from the other tokens. Then a feed-forward part adds "Paris". In the last blocks, the vector is turned into a form that fits to the output table. If you stop early and read the notebook with the output table (a method called **logit lens**), you can watch the right word appear, often in the last third of the model.
+
+**The next token.** Now " Paris" is chosen, and token 6 goes through the model. It needs the keys and values of the first five. They have not changed, because no token looks forward. So they are kept: this is the [KV cache](#kv-batching), and it is possible only because of the causal mask.
+
+@live The interviewer changes one part at a time
+I: What happens if I remove one of the 32 blocks from a finished model?
+Y: Surprisingly little, if it is one from the middle. The notebook goes around the missing block, because each block only adds something. The first one and the last ones are different: without them the model breaks. In an old network without residual connections, every removed layer would destroy everything.
+I: I double the number of heads and keep everything else. More quality?
+Y: Not by itself. Each head then has 64 numbers and not 128. The weights stay the same, and so does the work. I get more, but weaker heads. It becomes bad when a head is too narrow to describe what it looks for.
+I: Two tokens have exactly the same vector and stand at different places. Does attention treat them the same?
+Y: Their values are the same, and without position information their keys too, so they get the same share. With rotation, the keys are turned by different angles, so the nearer one can win. That is the job of the position.
+N: The candidate can predict a change instead of describing the picture again. This is the best sign of understanding.
+@end
 
 ## What changed since 2017? {must}
 Interviewers like this question, because it shows if you read about models or only use them.
@@ -190,4 +270,10 @@ In a prompt, all tokens are known. Each looks only at earlier ones, which are th
 @end
 @q You remove all feed-forward parts. What happens?
 The model can still move information, for example copy a name from before. But it has lost most of its weights and its bends, so it knows and calculates much less.
+@end
+@q In a model with 32 blocks, which tokens can the last token "see" in block 1, and which in block 2?
+In both: all earlier ones. But in block 2, those tokens have already collected something from *their* earlier tokens. So information can travel over several steps: the reason why depth is needed for "the brother of the woman who called".
+@end
+@q Without a position method, can a decoder know anything about the order?
+A little, and this surprises many people. The first token sees one token, the second sees two, and so on. So the mask itself tells something about the place. In my small test, a model without any position method still copied a sequence of 32 tokens with 94% right. It is weaker than rotation for longer ones.
 @end

@@ -68,6 +68,28 @@ Y: Often nothing. Trees can handle 1%. I give the rare cases more weight in the 
 N: Split first, then copy. This order is one of the most frequent traps in interviews and in real life.
 @end
 
+### Measured: the trap with copied cases
+I tested the colleague's idea with 30,000 generated payments, 1.7% of them fraud, and a random forest:
+
+```text file="The same forest, three ways (measured)"
+                                                   Precision     Recall     PR-AUC     Average probability
+No copies                                            100%          31%        0.58           1.9%
+Fraud copied AFTER the split                          98%          30%        0.63           2.0%
+Fraud copied BEFORE the split, own test part         100%         100%        1.00          51.7%      <- a complete lie
+```
+The last line looks like the best model of the world. It is the same forest. The copies of the same fraud case landed in training *and* test, so the model only had to recognize them. **If somebody shows you 100%, ask first how the data was split.**
+
+The second line shows something else: honest copying changed almost nothing for the forest. With boosted trees, it moved the balance: recall rose from 46 to 61%, precision fell from 92 to 71%. That is nearly the same as choosing a lower threshold, and choosing a threshold needs no new training.
+
+```text file="Four models on the same data (measured)"
+                          ROC-AUC      PR-AUC      Precision     Recall      at 50%
+One tree                    0.70         0.17          39%          41%
+Logistic regression         0.79         0.39         100%          12%
+Random forest               0.87         0.58         100%          31%
+Boosted trees               0.87         0.62          92%          46%
+```
+Compare the two AUC columns for the forest and the logistic regression: 0.87 and 0.79 look similar. In PR-AUC, it is 0.58 against 0.39, a large difference. For rare cases, the second column tells the truth.
+
 ## Too simple, too complex {must}
 | | Bias (too simple) | Variance (too complex) |
 |---|---|---|
@@ -94,6 +116,21 @@ It makes large weights expensive.
 
 **Why does L1 give zeros and L2 not?** With L2, the pull becomes weaker when the weight is near 0: the square of 0.01 is almost nothing. With L1, the pull has the same strength down to 0, so it arrives there.
 
+### See overfitting happen
+```text file="Boosted trees with too few data (4,000 rows, deep trees, high learning rate, measured)"
+Number of trees       PR-AUC on training       PR-AUC on new data
+   5                        0.70                      0.16
+  20                        1.00                      0.09       perfect on training, and WORSE on new data
+ 200                        1.00                      0.18
+```
+After 20 trees, there is nothing left to learn from the training data. The model knows every row by heart. The gap between 1.00 and 0.09 is the overfitting. The repairs, in this order: more rows, trees with fewer levels (3 to 5), a smaller learning rate (0.05), and stopping when the error on new data rises.
+
+```text file="L1 and L2 with 100 columns, of which 80 are pure noise (measured)"
+L1       9 columns are used,  91 have exactly zero weight
+L2     100 columns are used,  32 of them with tiny weights
+```
+So L1 is also a tool to *find* the useful columns. If two columns say nearly the same, it takes one of them by chance. Do not conclude that the other one is useless.
+
 ## Trees, forests and boosting {must}
 | | One tree | Random forest | Boosting |
 |---|---|---|---|
@@ -102,6 +139,19 @@ It makes large weights expensive.
 | Danger | Learns by heart | Large, slow | Too many trees learn noise. Stop early |
 
 **Why does the average of 500 bad trees help?** If their mistakes are *different*, they cancel out. So the forest gives each tree another random part of the columns. If all trees were equal, the average would bring nothing.
+
+### Why boosting wins on tables
+Follow boosting for one payment: 45,000 rupees, at 3 at night, new device. Really fraud.
+
+```text file="Each tree repairs what is left"
+Start        everybody gets the average: 1.7% fraud
+Tree 1       amount > 20,000?  yes      -> 9%         still far from 100%
+Tree 2       learns from the errors that remain: night and new device?   yes  -> 38%
+Tree 3       amount AND night together                                   yes  -> 61%
+...
+Tree 200     small corrections                                                -> 93%
+```
+Trees fit to tables for simple reasons. They ask questions such as "larger than?", so the unit of a column does not matter. They find combinations ("amount *and* night") by themselves. Missing values can take their own way. And columns without information are simply never asked. A neural network must learn all of this from data, and a table with 50,000 rows is too small for it.
 
 ## Split the data without lying {must}
 @steps
@@ -114,6 +164,25 @@ It makes large weights expensive.
 **Leakage** is the most frequent reason for results that are too good. A column "blocked = yes" is written *after* the fraud was found. Question for each column: "Do I know this in the second when the payment happens?"
 
 **Cross-validation:** cut the data into 5 parts, train 5 times, each time another part is the test. Good for small data. Not for time series without care.
+
+### Measured: a model that predicts noise with 90%
+This is the most dangerous kind of leakage, because no column is wrong. I made a table with 100 people and 5,000 columns of **pure random numbers**, and a random result, like a coin. Nothing can be predicted.
+
+```text file="Two ways to do the same (measured, 5 parts)"
+Choose the 20 best columns from ALL data, then test in 5 parts             90% right       impossible, and yet
+Choose the 20 best columns INSIDE each training part, then test            57% right       near 50%, as it should be
+```
+In the first way, the columns were chosen because they fitted to the test people by luck. With 5,000 columns, you always find 20 that fit. This has happened in published medical studies. The rule: **everything that looks at the result belongs inside the training part.** Libraries help with a "pipeline", which repeats all steps for each part.
+
+@live The interviewer gives you results to judge
+I: A startup shows you a model that predicts diabetes from the voice. 94% right, 120 patients. Do you invest?
+Y: I have four questions. How many have diabetes? If it is 90%, then "always yes" has 90%. How many columns were taken from each voice? With 6,000 columns and 120 people, my example with the noise comes to mind. Is each person only in one part? And were healthy and sick people recorded in the same room, with the same microphone?
+I: Why the microphone?
+Y: If the sick people were recorded in a hospital and the healthy ones at a university, the model may recognize the *room*. That gives 94% too. It is a real problem in medical data.
+I: They say all this was done right.
+Y: Then I ask for a test with 200 new people from another place, with a model that is fixed before. If it holds 80%, it is interesting. I expect that the number falls. The question is how far.
+N: Base rate, columns against people, groups, hidden signal, and then an outside test. This works for each result that somebody shows you.
+@end
 
 ## Is a probability really a probability? {must}
 If the model says 80% for 1,000 payments, are 800 of them fraud? If yes, it is **calibrated**. Trees and networks are often not. You need it when you calculate with the number (costs, combining with other models). If you only sort, you do not.
@@ -185,4 +254,10 @@ The average contains the test data. Usually a small leak, but the habit leads to
 @end
 @q A colleague tried 200 settings and reports the best result on the test set. What is wrong?
 With 200 tries, one is good by luck. The test set was used to choose. The real result will be lower. A new, unused test set is needed.
+@end
+@q Your model says 60% for 500 payments, and 210 of them are really fraud. What do you do?
+210 / 500 = 42%. It is too confident at this place. If you only sort payments, nothing. If you use the number for costs, correct it with a table or a small curve that is learned on separate data.
+@end
+@q Forest: 100% precision and 31% recall at a threshold of 50%. Your boss says the recall is terrible. What do you do first?
+Do not train a new model. Lower the threshold. With 1.7% fraud, few trees are ever more than half sure. At 20%, recall may be 60% with a precision that is still good. Look at the curve, and choose by cost.
 @end

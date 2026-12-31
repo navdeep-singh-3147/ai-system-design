@@ -36,6 +36,27 @@ Y: It is the same information: if I know the noise, I get the picture by subtrac
 N: "The average of all dogs is a blurred spot" is the sentence that shows real understanding.
 @end
 
+### Measured: why one step gives a blurred average
+You can see this with the smallest "picture" of the world: one number. The real data has only two values, **−2** and **+2**, each in half of the cases (think of "dog looks left" and "dog looks right"). I trained two models to draw such numbers from noise.
+
+```text file="Drawing one number. Right would be: near -2 or near +2 (measured)"
+Direct, in one step                     always 0.00           never a real value. The average of both
+In small steps:      1 step               0% near a real value
+                     2 steps             60%
+                     4 steps             93%
+                     8 steps             97%
+                    20 steps             99%,  and half of them left, half right
+```
+The direct model is not stupid. For its training, "0" is the *best* answer, because it has the smallest average error to −2 and +2. For pictures, this 0 is the grey spot.
+
+And here is the way of two numbers in ten steps:
+
+```text file="Two starting points and their way (measured)"
+Start  0.30 ->  0.27  0.25  0.25  0.30  0.44  0.71  1.02  1.33  1.60   1.84
+Start -0.80 -> -0.73 -0.70 -0.73 -0.84 -1.02 -1.23 -1.43 -1.63 -1.82  -2.02
+```
+Look at the first four steps: almost nothing happens. Then the number "decides" for a side and runs to it. In pictures it is the same: early steps decide the large things (is there a dog, where does it look?), late steps draw the hair. This has a practical use: if you want to change the *content*, change something early. For a better *finish*, only the last steps matter.
+
 ## Trick 1: draw in a small space {must}
 A picture with 1,024 × 1,024 pixels has 3 million numbers. To calculate 50 steps on it is very expensive. Most of these numbers are details that the eye hardly sees.
 
@@ -74,6 +95,24 @@ It costs double, because the network runs twice in each step. This is important 
 | **DiT** (diffusion transformer) | The latent is cut into squares, and a transformer works on them | Most new models, also for video |
 
 With DiT, the known rule came back: larger models with more calculation become better in a regular way. For video, the squares get a third direction: time.
+
+### The complete machine for one picture
+```text file="'A red bus in the rain', 1,024 x 1,024, 20 steps, guidance 5"
+1  Text model        text -> 77 to 512 vectors                                   20 ms, once
+2  Start noise       128 x 128 x 16 random numbers, from the seed
+3  20 times:
+     network with the text                                                       50 ms
+     network without the text                                                    50 ms
+     mix both with the guidance, take one step                                   ~0
+4  Unpack            latent -> 1,024 x 1,024 pixels                              80 ms
+5  Checks            is the picture allowed? add a hidden mark                   40 ms
+Together             about 2.1 seconds
+```
+A trick for servers: the two runs in step 3 can be put into one batch of 2. And after the first steps, the difference between "with text" and "without text" becomes small, so some systems leave out the second run in the last third.
+
+**Editing a part (inpainting).** Keep the seed and the picture, mark an area, and in each step replace everything *outside* of the area with the original picture plus the right amount of noise. So the network always sees the correct surroundings, and only the marked part is new. A soft border avoids a visible edge.
+
+**Control by a sketch (ControlNet).** A second, small network reads a drawing, a pose or the edges of a photo, and adds its result to the large one. The large network stays frozen. So "the same pose, another person" is possible without a new training.
 
 ## Faster: from 50 steps to 4 {must}
 | Way | How | Price |
@@ -120,6 +159,32 @@ N: Preview fast, final slow. It saves more than each optimization of the GPU.
 
 ## Can language models draw too? {extra}
 Yes. A picture can be packed into *tokens*, and a language model writes them one after another. Several large assistants draw in this or in a mixed way. Its advantage: it understands the conversation, follows long instructions, and writes text in pictures better. Its disadvantage: it is slower. Often both are joined: the language model plans, and a diffusion part draws the details.
+
+## From a demo to a service {must}
+| Question | Answer | Why |
+|---|---|---|
+| How are requests queued? | One queue for each size and number of steps | Only equal jobs fit into one batch |
+| What does the user see? | A place in the queue and a time that is really kept | The time is known: steps × time |
+| What if a GPU dies? | Do the job again from the start | A picture takes 2 seconds, saving steps is not worth it. For video: save every 10 steps |
+| Popular requests? | A cache by text + seed + settings | Only for exact repetition. Another seed is another picture |
+| Which files are kept? | Text, seed, model version, result | You can make the same picture again, and answer complaints |
+
+```text file="Capacity: 100,000 pictures an hour at the peak, 2.1 seconds each"
+100,000 x 2.1 s = 210,000 GPU-seconds in 3,600 seconds   = 58 GPUs
+At 80% use, because jobs do not fit exactly              = 73 GPUs
+With a 4-step model (0.35 s with text model and unpacking)   = 12 GPUs
+```
+Look at the last line. The steps fell by five, and guidance is built in, so the network work fell by ten. But the total fell only by six, because the text model, unpacking and checks stay. When the main part gets fast, the small parts become important.
+
+@live The interviewer goes to video
+I: Now five seconds of video, 24 pictures a second.
+Y: Not 120 single pictures, because the bus would change its form in each one. The latent has a third direction for the time, packed too, so perhaps 30 layers and not 120. The transformer looks over space and time together.
+I: What does it cost?
+Y: The number of squares is about 30 times larger, and attention between all of them grows even faster. So it is minutes and not seconds, often on several GPUs for one video. I would give the user a small, quick preview with few steps, and draw the final version only after a yes.
+I: Users want one minute.
+Y: Then I make parts of five seconds, and each part begins with the last pictures of the one before. The danger is that small mistakes add up: the color of the bus drifts. So each part also gets the first picture as a reminder.
+N: Time as a third direction, preview before the expensive work, and the drift of long videos. Three points that show an understanding of the machine.
+@end
 
 ## What goes wrong in production {must}
 @story An invented incident: the same face
@@ -173,4 +238,10 @@ After about 30, almost nobody sees a difference. You only pay more.
 @end
 @q A user wants the same picture again, only with a green bus. What do you keep, and what do you change?
 Keep the seed, the size, the steps and the guidance. Change only the word. The picture is similar but not equal. For an exact change of one part, the rest is masked and only the bus is drawn again.
+@end
+@q In the small experiment, one step gives 0% good results and four steps 93%. Why do real models with one step exist?
+They are *students*. They do not learn from "noise and any real picture" but from "this noise and the picture that the teacher made from exactly this noise". Now there is only one right answer for each start, so there is nothing to average.
+@end
+@q A customer wants 500 product photos with *exactly* the same bottle. Which way?
+Do not draw the bottle. Photograph it, cut it out, and let the model draw only the surroundings (inpainting). A trained LoRA makes a similar bottle, but the label will have small mistakes, and customers notice them.
 @end

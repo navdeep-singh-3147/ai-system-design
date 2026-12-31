@@ -94,6 +94,53 @@ Strong     "Test 14 failed: expected 200, got 500."           new information fr
 <p>So reflection with <em>tests, tools or sources</em> helps a lot. Reflection as "think about it once more" helps little, and sometimes a right answer is changed into a wrong one.</p>
 <p><strong>Learning from failures.</strong> In <strong>Reflexion</strong>, the agent writes one sentence after a failed try: "I searched for the name, but the system needs the number." The next try gets this sentence. Nothing is trained, and still the second try is better.</p>
 <div class="live"><h4>The interviewer pushes on reflection</h4><div class="tn i"><b>Interviewer</b><p>How many rounds of checking do you allow?</p></div><div class="tn y"><b>You</b><p>Usually two. I measure how many tasks become right in each round. In a typical case: round one repairs 30% of the failures, round two 10%, round three 2%, and from there, right answers get worse. So the numbers show me the limit.</p></div><div class="tn i"><b>Interviewer</b><p>A second agent as a critic, with another role: "You are a strict reviewer." Does this help?</p></div><div class="tn y"><b>You</b><p>A little, because it has not seen the reasons of the first one and does not defend them. But if it is the same model, it has the same blind places. It helps much more if the critic has something that the first one did not have: a test, the rules, or another model.</p></div><div class="tn n"><b>What just happened</b><p>"What does the critic know that the author did not?" This question ends most discussions about complicated designs.</p></div></div>
+<h2>Search over ways: when one try is not enough</h2>
+<div class="lvl must">Must know</div>
+<p>In the table at the top stood "search over ways: 5 to 50 times the cost". This is how it works. The agent does not follow one way to the end. It tries several first steps, judges them, and continues with the best.</p>
+<pre data-lang="text" data-file="Repair a failing test. Three first ideas"><code>Idea A   the date is parsed wrongly            quick check: print the value -&gt; it is right          stop here
+Idea B   the time zone is missing              quick check: test with UTC   -&gt; 2 of 5 tests green    continue
+Idea C   the test itself is old                quick check: look into Git   -&gt; changed yesterday     maybe
+
+B, next step:   B1 set the zone when reading   -&gt; 5 of 5 green     finished
+                B2 set the zone when writing   -&gt; 3 of 5</code></pre>
+<p>Three conditions must be true, or it is only expensive:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Condition</th>
+<th>Why</th>
+<th>If it is missing</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Each step can be <strong>judged</strong> cheaply</td>
+<td>Otherwise you cannot choose</td>
+<td>The model prefers the nicest idea</td>
+</tr>
+<tr>
+<td>A step can be <strong>taken back</strong></td>
+<td>You must return to the start</td>
+<td>Work on a copy: a branch, a <button type="button" class="tm" data-n="sandbox" data-x="A small, closed computer that lives for one task, so that code cannot do harm outside.">sandbox</button></td>
+</tr>
+<tr>
+<td>The first idea is often wrong</td>
+<td>Else one try is enough</td>
+<td>You pay 5 times for the same answer</td>
+</tr>
+</tbody>
+</table>
+<p>Code fits perfectly: tests judge, Git goes back. Sending emails fits not at all. In practice, a small form is used most: <strong>3 complete tries at the same time, and the tests choose.</strong> This is easier to build than a tree, and it brings most of the gain.</p>
+<h2>Choose by measuring: one task, five patterns</h2>
+<div class="lvl must">Must know</div>
+<pre data-lang="text" data-file="100 real tasks: &#x27;answer a customer question with 6 tools&#x27; (example)"><code>Pattern                                  Right      Steps      Cost       Time
+Fixed process, 4 steps                     71%         4       $0.004       3 s
+ReAct                                      83%         7       $0.012      11 s
+ReAct + check of the final state           89%       7.6       $0.013      12 s        &lt;- choose this
+Plan and execute                           84%         9       $0.018      16 s
+ReAct, 3 tries + judge                     91%        22       $0.040      13 s</code></pre>
+<p>Do not read only the first column. From line 3 to line 5, you gain 2 points and pay three times more. And the fixed process solves 71% for a third of the price. So the best system may be a <strong>combination</strong>: the fixed process first. If its check fails, ReAct with the check. That gives about 89% for perhaps $0.008.</p>
+<div class="live"><h4>The interviewer asks about frameworks</h4><div class="tn i"><b>Interviewer</b><p>Which agent framework do you use, and why?</p></div><div class="tn y"><b>You</b><p>For the first version none, or a very small one: the loop is 40 lines. I take a framework when I need what is difficult: saved steps, pausing for a person, streaming, and traces.</p></div><div class="tn i"><b>Interviewer</b><p>What do you look at when you choose?</p></div><div class="tn y"><b>You</b><p>Four things. Can I see the exact text that goes to the model? If not, I cannot find mistakes. Is the state saved after each step or only at the end? Can I replace the model and the tools? And how do I test one step alone?</p></div><div class="tn i"><b>Interviewer</b><p>The team wants the newest one with 50,000 stars.</p></div><div class="tn y"><b>You</b><p>Stars say that people like the start. I would build one of our real tasks in two days with it, and stop the server in the middle. If it continues at the right place, we talk further.</p></div><div class="tn n"><b>What just happened</b><p>No favorite, but four testable questions, and a small experiment that hurts.</p></div></div>
 <h2>Several agents</h2>
 <div class="lvl must">Must know</div>
 <p>There are four good reasons for more than one agent:</p>
@@ -247,4 +294,5 @@ Better model, old harness                               61%</code></pre>
 <details class="qa"><summary><span>&quot;We use the newest agent framework, so the architecture is solved.&quot;</span></summary><div><p>A framework gives you the loop. The hard parts are tools, checks, rights and what the model sees.</p></div></details>
 <section class="xtra"><h2>Check yourself</h2>
 <div class="lvl extra">Extra depth</div>
-<details class="qa"><summary><span>An agent must fill the same tax form for each customer. Which pattern?</span></summary><div><p>None. A fixed process: read the data, calculate by code, fill the form, check. A model is used only for reading free text.</p></div></details></section>
+<details class="qa"><summary><span>An agent must fill the same tax form for each customer. Which pattern?</span></summary><div><p>None. A fixed process: read the data, calculate by code, fill the form, check. A model is used only for reading free text.</p></div></details>
+<details class="qa"><summary><span>You have a plan-and-execute agent. Step 3 of 8 shows that the goal is impossible. What must happen?</span></summary><div><p>The check after the step must be able to end the whole task and not only repeat the step: "Goal cannot be reached, because ...". Without this way out, the agent plans again and again. Give each plan a condition for stopping, written at the start.</p></div></details></section>

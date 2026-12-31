@@ -47,6 +47,25 @@ Y: The first service creates an id, and every call passes it on. There is a stan
 N: The candidate separated numbers from texts. Numbers are small and harmless, so keep all. Texts are large and private, so keep few.
 @end
 
+### How the tree is built
+Each step gets three ids. This is all the magic behind tracing:
+
+```json file="Two spans of the same request"
+[
+  {"trace": "7f3a91", "span": "01", "parent": null, "name": "answer_question", "start": 0,   "ms": 2140},
+  {"trace": "7f3a91", "span": "06", "parent": "01", "name": "rerank",          "start": 335, "ms": 81,
+   "attributes": {"in": 50, "out": 5, "best_score": 0.91, "model": "rerank-2"}}
+]
+```
+`trace` is the same for all steps of one request. `parent` says who called this step. A viewer puts them together into a tree. When service A calls service B, it sends `trace` and its own `span` in the header of the request. If one service in the middle forgets to pass them on, the tree breaks into two pieces, and you search in the dark. So test this: one request through all services must give exactly *one* tree.
+
+**Streaming needs two times.** For a model call, store the time to the first token and the time to the last. Many tools store only the end. Then a slow start and a long answer look the same.
+
+```text file="Two calls with the same total time"
+Call A     first token 0.3 s, 420 tokens, end 8.4 s        fine: a long answer
+Call B     first token 7.1 s,  60 tokens, end 8.4 s        bad: the user saw nothing for 7 seconds
+```
+
 ## Four things to watch {must}
 | Group | Examples | Typical alarm |
 |---|---|---|
@@ -56,6 +75,23 @@ N: The candidate separated numbers from texts. Numbers are small and harmless, s
 | **Is it good?** | Share of supported answers, repeated questions, "I do not know" | A clear change compared with last week |
 
 The first three are the same as in other services. The fourth is special, and it is the difficult one.
+
+### An alarm that is right
+A bad alarm is worse than none, because people learn to ignore it. Three rules:
+
+@steps
+1. **Compare with the same hour of last week** and not with the last hour. At 3 at night, everything is different.
+2. **Two windows.** Alarm only if the last 5 minutes *and* the last hour are bad. The short one makes it quick, the long one prevents false alarms for a single bad minute.
+3. **Alarm about the promise and not about the cause.** "First word over 2 seconds for 5% of the users" is a promise that is broken. "GPU at 95%" is not a problem by itself.
+@end
+
+```text file="How fast do we use up the allowed mistakes? (promise: 99.9% in 30 days = 43 minutes of failure)"
+Errors now     Uses up the whole month in      Reaction
+1.44%                2 days                    wake somebody up
+0.6%                 5 days                    look at it today
+0.1%                30 days                    normal, no alarm
+```
+This is called **burn rate**. It answers the question "is it bad enough to wake me up?" with a number.
 
 ### How do you measure "good" without reading everything?
 @steps
@@ -97,6 +133,32 @@ At 14:20 there is an alarm: "Supported answers fell from 96% to 71%".
 | Later | Prevent it | The import stops if more than 2% of the documents disappear |
 
 Eight minutes. This was possible because of three things: the judge ran all the time, each trace had the version of the index, and the old index was still there. Without the versions, this search takes days.
+
+## Find the cause in the numbers: three more cases {must}
+**Case 1: "It is slower since Tuesday."** Do not look at the average. Split the time by step, and look at the slow 5%:
+
+```text file="Slowest 5% of the requests, by step"
+                      Last week      This week
+search                   60 ms          70 ms
+queue of the model      180 ms       2,900 ms      <- here
+first token             420 ms         450 ms
+writing               1,900 ms       1,950 ms
+```
+The model is as fast as before. Requests *wait*. So look for more load or fewer replicas, not for a problem in the model. The average would have shown "2.6 → 2.9 seconds" and hidden everything.
+
+**Case 2: "The answers are cut off."** Count the reasons why texts end. `length` rose from 0.4 to 6%. By language: Hindi 21%, English 0.5%. A new limit of 400 output tokens was set, and Hindi needs more tokens for the same text.
+
+**Case 3: "One customer says it is bad, all others are happy."** In the total, this customer is 0.3% and invisible. So each number exists *for each customer*, and a program lists the ten customers with the largest change against last week. For this one: 0 documents found in 40% of the questions. Their group was renamed in the directory.
+
+@live The interviewer pushes on cost and limits of tracing
+I: Your tracing itself costs $30,000 a month. What do you do?
+Y: I look what fills it. Usually it is the full text of each prompt, again and again: in an agent with 20 steps, the same history is stored 20 times. I store each text once under its hash, and the steps only point to it. That often saves 80%.
+I: And sampling?
+Y: Yes, but decide at the *end* of a request and not at the beginning. If I choose 1% at the start, I lose 99% of the errors. At the end, I know: error, slow, expensive, bad rating? Keep it all. Normal? Keep 1%.
+I: What if the tracing system is down?
+Y: Then the product must go on. Traces are sent in the background, with a small buffer. If it is full, they are thrown away and counted. A user never waits for a log.
+N: Store once, choose at the end, never block the user. Three rules that come from experience.
+@end
 
 ## Private data {must}
 Prompts are the most private data that you have. People write about their health, their salary and their boss.
@@ -180,4 +242,10 @@ The 20 fixed questions. Their length, their wording and their results change on 
 @end
 @q Which single number would you show the head of the company?
 How many people solved their problem without asking a person, per week. Speed, tokens and judge scores are for the team.
+@end
+@q A graph shows "average cost per conversation: $0.02, stable". Finance says the bill doubled. How can both be true?
+There are twice as many conversations, or a few are extremely expensive and hidden in the average. 1 of 1,000 with $20 adds another $0.02 to the average. Look at the sum, at the 1% most expensive ones, and at the number of conversations.
+@end
+@q You sample 1% of the requests at the beginning. A rare error happens in 1 of 10,000 requests. With 200,000 requests a day, how many do you see?
+20 errors happen, and you store 0.2 of them: one every five days. If you decide at the end, you store all 20.
 @end

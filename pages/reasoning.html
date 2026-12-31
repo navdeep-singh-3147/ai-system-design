@@ -49,6 +49,19 @@ With steps     17 x 24 = 17 x 20 + 17 x 4      = 340 + 68      = 408            
 10%                           1%              0%                  34%                     81%</code></pre>
 <p><strong>Voting helps only if the model is right more often than wrong. A check helps always.</strong> With 40%, the vote makes it <em>worse</em>, because the wrong answer becomes the majority (here with two possible answers. If the wrong answers are all different, voting still helps below 50%). So the most valuable part of such a system is not the model but the check.</p>
 <div class="live"><h4>The interviewer pushes on many tries</h4><div class="tn i"><b>Interviewer</b><p>In reality, 16 tries do not give 81% if one gives 10%. Why?</p></div><div class="tn y"><b>You</b><p>Because they are not independent. It is the same model with the same gap in its knowledge. If it does not know a formula, all 16 are wrong. The table is the best case. I would measure it: how many of 100 tasks have at least one right answer in 16?</p></div><div class="tn i"><b>Interviewer</b><p>Your check is a model that gives points.</p></div><div class="tn y"><b>You</b><p>Then there is a danger. With more tries, I do not only find better answers. I also find answers that <em>look</em> good for the judge. After some number, often 50 to 400 in studies, the real quality falls. So with a model as judge, I use 8 to 16 tries.</p></div><div class="tn i"><b>Interviewer</b><p>How would you use this for a support chat?</p></div><div class="tn y"><b>You</b><p>Not at all. There is no single right result to vote on, and the customer waits. I would use thinking only for steps such as "is this refund allowed?".</p></div><div class="tn n"><b>What just happened</b><p>Independence, holes in the judge, and then "not at all" for a case where it does not fit. That is good judgment.</p></div></div>
+<h3>Vote or not? It depends on the wrong answers</h3>
+<p>The table above used the hardest case: only one possible wrong answer. In real tasks, wrong answers are often <em>different</em> from each other. I simulated 20,000 votes:</p>
+<pre data-lang="text" data-file="Share of right votes. One try is right in 40% (simulated)"><code>Kinds of wrong answers             Vote over 5       Vote over 15
+1    (yes or no questions)             32%               21%          voting harms
+3    (four choices)                    51%               69%          voting helps
+10   (a number as the result)          64%               92%          voting helps a lot</code></pre>
+<p>The right answer is always the same, and the wrong ones are spread. So for a calculation with a number as the result, voting works even if the model is wrong more often than right. For yes-or-no questions, it does not. This detail is missing in most answers in interviews.</p>
+<p><strong>In reality the gain is smaller,</strong> because the wrong answers are not random. If a task has a typical trap, most tries fall into the same one. So measure the real spread: run 50 tasks 15 times each and look at the second most frequent answer.</p>
+<h3>Stop early and save money</h3>
+<p>You rarely need all 15 tries. If the first 4 answers are equal, the vote is almost decided:</p>
+<pre data-lang="text" data-file="Adaptive voting (example, 1,000 questions)"><code>Always 15 tries                                  15,000 tries       86% right
+Stop when one answer leads by 3                   5,900 tries       86% right        61% cheaper</code></pre>
+<p>There is a free signal in it too: <em>how equal</em> the answers are. If 14 of 15 agree, the answer is right much more often than with 6 of 15. So a system can say "I am not sure" or ask a person when the tries disagree. This is one of the best simple measures of uncertainty, see <a href="#hallucination">Hallucination</a>.</p>
 <h2>How a model learns to think</h2>
 <div class="lvl must">Must know</div>
 <p>Asking "think step by step" helps a little. Reasoning models were <em>trained</em> for it.</p>
@@ -93,6 +106,50 @@ With steps     17 x 24 = 17 x 20 + 17 x 4      = 340 + 68      = 408            
 </tr>
 </tbody>
 </table>
+<h3>What happens inside a long solution</h3>
+<p>The number of tokens alone does not make a solution good. Researchers have looked at which parts matter. In typical long solutions you find four kinds of steps:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Kind</th>
+<th>Example</th>
+<th>Useful?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Plan</td>
+<td>"First I need the price without tax"</td>
+<td>Yes. A wrong plan costs everything after it</td>
+</tr>
+<tr>
+<td>Calculate</td>
+<td>"450 / 1.18 = 381.36"</td>
+<td>Yes, if it is right</td>
+</tr>
+<tr>
+<td>Check</td>
+<td>"381.36 × 1.18 = 450. Good"</td>
+<td>Yes, once</td>
+</tr>
+<tr>
+<td>Repeat</td>
+<td>"Let me check again ... and again ..."</td>
+<td>No. It only costs</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="text" data-file="Where the tokens go in one long solution (example, 6,200 tokens)"><code>Plan           400
+Calculate    1,700         the answer was already right here, after 2,100 tokens
+Check          900
+Repeat       3,200         half of the bill, and nothing changed</code></pre>
+<p>In several studies, the first solution inside a long text was already right in most cases. So newer models are trained to stop: points for the right result, minus a small price for tokens <em>after</em> the result was found.</p>
+<h3>The budget as a tool</h3>
+<pre data-lang="text" data-file="The same model with a limit for thinking tokens (typical picture, invented numbers)"><code>Limit                 500       2,000       8,000       32,000
+Easy questions        93%        94%         94%          93%
+Medium                61%        78%         83%          83%
+Hard                  12%        29%         47%          58%</code></pre>
+<p>Read it by rows. Easy questions need nothing. Medium ones need up to 8,000. Only the hard ones use the large budget. So one limit for all is always wrong: too expensive for the first row and too small for the last. A small model that sorts questions into three groups pays for itself on the first day.</p>
 <h2>Can you believe the thoughts?</h2>
 <div class="lvl must">Must know</div>
 <p>You see 2,000 tokens of thinking and an answer. It looks like an explanation. Is it the real reason?</p>
@@ -121,6 +178,19 @@ With steps     17 x 24 = 17 x 20 + 17 x 4      = 340 + 68      = 408            
 </table>
 <p>There is one more trap. If you <em>punish</em> bad thoughts in training, the model does not stop having them. It stops writing them down. So many labs keep the thoughts free from training pressure, because then they stay useful for watching.</p>
 <div class="live"><h4>The interviewer pushes on trust</h4><div class="tn i"><b>Interviewer</b><p>A bank wants to use the thoughts as the explanation for a refused loan.</p></div><div class="tn y"><b>You</b><p>No. The explanation must be the real reason, and I cannot prove that the text is. For the decision I would use rules and a simple model whose reasons can be calculated. The language model may <em>write</em> the letter from these reasons.</p></div><div class="tn i"><b>Interviewer</b><p>Should users see the thoughts?</p></div><div class="tn y"><b>You</b><p>A short summary, yes. It shows that something happens, and it helps them to notice a misunderstanding. The raw text can contain wrong ideas on the way, private data from tools, or rules of the system.</p></div><div class="tn n"><b>What just happened</b><p>The first answer separates "makes a decision" from "writes a text". This separation solves many problems with language models in banks and hospitals.</p></div></div>
+<h2>Thinking while using tools</h2>
+<div class="lvl must">Must know</div>
+<p>In an agent, thinking and acting take turns. This changes three things:</p>
+<ol class="walk">
+<li><strong>The model can check with the world and not only with itself.</strong> "Is the file there?" is answered by a tool in 10 ms. Thinking about it for 500 tokens brings nothing.</li>
+<li><strong>The thoughts between the steps must be kept.</strong> If your program removes them, the model does not know <em>why</em> it called the tool. It then often calls the same tool again. Many APIs therefore give the thoughts back to you in a protected form, and you must send them unchanged with the next request.</li>
+<li><strong>Thoughts fill the context.</strong> 30 steps with 1,000 tokens of thinking each are 30,000 tokens. Old thoughts, from tasks that are finished, can be removed.</li>
+</ol>
+<pre data-lang="text" data-file="An agent with and without thoughts in the history"><code>Step 4   thought: "The price is missing in table A, so I look into table B."
+         tool: query(B)      result: 1,499
+Step 5   WITH the thought:       "B has the price. Now I can calculate the total."
+         WITHOUT the thought:    "I need the price. I look into table A."             a circle begins</code></pre>
+<div class="live"><h4>The interviewer asks for a decision</h4><div class="tn i"><b>Interviewer</b><p>Our support agent uses the highest effort for all steps. It costs a lot. What would you change?</p></div><div class="tn y"><b>You</b><p>I would look at the steps separately. Choosing the next tool is easy in 80% of the cases: no or low effort. Deciding if a refund is allowed has many conditions: medium. Writing the answer: none. Then I compare the solved rate on 300 saved chats.</p></div><div class="tn i"><b>Interviewer</b><p>And if the solved rate falls by one point?</p></div><div class="tn y"><b>You</b><p>Then I ask what one point is worth. With 50,000 chats a day, it is 500 people who call a person instead, about 3 dollars each, so $1,500 a day. If I save $4,000 a day in tokens, it is a good trade in money. But I would first look <em>which</em> chats are lost. If they are all refunds, I raise the effort only there.</p></div><div class="tn i"><b>Interviewer</b><p>How do you find the right level for a new product?</p></div><div class="tn y"><b>You</b><p>Start high, so that I know what is possible. Then go down until the quality falls, and go one step back.</p></div><div class="tn n"><b>What just happened</b><p>Effort for each step, a value for one point of quality, and a simple search from the top. Practical and complete.</p></div></div>
 <h2>When does it pay?</h2>
 <div class="lvl must">Must know</div>
 <table class="stack">
@@ -260,4 +330,6 @@ High effort            88%          $0.0140              $0.0159       2 points 
 <section class="xtra"><h2>Check yourself</h2>
 <div class="lvl extra">Extra depth</div>
 <details class="qa"><summary><span>One try is right in 30% of the cases, and you have a perfect check. How many tries for more than 90%?</span></summary><div><p>All wrong: 0.7 to the power of n. For n = 7: 0.082. So 7 tries give 92%, if they are independent.</p></div></details>
-<details class="qa"><summary><span>Your model is right in 55% of yes-or-no questions. Vote over 5?</span></summary><div><p>It rises to about 59%. A little gain for five times the price. A better prompt or more information in it would probably bring more.</p></div></details></section>
+<details class="qa"><summary><span>Your model is right in 55% of yes-or-no questions. Vote over 5?</span></summary><div><p>It rises to about 59%. A little gain for five times the price. A better prompt or more information in it would probably bring more.</p></div></details>
+<details class="qa"><summary><span>Your voting system has 15 tries. In 30% of the questions, the best answer has only 5 or 6 votes. What do you do with them?</span></summary><div><p>Do not hide it. These are the questions where the system is unsure. Give them to a stronger model or a person, or answer "I am not sure". In most tests, the share of right answers is far lower in this group than in the group with 12 or more votes.</p></div></details>
+<details class="qa"><summary><span>A reasoning model gets 5 examples with complete solutions in the prompt and becomes worse. Why?</span></summary><div><p>It copies the style of your solutions, which are shorter or less careful than its own way. For such models, describe the goal, the rules and how the result is checked. Give examples only for the <em>form</em> of the final answer.</p></div></details></section>

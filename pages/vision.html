@@ -49,6 +49,18 @@ picture 4            low             low             low                    HIGH
 </tbody>
 </table>
 <p><strong>What CLIP does not see well:</strong> relations and order. "A cup on a book" and "a book on a cup" are nearly the same for it, because a caption can usually be matched by the <em>things</em> alone. Also counting and small text. A language model that uses these eyes inherits their weakness.</p>
+<h3>One question about one picture, step by step</h3>
+<pre data-lang="text" data-file="&#x27;What is the total on this bill?&#x27; Photo of 1,240 x 1,754 pixels"><code>1  Prepare      1,240 x 1,754 -&gt; 1,232 x 1,736, so that it fits to squares of 28            a tiny change
+2  Cut          88 x 124 squares of 14 pixels                                               10,912 squares
+3  Eyes (ViT)   each square looks at the others. Square 9,800 now says: "digit 4, in a row with 'Total'"
+4  Join         4 squares become 1                                                          2,728 tokens
+5  Translate    1,152 numbers -&gt; 4,096 numbers for each token
+6  Row          [2,728 picture tokens] + "What is the total on this bill?"
+7  Write        "The total" looks at the tokens near "Total" ... "1,284"</code></pre>
+<p>Now compare with the same bill made small to 448 × 630: 16 × 22.5 → about 350 tokens. It costs an eighth. A digit that was 24 pixels high is now 9 pixels: smaller than one square. Step 3 sees a grey spot. Step 7 still writes a number, because "The total is" wants a number.</p>
+<p><strong>A rule for practice:</strong> letters should be at least 12 to 16 pixels high <em>when the model sees them</em>. Measure this in your own pictures. It is one line of code, and it explains most reading errors.</p>
+<h3>How does the model know where a square is?</h3>
+<p>The squares stand in one long row, so "above" and "below" are lost. Therefore each square gets its position in two directions: row and column. Newer models use the rotation from <a href="#positions">Positions</a>, with one part of the clocks for the row and one for the column, and for videos a third part for the time. Without this, a table would be a bag of numbers.</p>
 <h2>How the two parts are joined</h2>
 <div class="lvl must">Must know</div>
 <ol class="walk">
@@ -97,6 +109,25 @@ Phone photo, 4,000 x 3,000            about 15,300       make it smaller, except
 Video, 1 minute, 1 picture a second, 448 x 448     60 x 256 = 15,400</code></pre>
 <p>So "analyze this video of one hour" at one picture per second is 920,000 tokens. The real question for videos is therefore: <em>which</em> pictures do you take?</p>
 <div class="live"><h4>The interviewer pushes on a design</h4><div class="tn i"><b>Interviewer</b><p>Check photos of 200,000 parcels a day for damage. Large vision-language model?</p></div><div class="tn y"><b>You</b><p>I calculate first. 200,000 times about 1,000 tokens are 200 million tokens a day. At 50 cents per million, that is 100 dollars. So the money is possible. But the question is a yes or no with a fixed task, and a small picture classifier does this in some milliseconds, on one GPU, and gives a real probability.</p></div><div class="tn i"><b>Interviewer</b><p>We have no labeled pictures.</p></div><div class="tn y"><b>You</b><p>Then I use the large model as a teacher: it judges 20,000 pictures and describes the damage, people check 1,000 of them. With this I train the small one. The large one stays for the unclear 5%, because it can say <em>what</em> is broken.</p></div><div class="tn i"><b>Interviewer</b><p>What is your largest worry?</p></div><div class="tn y"><b>You</b><p>Damage is rare, perhaps 1%. So I need a test set with enough damaged parcels, and I look at how many I miss and not at accuracy. A model that always says "good" has 99%.</p></div><div class="tn n"><b>What just happened</b><p>The large model as a teacher and for the difficult cases, the small one for the mass. This pattern fits many questions.</p></div></div>
+<h2>Build it as a product: reading 50,000 bills a day</h2>
+<div class="lvl must">Must know</div>
+<p>The model is one box of eight. The others decide if you can trust the result:</p>
+<ol class="walk">
+<li><strong>Check the photo.</strong> Sharp? Complete? A small program measures blur and finds the four corners. Bad photo: ask for a new one <em>now</em>, while the customer still has the bill.</li>
+<li><strong>Turn and cut.</strong> Straighten the bill, remove the table behind it.</li>
+<li><strong>Choose the size</strong> by the height of the letters and not by a fixed number.</li>
+<li><strong>Read.</strong> The model returns fields with the <em>place</em> of each one: <code>{"total": 1284, "box": [410, 1502, 520, 1530]}</code>.</li>
+<li><strong>Check by calculation.</strong> Do the lines add up to the total? Is the tax 5, 12, 18 or 28%? Is the date in the past?</li>
+<li><strong>Read again</strong> if a check fails: only the cut-out part, in full size.</li>
+<li><strong>Two readers for money.</strong> A classic <button type="button" class="tm" data-n="OCR" data-x="A program that finds the letters in a picture of a page.">OCR</button> program and the model. If both say 1,284, it is right in nearly all cases.</li>
+<li><strong>A person</strong> gets what is left, with the picture part already on the screen.</li>
+</ol>
+<pre data-lang="text" data-file="What each step brings (example, 1,000 bills, total amount)"><code>Only the model                               94.1% right        59 wrong, and nobody knows which
++ better photos and size                     96.8%
++ calculation check, read again              98.4%
++ second reader, disagreement to a person    99.7%               3 wrong, 41 bills seen by a person</code></pre>
+<p>The last line is not only better. The important change is that the system <strong>knows where it is unsure</strong>. 94% without this knowledge means that a person must check all 1,000.</p>
+<div class="live"><h4>The interviewer pushes on trust</h4><div class="tn i"><b>Interviewer</b><p>Why do you need the place of each field?</p></div><div class="tn y"><b>You</b><p>For three reasons. A person can check in one second, because the screen shows the part. I can cut it out and read it again in full size. And it finds invented values: if the model says "date: 12 March" and the box shows an empty area, it made it up.</p></div><div class="tn i"><b>Interviewer</b><p>Models are not exact with boxes.</p></div><div class="tn y"><b>You</b><p>Right, they are often some pixels off. So I make the box larger before I cut. And in the test I measure how often the right text is inside.</p></div><div class="tn i"><b>Interviewer</b><p>The bill is in Tamil, written by hand.</p></div><div class="tn y"><b>You</b><p>Then I expect much worse results and measure this group alone. If it is 70%, these bills go to people from the start, and the model only prepares the form. I would not hide this in an average of 97%.</p></div><div class="tn n"><b>What just happened</b><p>The place as a tool for people, for a second look and against invention. And honesty about a weak group.</p></div></div>
 <section class="xtra"><h2>Pictures and invented things</h2>
 <div class="lvl extra">Extra depth</div>
 <p>Vision-language models invent <em>things that are usually there</em>. In a photo of a kitchen without a sink, many say "there is a sink". The language part knows kitchens better than the eyes see this one.</p>
@@ -192,4 +223,6 @@ Ask for things that are LIKELY but not there. This is what the test POPE does.</
 <section class="xtra"><h2>Check yourself</h2>
 <div class="lvl extra">Extra depth</div>
 <details class="qa"><summary><span>How many tokens has a screenshot with 1,120 x 560 pixels, at 28 pixels for each token?</span></summary><div><p>40 x 20 = 800.</p></div></details>
-<details class="qa"><summary><span>You want to find a photo with &quot;my son with the blue bicycle&quot;. Which part of this page do you use?</span></summary><div><p>CLIP-like vectors for "child with a blue bicycle". "My son" is not in the picture. For that, you need names that the user has given to faces, which is a question of privacy too.</p></div></details></section>
+<details class="qa"><summary><span>You want to find a photo with &quot;my son with the blue bicycle&quot;. Which part of this page do you use?</span></summary><div><p>CLIP-like vectors for "child with a blue bicycle". "My son" is not in the picture. For that, you need names that the user has given to faces, which is a question of privacy too.</p></div></details>
+<details class="qa"><summary><span>A photo has 3,000 x 4,000 pixels, and the service makes the longer side 1,568 pixels. The letters were 30 pixels high. Can the model read them?</span></summary><div><p>The factor is 1,568 / 4,000 = 0.39. The letters are now 12 pixels high: just at the border. Cut the photo into parts before you send it, then each part keeps its full size.</p></div></details>
+<details class="qa"><summary><span>In a test, your model finds 98 of 100 damaged parcels, and it also calls 300 of 9,900 good ones damaged. Is it good?</span></summary><div><p>It finds 98%. But of 398 alarms, only 98 are right: 25%. If a person looks at each alarm for ten seconds, that is about an hour a day, and it can be fine. If the parcel is stopped automatically, it is not.</p></div></details></section>

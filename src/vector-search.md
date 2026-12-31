@@ -110,6 +110,44 @@ Y: The data changes. New texts about new topics make some groups very large, and
 N: "Approximate" sounds dangerous. The candidate showed when it matters, how to measure it, and why it gets worse over time.
 @end
 
+### Measured: the dial of a graph index
+HNSW has one setting that you use every day: how many candidates it keeps while it walks (`ef_search`). I built an index with 100,000 texts and compared it with the exact result:
+
+```text file="100,000 texts, 64 numbers each, one processor core (measured)"
+Candidates (ef)      Of the true top 10, found      Time for one question
+   10                         84%                        0.02 ms
+   20                         95%                        0.02 ms
+   50                         99.7%                      0.04 ms
+  100                        100%                        0.06 ms
+  400                        100%                        0.30 ms
+Exact search                 100%                        0.88 ms
+```
+So there is a point (here near 50) from which more work brings nothing. It is different for each collection. Find it with your own questions: raise the value until recall stops growing, then take one step more.
+
+Two other settings are fixed when the index is *built*: the number of links for each text (`M`, 16 to 32) and the care while building (`ef_construction`, 200 to 400). More links give better recall and need more memory. They can only be changed by a new build.
+
+### Measured: the filter problem
+Now the part that most people do not know. Users may see only some of the texts. I tested three ways, with the same graph:
+
+```text file="How many of the right texts are found? (measured, ef = 100)"
+The user may see      Filter AFTER the search      Filter INSIDE the graph      Exact search in the allowed texts
+20%                          100%                         100%                       100%    0.18 ms
+ 2%                           20%                          71%                       100%    0.02 ms
+ 0.5%                          5%                          27%                       100%    0.005 ms
+ 0.1%                          1%                           7%                       100%    0.002 ms
+```
+Filtering *after* the search is bad, and everybody knows it. But the third column is the surprise: a filter *inside* a simple graph search also loses a lot when the user may see little. The walk goes through a landscape where 98 of 100 places are forbidden. With 100 candidates, it meets only a few allowed ones and stops.
+
+The last column shows the way out. If only 2% are allowed, comparing with *all* of them is faster than the graph, and it is perfect. So a good engine looks at the size of the allowed set first:
+
+@steps
+1. **Large set (over about 10 to 20%):** walk through the graph, with the filter inside.
+2. **Small set:** exact search in the allowed texts only.
+3. **Between:** the graph with many more candidates, or a special graph for filters.
+@end
+
+Ask your database for this point, and test it with a user who may see very little. In the average over all users, the problem is invisible.
+
 ## How much memory do you need? {must}
 Each number can be stored with fewer bits, as in [Smaller and faster models](#smaller-faster).
 
@@ -141,6 +179,15 @@ So for most companies, vector search is **not** a big data problem. Three normal
 - **A normal search engine with vectors**, such as OpenSearch. Keykeyword search and vector search in one place. Often the best choice for company documents, because you need both.
 - **Everything on disk.** Much cheaper for a billion texts, and a little slower. See DiskANN below.
 @end
+
+### Measured: fewer bits
+```text file="The same 100,000 texts, true top 10 found (measured)"
+8 bits for each number                                        97%
+1 bit for each number, take the best 10                       18%
+1 bit, take the best 100, then sort them with exact numbers   69%
+1 bit, take the best 400, then sort them                      95%
+```
+With 8 bits, almost nothing is lost, for a quarter of the memory. With 1 bit alone, the result is useless, and with a second look at 400 candidates it is good again. (My vectors have only 64 numbers. With 1,024, one bit works better, because there are more bits to compare.) The lesson: **rough search + exact second look** beats a single middle way.
 
 ## When one server is not enough {extra}
 At one billion texts, even 8-bit numbers need 1 TB. Then the texts are split over several servers, called **shards**.
@@ -218,4 +265,7 @@ Search the nearest neighbors of each document and look at very high scores. Then
 @end
 @q Users ask in Hindi, and the documents are in English. What do you need?
 An embedding model that was trained on pairs in both languages, so that the same meaning is close in both. Test it with real Hindi questions. The keyword search does not help here, so also translate the question into English and search with both.
+@end
+@q Your search has 98% recall in the test, and one department complains that it finds nothing. What do you check first?
+How many texts this department may see. If it is 1% of all, the filter inside the graph can lose most of the results. Measure recall *by the size of the allowed set*, and switch to exact search for small sets.
 @end

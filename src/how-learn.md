@@ -28,6 +28,41 @@ Next steps   w = 3.18, 3.48, 3.67 ...                                  it moves 
 ```
 A large model does exactly this, with billions of weights at once. **Backpropagation** is only the clever order of the calculation: it goes from the end to the start and uses each intermediate result again. So the gradients for all weights cost only about two to three times as much as one prediction.
 
+## Backpropagation, through two layers {must}
+With one weight, the gradient was easy. The question is how a weight in the *first* layer learns, when the mistake is seen only at the end. Take two layers with one weight each:
+
+```text file="Model: h = a x input,   answer = b x h.   Input 3, a = 2, b = 0.5, right answer 6"
+FORWARD                                              kept for later
+h      = 2 x 3   = 6                                 h = 6
+answer = 0.5 x 6 = 3
+loss   = (3 - 6)^2 = 9                               error = -3
+
+BACKWARD, from the end to the start
+how does the loss change with the answer?     2 x (-3)              = -6
+how does the answer change with b?            h = 6                 -> gradient of b = -6 x 6 = -36
+how does the answer change with h?            b = 0.5               -> signal for h  = -6 x 0.5 = -3
+how does h change with a?                     input = 3             -> gradient of a = -3 x 3 = -9
+```
+This is the **chain rule**: multiply the small changes along the way. Three important facts are visible here:
+
+@steps
+1. **The signal for `h` is used again.** If there were ten weights before `h`, all would use the same −3. This is why the calculation is cheap: nothing is done twice.
+2. **The forward results must be kept.** For the gradient of `b`, we need `h`. So training keeps the intermediate results of all layers. For a large model, they often need more memory than the weights.
+3. **The signal is multiplied by each weight on the way.** Here by 0.5. With 30 layers of 0.5, only 0.5^30 = 0.000000001 arrives. This is the **vanishing gradient**, and residual connections are the answer to it, see [The transformer](#transformer).
+@end
+
+You can check any gradient with a simple test: change the weight by 0.001 and look how the loss changes. For `a`: with a = 2.001, the answer is 3.0015 and the loss is 8.991. The change is −0.009 for 0.001, so −9. It fits. This test is slow, but it finds every mistake in self-written code.
+
+@live The interviewer goes one step deeper
+I: Why does training need so much more memory than using the model?
+Y: Four things. The weights, the gradients with the same size, two numbers for each weight in Adam, and the intermediate results of the forward pass. For using the model, I need only the first one, plus the KV cache.
+I: How can you reduce the last one?
+Y: I keep the results only at some layers, and calculate the ones between again when the backward pass comes there. It costs about 30% more time and saves most of this memory. The name is gradient checkpointing.
+I: What happens at a ReLU, if the input is negative?
+Y: The output is zero, and its slope is zero too. So the signal stops there: this path learns nothing from this example. If it is negative for *all* examples, the unit is dead for ever. Curves such as GELU or SiLU have a small slope there, so the unit can come back.
+N: Memory and dead units are two practical results of the same small picture.
+@end
+
 ## The loss of a language model {must}
 At each position, the model gives a chance to every token. The loss looks only at the chance of the *right* one: loss = −ln(chance). This is called **cross-entropy**.
 
@@ -91,6 +126,21 @@ So each weight gets a step of about the same size. The price is memory: for each
 
 **Weight decay** pulls weights to zero, so that no single one becomes huge. Newer optimizers such as Muon treat a whole table of weights together and need fewer steps in several published trainings. AdamW is still the safe answer.
 
+### Three steps of Adam, by hand
+Back to the first example: answer = w × 3, right answer 12, start with w = 2. Adam with a learning rate of 0.1:
+
+```text file="Adam remembers the direction (m) and the size (v) of the gradient"
+Step     w        gradient     m, corrected     root of v, corrected     step = 0.1 x m / root(v)
+1       2.000      -36.0          -36.0                36.0                      +0.100
+2       2.100      -34.2          -35.0                35.1                      +0.100
+3       2.200      -32.4          -34.1                34.2                      +0.100
+```
+Look at the last column. The gradient is 36, but the step is 0.1, exactly the learning rate. If the gradient were 0.0036, the step would also be 0.1. **With Adam, the learning rate is nearly the size of the step itself.** That is why 0.0001 is a normal rate for Adam: each weight moves about 0.0001 in each step.
+
+**What is "corrected"?** At the start, both memories are zero. After one step, m is only 10% of the gradient (−3.6). Without a correction, the first steps would be wrong. So m is divided by (1 − 0.9^step), which gives −36 again.
+
+**And if the gradients change their sign all the time?** Then m becomes small, because plus and minus cancel each other, but v stays large. So the step becomes small. Adam is careful where the direction is not clear. That is a good short explanation of the whole method.
+
 ## Numbers with 16 bits {must}
 | Format | Largest number | Exactness | Use |
 |---|---|---|---|
@@ -113,6 +163,15 @@ Y: Because the count is my alarm. A silent skip hides a broken data source.
 N: First "can I repeat it?", then data, then settings. The order is the answer. More of this is on [Debugging a training run](#ml-debugging).
 @end
 
+### Measured: updates that disappear
+```text file="Add 0.0001 to the number 1.0, one thousand times (measured)"
+in bf16                1.0            all 1,000 updates are lost
+in 32 bits             1.1            right
+
+The smallest step that bf16 can see near 1.0 is about 0.004 to 0.008
+```
+So a model with weights only in bf16 can look healthy, with a loss that falls at first, and then stops learning when the steps become small. The master copy in 32 bits costs 2 more bytes for each weight than bf16 alone, and it is worth it.
+
 ## Learning, or learning by heart? {must}
 | What you see | Name | What you do |
 |---|---|---|
@@ -123,6 +182,19 @@ N: First "can I repeat it?", then data, then settings. The order is the answer. 
 **The surprise with very large models.** The old rule says: a model with more weights than examples learns by heart and is bad on new data. For large networks this is only half true. When models grow, the error on new data first falls, then rises near the point where the model can just remember everything, and then *falls again*. This is called **double descent**. So "too many weights" is not automatically a problem.
 
 **Dropout** switches off random parts during training, so that no part relies on another one. It is useful for small data. Large language models usually do not use it: they see most texts only once and have no chance to learn them by heart.
+
+## Reading a loss curve {must}
+In interviews, you may get a picture of a curve and the question "what happened here?". These are the most common ones:
+
+| The curve | Most likely reason | First test |
+|---|---|---|
+| Falls fast, then flat at a high value | It learned only how often each token appears. Often the input is broken | Give it 5 examples. Can it learn them by heart? |
+| Stairs: it falls at the start of each round | Texts are seen again and learned by heart | Look at new data. If it rises there, stop |
+| Waves with a fixed length | The data is sorted, for example all code first, then all poems | Mix the data |
+| A sharp peak that recovers | A bad batch, or a learning rate near the limit | Save batches with a high loss and read them |
+| A sharp peak that does not recover | The weights are damaged | Go back to a save *before* the peak, lower the rate |
+| Training falls, new data rises | Overfitting | Stop at the lowest point of new data |
+| New data better than training | Dropout is active only in training, or the test texts are easier | Measure both in the same mode |
 
 ## When the batch does not fit {extra}
 | Trick | How | You pay with |
@@ -182,4 +254,10 @@ The step must be 2, and the gradient is −36. 2 / 36 = 0.056. With more than 0.
 @end
 @q A new model with a vocabulary of 32,000 starts with loss 25. Good or bad?
 Bad. Guessing gives ln(32,000) = 10.4. A loss of 25 means it is very sure about wrong tokens. The start values of the weights are too large.
+@end
+@q In the example with two layers, what are the new weights after one step with a learning rate of 0.01?
+a = 2 + 0.09 = 2.09. b = 0.5 + 0.36 = 0.86. The new answer is 0.86 × 2.09 × 3 = 5.39, much nearer to 6. Both weights helped, and b moved more, because its gradient was larger.
+@end
+@q You use Adam and multiply the loss by 1,000. What changes?
+Almost nothing. The gradients are 1,000 times larger, but Adam divides by their size. With SGD, the training would explode. One thing does change: a gradient limit of 1.0 now cuts nearly every step.
 @end

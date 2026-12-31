@@ -43,6 +43,22 @@ Divided by 0.05       97%      3%      0%      0%       only the similar wrong t
 <p>This is the most important point of the page. A model that only sees easy wrong texts learns "refund is not login". It already knew that. A model with hard ones learns the difference between "return by the customer" and "return by the courier".</p>
 <p><strong>Danger: false negatives.</strong> The text at place 3 may be a second <em>right</em> answer. Then you teach the model something wrong. So let a strong model or a <button type="button" class="tm" data-n="reranker" data-x="A model that reads the question and one text together and says how well the text answers it.">reranker</button> check them first, and throw doubtful ones away.</p>
 <div class="live"><h4>The interviewer pushes on negatives</h4><div class="tn i"><b>Interviewer</b><p>Why does a larger batch make the model better here? In normal training, the batch size is only about speed.</p></div><div class="tn y"><b>You</b><p>Here, the batch is also the exam. With 8 pairs, the model must find the right text among 8. With 4,096, among 4,096. The task becomes harder and more similar to a real search. So here the batch changes <em>what</em> is learned.</p></div><div class="tn i"><b>Interviewer</b><p>4,096 does not fit in my memory.</p></div><div class="tn y"><b>You</b><p>Then I use fewer, but well-chosen hard negatives. 32 pairs with 4 hard ones each often teach more than 1,000 random ones. There are also tricks that calculate the vectors in small parts and the loss over all of them.</p></div><div class="tn i"><b>Interviewer</b><p>Your training loss is nearly zero after an hour. Are you finished?</p></div><div class="tn y"><b>You</b><p>No. That only means that the wrong texts are too easy. I search for new hard ones with the <em>new</em> model, because its mistakes are different now, and train another round. Two or three rounds are usually enough.</p></div><div class="tn n"><b>What just happened</b><p>"The loss is zero, so my data is too easy" is an answer that separates people who have done it from people who have read about it.</p></div></div>
+<h2>Measured: batch size against hard negatives</h2>
+<div class="lvl must">Must know</div>
+<p>The two claims above ("a larger batch helps" and "hard negatives teach more") can be tested. I built a small world: 1,000 texts, 50 topics, and 20 texts in each topic that differ only in details. A small model learns to find the right text for a question.</p>
+<pre data-lang="text" data-file="600 training steps each (measured)"><code>                                      Right text on place 1     Right topic on place 1     Training loss at the end
+Batch 8, other pairs as negatives              25%                     100%                      0.07
+Batch 32                                       74%                     100%                      0.07
+Batch 128                                      98%                     100%                      0.03
+Batch 8 + 4 hard negatives                     66%                      96%                      0.65
+Batch 32 + 4 hard negatives                    94%                     100%                      0.06</code></pre>
+<p>Three lessons are in this small table:</p>
+<ol class="walk">
+<li><strong>Look at the first line.</strong> The topic is right in 100% of the cases, and the exact text only in 25%. The model has learned "refund is not login" and nothing finer. In a batch of 8, two texts of the same topic almost never meet.</li>
+<li><strong>Hard negatives make a small batch strong.</strong> Batch 8 rises from 25 to 66%, and batch 32 from 74 to 94%, almost as good as a batch of 128, which needs four times the memory.</li>
+<li><strong>A low loss proves nothing.</strong> Lines 1 and 2 have the same loss, 0.07, and 25% against 74%. The loss only says how easy the exam was. Line 4 has the <em>highest</em> loss and is much better than line 1.</li>
+</ol>
+<p>This is why you must measure the search itself (is the right text found?) and never compare the loss of two trainings with different batches.</p>
 <h2>Teach it your words, in five steps</h2>
 <div class="lvl must">Must know</div>
 <ol class="walk">
@@ -97,11 +113,21 @@ Question:  "price of assembly"
 One vector for the page     mostly "returns and warranty". The line about assembly is nearly lost
 One for each word           "assembly" finds "assembly". Found
 Price                       a page has 300 words, so up to 300 small vectors and not one</code></pre>
+<h3>How late interaction finds the small line</h3>
+<pre data-lang="text" data-file="ColBERT, by hand. Question: &#x27;price of assembly&#x27;"><code>Each word of the question looks for its best partner in the text:
+   price       best partner "costs"        0.71
+   of          best partner "of"           0.90          (words like this say little)
+   assembly    best partner "assembly"     0.98
+Points for this text = 0.71 + 0.90 + 0.98 = 2.59
+
+Another text about "price of shipping":
+   price 0.95     of 0.90     assembly -&gt; "shipping" 0.31       = 2.16</code></pre>
+<p>The first text wins, although only one line of it is about the topic. The price is memory: 67 million chunks with 300 words each and 128 numbers per word would be about 2,600 GB, even with 8 bits. So it is used in two ways: for smaller collections, or as a <em>second</em> step on the best 1,000, where the word vectors are read from disk.</p>
 <section class="xtra"><h2>Vectors that can be cut</h2>
 <div class="lvl extra">Extra depth</div>
 <p><strong>Matryoshka training</strong> (named after the Russian dolls) teaches the model to put the most important information into the first numbers. Then you can cut a vector of 1,024 numbers to 256, and it still works.</p>
-<pre data-lang="text" data-file="60 million texts, 8 bits for each number"><code>1,024 numbers     61 GB        full quality
-  256 numbers     15 GB        a little worse. Search with these, then compare the best 200 with the full ones</code></pre>
+<pre data-lang="text" data-file="67 million texts, 8 bits for each number"><code>1,024 numbers     69 GB        full quality
+  256 numbers     17 GB        a little worse. Search with these, then compare the best 200 with the full ones</code></pre>
 <p>With a normal model, cutting destroys the vector. So check if your model was trained for it.</p>
 </section><section class="xtra"><h2>Train the reranker too</h2>
 <div class="lvl extra">Extra depth</div>
@@ -129,9 +155,50 @@ Price                       a page has 300 words, so up to 300 small vectors and
 </tbody>
 </table>
 <div class="live"><h4>The interviewer gives you a choice</h4><div class="tn i"><b>Interviewer</b><p>You have one week. Embedding model, reranker, or better cutting of the documents?</p></div><div class="tn y"><b>You</b><p>First I look where the right text gets lost, with 100 questions. If it is not in the first 100 results, the first search or the cutting is the problem. If it is in the 100 but not in the 5, it is the reranker. I would guess cutting first, because bad pieces cannot be repaired by any model.</p></div><div class="tn i"><b>Interviewer</b><p>It is in the first 100 for 95% of the questions, but only for 70% in the first 5.</p></div><div class="tn y"><b>You</b><p>Then the reranker. One week is enough: 1,000 questions, grades by a strong model, one night of training. No new index, and I can switch it off with one click.</p></div><div class="tn n"><b>What just happened</b><p>Measure the place of the loss, then choose the cheapest repair with a way back.</p></div></div>
-</section><h2>What goes wrong in production</h2>
+</section><h2>Prompts for the training data, and how to clean it</h2>
 <div class="lvl must">Must know</div>
-<div class="story"><h4>An invented incident: the half-updated index</h4><p>A team trains a better embedding model and switches the <em>question</em> side on Monday. The 60 million texts are being recalculated, and that takes until Thursday. For three days, new questions are compared with old vectors. The similarities look like normal numbers, between 0.2 and 0.6. The results are almost random.</p></div>
+<p>The questions decide the quality of the whole training. A first version of the instruction gives bad ones:</p>
+<pre data-lang="text" data-file="Text: &#x27;Cash orders are refunded by bank transfer within 7 days after the courier returns the parcel.&#x27;"><code>Bad questions (from "write a question for this text")
+   "What does the text say about cash orders?"             fits to no real user
+   "Within how many days are cash orders refunded by bank transfer after the courier returns the parcel?"
+                                                           all words are copied: keyword search finds it at once
+
+Good questions (from a better instruction)
+   "paid cash, when do I get my money back"
+   "COD refund kitne din mein aata hai"
+   "RTO done but no refund yet"</code></pre>
+<p>The better instruction contains: who asks (a customer in a hurry, on the phone), "do not use the important words of the text if there are others", "one of three in Hinglish", and two examples from the real log.</p>
+<p>Then clean in three steps, each by program:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Filter</th>
+<th>Throws away</th>
+<th>Typical share</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The question fits to more than 5 texts equally</td>
+<td>"How does it work?"</td>
+<td>15%</td>
+</tr>
+<tr>
+<td>More than 60% of its words stand in the text</td>
+<td>Copied questions</td>
+<td>20%</td>
+</tr>
+<tr>
+<td>A strong model says: "This text does not answer it"</td>
+<td>Mistakes</td>
+<td>10%</td>
+</tr>
+</tbody>
+</table>
+<div class="live"><h4>The interviewer asks about the result</h4><div class="tn i"><b>Interviewer</b><p>After the training, your test rises from 61 to 84%. Can I believe it?</p></div><div class="tn y"><b>You</b><p>Only if the test questions come from real people. If the same language model wrote both the training and the test questions, I measure how well my model knows <em>its style</em>. I would keep 300 real questions from the log, from a time after the training data.</p></div><div class="tn i"><b>Interviewer</b><p>You have no log. The product is new.</p></div><div class="tn y"><b>You</b><p>Then ten colleagues write 20 questions each, without seeing the documents. They only get a situation: "You paid cash and sent it back." 200 questions in an afternoon.</p></div><div class="tn i"><b>Interviewer</b><p>And after three months, the search gets slowly worse.</p></div><div class="tn y"><b>You</b><p>Then new words have come: a new product, a new abbreviation. I look at the questions without a click or with a low reranker score, sort them by topic, and train another round with them. The full import is needed again, so I do it two or three times a year and not each week.</p></div><div class="tn n"><b>What just happened</b><p>Real questions for the test, a cheap way without a log, and a rhythm that respects the price of the import.</p></div></div>
+<h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: the half-updated index</h4><p>A team trains a better embedding model and switches the <em>question</em> side on Monday. The 67 million texts are being recalculated, and that takes until Thursday. For three days, new questions are compared with old vectors. The similarities look like normal numbers, between 0.2 and 0.6. The results are almost random.</p></div>
 <p>Vectors of two models live in different worlds, even if they have the same length. Now each index stores the name of its model, the service refuses a question vector from another one, and the new index is built <em>beside</em> the old one. The switch takes one second.</p>
 <table class="stack">
 <thead>
@@ -218,4 +285,6 @@ Price                       a page has 300 words, so up to 300 small vectors and
 <section class="xtra"><h2>Check yourself</h2>
 <div class="lvl extra">Extra depth</div>
 <details class="qa"><summary><span>In the example with temperature 0.05, what does the &quot;login&quot; text teach?</span></summary><div><p>Almost nothing. Its share is 0.00008%. It is already far away.</p></div></details>
-<details class="qa"><summary><span>Your search works well in English and badly in Hindi, with the same texts in both languages. What do you do?</span></summary><div><p>Train with pairs across languages: a Hindi question with its English text, and the same text in both languages as a right pair. First test a model that was made for many languages.</p></div></details></section>
+<details class="qa"><summary><span>Your search works well in English and badly in Hindi, with the same texts in both languages. What do you do?</span></summary><div><p>Train with pairs across languages: a Hindi question with its English text, and the same text in both languages as a right pair. First test a model that was made for many languages.</p></div></details>
+<details class="qa"><summary><span>You train with a batch of 1,000 pairs, and 30 of the questions are about the same page. What goes wrong?</span></summary><div><p>For each of these 30 questions, 29 right texts count as wrong ones. The model is pushed away from good answers. Take at most one pair for each page into a batch, or tell the loss which texts belong together.</p></div></details>
+<details class="qa"><summary><span>Two trainings: A ends with loss 0.02, B with 0.4. Which model is better?</span></summary><div><p>You cannot know. The loss depends on the batch size and on how hard the negatives are. Compare them with the same search test.</p></div></details></section>

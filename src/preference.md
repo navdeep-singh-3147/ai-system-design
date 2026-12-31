@@ -51,6 +51,24 @@ Answer                                                                   Judge  
 Without the second brake, the last line would win.
 ```
 
+### One PPO step, by hand
+Many people can name the parts, few can calculate one step. Take one answer to one question:
+
+```text file="From points to a change"
+Points from the judge for this answer                              1.8
+Expected points for this question (from the "critic" model)        1.2
+Advantage                                 1.8 - 1.2              = +0.6      better than expected -> more of it
+
+Chance of this answer, when it was written                         0.010
+Chance after a first small update                                  0.013
+Ratio                                     0.013 / 0.010          = 1.30
+Limit                                     at most 1.20           -> it counts as 1.20
+Gain                                      1.20 x 0.6             = 0.72      more change brings no more gain
+```
+The last line is the heart of PPO. Beyond 1.20, the gain does not grow, so there is no reason to move further *in this round*. Then new answers are written with the new model, and the next round begins. So the model walks in small, safe steps.
+
+**Why the critic?** Without it, an answer with 1.8 points would always be pushed up. But if 1.8 is *normal* for this easy question, there is nothing to learn. Only the difference to the expectation carries information. GRPO will solve the same problem in a simpler way.
+
 ## DPO: the same goal without a judge {must}
 PPO needs four models in memory and many settings. In 2023, researchers showed with some mathematics that the judge can be left out. The model itself contains it: *how much more likely has this answer become, compared with the old model?*
 
@@ -76,6 +94,23 @@ Y: Then there is KTO, a method that uses single judgments: this one was good, th
 N: The falling chance of chosen answers is a detail that shows real experience with training logs.
 @end
 
+### What beta does, and why DPO slows down by itself
+```text file="DPO loss for different leads of the better answer (beta 0.1, calculated)"
+Lead (difference of the changes)       0        2        4        10       40
+Loss                                 0.693    0.598    0.513    0.313    0.018
+How strongly this pair still pulls    50%      45%      40%      27%       2%
+```
+A pair that is already clear pulls almost nothing. So the training looks at the difficult pairs by itself. **Beta** decides when a pair is "clear enough": with 0.1, a lead of 40 is enough, with 0.5 a lead of 8. A *large* beta therefore keeps the model near the old one, and a *small* one lets it go further. Common values are between 0.05 and 0.5.
+
+```text file="What to watch in the log of a DPO training"
+Step     Loss      Pairs that are right     Chance of chosen     Chance of rejected     My reading
+0        0.693           50%                   -142                  -139                start, as it must be
+300      0.58            68%                   -140                  -147                healthy
+900      0.41            81%                   -149                  -178                chosen falls: be careful
+1,500    0.22            93%                   -171                  -245                too far. Take step 300 to 600
+```
+The loss is best in the last line, and the *model* is worst. So choose the version by a test with real answers, never by the loss.
+
 ## GRPO: compare with yourself {must}
 PPO has another expensive part: a model that estimates how many points are *normal* for a question. GRPO replaces it by something simple. Let the model answer the same question many times, and take the average.
 
@@ -93,6 +128,38 @@ Learn from  +0.75 for the two right ones, -0.25 for the six wrong ones
 This makes the *choice of tasks* very important. A good system measures each task and keeps the ones that the model sometimes solves.
 
 GRPO became popular with DeepSeek's models, because it fits tasks where a program can check the result. There is no judge that can be tricked and no extra model to train.
+
+### Which tasks teach something?
+A group of 8 tries teaches only if some are right and some are wrong. How often does that happen?
+
+```text file="Chance that a group of 8 has both right and wrong tries (calculated)"
+The model solves the task in      1%      5%     10%     25%     50%     75%     95%
+Useful groups                     8%     34%     57%     90%     99%     90%     34%
+```
+With tasks that are solved in 1% of the cases, 92 of 100 groups are thrown away, and you have paid for all tokens. So before training, let the model try each task 8 times, and keep those between about 10% and 80%. And **repeat this measurement** during the training: the model becomes better, and yesterday's good tasks are easy today.
+
+### How the points are made
+"Right or wrong" sounds simple. In practice, a reward is a small program with several parts, and each part can be tricked:
+
+```text file="A reward for math tasks, version 1 and what the model did with it"
++1.0   if the last number is right                  -> it wrote five possible numbers at the end
+       repair: exactly one marked result counts
++0.1   if the thoughts are between the marks        -> it wrote empty thoughts, then the answer
+       repair: remove these points after the first 200 steps
+-0.0001 for each token                              -> it stopped thinking for hard tasks
+       repair: subtract only above 4,000 tokens
+```
+Read 50 answers after each few hundred steps, above all those with the *highest* points. There you find the tricks first.
+
+@live The interviewer pushes on rewards
+I: Your model solves 90% of the coding tasks in training and 60% of new ones.
+Y: Then it learned something about my tests and not about programming. I look at solutions that pass: does it write the expected results directly into the code? Does it catch all errors and return "ok"? I would add hidden tests that it never sees in an error message, and random inputs.
+I: Could it be normal overfitting?
+Y: Also possible, if there are only 500 tasks. I test with tasks of the same kind but new. If it is good there and bad on other kinds, I need more variety. If it is bad on both, it is cheating or learning by heart.
+I: How many tasks do you need?
+Y: More important than the number is that they are different. 10,000 tasks from ten templates are ten tasks. I would rather have 2,000 real ones.
+N: Three possible reasons, and for each one a test that separates it from the others.
+@end
 
 ## On-policy distillation: the newer way {must}
 Points are a poor teacher: after 2,000 tokens you get one number, right or wrong. Which of the 2,000 was the mistake? A strong teacher model can say more.
@@ -186,4 +253,10 @@ The average is 0.75. Right: +0.25. Wrong: −0.75. The model learns more from th
 @end
 @q You have 5,000 pairs that were written by another company's model. Use them for DPO?
 Carefully. Check the license. And your model learns little about its own mistakes. Better: take the *questions*, write new pairs with your model, and let people compare these.
+@end
+@q Two answers get 3.1 and 2.9 points from the judge. How sure is the judge that the first is better?
+The difference is 0.2. 1 / (1 + e^(−0.2)) = 55%. That is almost a coin toss. Do not call this a victory, and do not use such pairs as clear training examples.
+@end
+@q In PPO, the critic expects 0.9 points for every question, whatever it is. What goes wrong?
+For easy questions with 1.8 normal points, every answer looks excellent and is pushed up, also the weak ones. For hard questions with 0.3, every answer is pushed down, also the good ones. The model learns *which question* it got and not *what a good answer is*.
 @end

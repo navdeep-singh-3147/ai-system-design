@@ -43,6 +43,20 @@ Y: Only where it matters, and then only inside a group. Changes to the same docu
 N: Three good habits: a number with a reason, a plan for the failures, and "order only where it is needed".
 @end
 
+### How long should the queue be?
+A queue that is too long is a promise that you cannot keep. Calculate it from the time that people wait:
+
+```text file="Longest useful queue"
+Users give up after                     8 seconds
+The answer itself needs                 2 seconds       -> at most 6 seconds of waiting
+The service finishes                    50 requests per second
+Longest useful queue                    6 x 50 = 300 places
+Number 301                              refuse at once: "try again in 10 seconds"
+```
+With 5,000 places, the last one would wait 100 seconds. The user is long gone, but the GPU still works for them. In an overload, such a service is 100% busy and helps nobody. This simple rule has a name, **Little's law**: *number inside = arrivals per second × time inside*.
+
+**Who comes next?** Normally the oldest. In an overload, the *newest* is sometimes better: the oldest have probably given up already. Some systems switch the order when the waiting time is over a limit. It sounds unfair, and it serves more people.
+
 ## How retries destroy a service {must}
 I simulated this. A service has room for 1,000 calls per second and gets 900. It stops for 10 seconds, then it is healthy again.
 
@@ -116,6 +130,21 @@ Y: Then the assistant shows the documents that it found, without a written answe
 N: A second provider that is never used does not work on the day you need it. The candidate sends 5% there every day. That is experience.
 @end
 
+### One request, and the budget runs out
+```text file="Budget 10 seconds. The reranker and the first model replica are slow today"
+ 0.00 s   request arrives.                                    left: 10.0 s
+ 0.04 s   search done
+ 0.34 s   reranker: no answer after 0.3 s -> go on without     left:  9.6 s
+ 0.35 s   model, replica 3, limit 4 s for the first word
+ 4.35 s   no word -> stop. Replica 3 gets a bad point          left:  5.6 s
+ 4.36 s   model, replica 8, limit min(4 s, 5.6 s) = 4 s
+ 4.80 s   first word
+ 6.90 s   last word                                            the user waited 4.8 s for the first word
+```
+Without limits, this request would have waited 30 seconds for the reranker, and then the same for replica 3. Two details: the *second* try goes to **another** replica, and the first call is really **cancelled**. If you only stop waiting, replica 3 still writes the complete answer for nobody.
+
+**Do not wait for the limit: ask twice.** If the first word usually comes after 0.4 seconds and in 95% of the cases before 1.2, send a second request after 1.2 seconds to another replica and take the faster one. That costs 5% more requests and removes most of the very slow cases. It is called a **hedged request**. Only for reading, or with an id.
+
 ## Staying useful when something is broken {must}
 For each part, answer one question before it breaks: "What do we show without it?"
 
@@ -143,6 +172,29 @@ After a large failure, the start is more dangerous than the failure. All caches 
 Old jobs from the queue             slowly, beside the live traffic
 Jobs that are too old               throw them away. Nobody needs a push message from three hours ago
 ```
+
+## Break it on purpose {must}
+You do not know if a fallback works until you have used it. So teams create failures, in a controlled way:
+
+| Test | What you do | What often happens the first time |
+|---|---|---|
+| Kill a worker | One of 40, during the day | Fine. This is the easy one |
+| Make a part **slow** and not dead | The reranker answers after 5 seconds | Everything hangs: a time limit is missing |
+| Turn off the main provider | For 10 minutes, announced | The key of the second one has expired |
+| Fill the queue | 10 times the load, in a test system | The program needs too much memory and dies |
+| Send a broken job | A file that crashes the parser | It goes round and round, all workers die one after the other |
+
+The second line finds the most. **Slow is worse than dead:** a dead part gives an error at once, and a slow one keeps everybody waiting. Start small: one worker, five minutes, during the day when everybody is there.
+
+@live The interviewer describes a strange evening
+I: Your system runs at 60% load. At 20:00, everything becomes slow. The load is still 60%. What happened?
+Y: If the arrivals are the same and people wait longer, then each request needs longer. More are inside at the same time. I look at the time of each part. Is one of them slow, for example the database for permissions?
+I: The database needs 400 ms and not 5. A backup is running.
+Y: Then all workers wait for it, and the processors are idle. That is why the load looks normal. The number that would have shown it is "requests inside right now", and not "processor in %".
+I: What do you change?
+Y: Today: a limit of 50 ms and the kept rights from the last minute. Tomorrow: the backup from a copy of the database. And a new alarm on the number inside.
+N: Little's law again: same arrivals, longer time, more inside. The candidate used it without naming it.
+@end
 
 ## What goes wrong in production {must}
 @story An invented incident: the slow address book
@@ -197,4 +249,10 @@ Ten such services together have 99%. That is more than seven hours a month in wh
 @end
 @q A user sends a message and the app shows an error. The user sends it again. Now the message is there twice. Repair it.
 The app creates an id for each message *before* sending it. The second try has the same id, and the server ignores it. The server must return the same good answer as for the first one, and not an error.
+@end
+@q 80 requests per second arrive, and each one stays 3 seconds. How many are inside? The time rises to 5 seconds. And now?
+80 × 3 = 240. Then 400. If you have places for 300, a queue begins, although not a single request more arrives.
+@end
+@q Why should the second try not go to the same server?
+The server was probably the reason: too hot, too full, broken. A second one is an independent try. If the *request* is the reason (for example a prompt that crashes the engine), a second server will crash too. So after two failures on two servers, stop.
 @end

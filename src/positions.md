@@ -51,6 +51,38 @@ Y: No, and this is the trap. The slow clocks have only made a small part of thei
 N: The last answer corrects a common half-truth: "RoPE generalizes to longer texts". It does, but only with help.
 @end
 
+## What happens after the last known position? {must}
+Everybody says "it breaks". I measured how. A small transformer learned one simple task: a random sequence comes twice, and in the second half it must continue correctly. In training, the texts had at most **64 tokens**.
+
+```text file="Right tokens, by length of the text (small models, measured)"
+Length of the text           32      64      96     128     256
+Rotation (RoPE)             98%     99%     39%     22%      4%          4% is close to guessing
+Learned table               98%     80%      -      33%     17%
+```
+It does not become slowly worse. It falls off a cliff directly after the trained length, and there is **no error message**. The model still writes fluent tokens, only wrong ones.
+
+Then I continued the training of the RoPE model with texts of up to 256 tokens:
+
+```text file="After a little more training with long texts"
+Length of the text                        32      64     128     256
+0 extra steps                            98%     99%     22%      4%
+60 extra steps                           98%     97%     97%     93%
+180 extra steps                          99%     98%     98%     97%
+```
+The first training had 1,000 steps. **Six percent more training repaired almost everything.** The model had not lost the ability to copy. It only did not know what to do with the new angles. This is the reason why model makers can turn an 8,000-token model into a 128,000-token model for a small part of the original cost.
+
+I also tried the trick "slow all clocks down by four" *without* training. In this small model, the result fell from 99% to 10%, also for short texts, because neighbors became hard to tell apart. Large models survive this better, but the direction is the same: changing the angles without a little training is a risk that you must measure.
+
+@live The interviewer has a real case
+I: Our model has a window of 8,192. Somebody set the limit in the server to 16,384, and it runs. What happens?
+Y: Up to 8,192, nothing. After it, the answers become nonsense, and nobody sees an error. In the monitoring, everything is green. I would look for exactly this: compare the quality of long and short requests. And I would set the limit back today.
+I: Customers need 16,000. What now?
+Y: Three ways. First, look if there is a version of the same model with a longer window. That is almost always the case, and it costs nothing. Second, change the angles with YaRN and train some hundred steps with our long texts. Third, do we need it? Maybe a search with 5,000 good tokens is better than 16,000 mixed ones.
+I: How do you test it?
+Y: With the same tasks at different lengths: 4,000, 8,000, 12,000 and 16,000. And the important sentence stands at the start, in the middle and at the end. A single average would hide a hole in the middle.
+N: A silent failure, a cheap way first, and a test that can really find the problem.
+@end
+
 ## Making the window longer {must}
 You have a model for 8,000 tokens, and you need 32,000. Training a new one is not possible.
 
@@ -67,6 +99,17 @@ Original model                              91%                12%     nonsense
 Only slowed down                            87%                61%     short texts are a little worse
 Slow clocks changed more, + training        91%                84%
 ```
+
+### How YaRN does it, a little deeper
+Each clock has its own speed, so treat them by group:
+
+| Clocks | How far they turned in training (8,192 tokens) | What to do for 32,768 |
+|---|---|---|
+| Fast, one turn in under about 250 tokens | Many full turns. All angles are known | Leave them. They tell neighbors apart |
+| Middle | A few turns | Slow down a little, with a soft change between the groups |
+| Slow, one turn in more than 8,192 tokens | Only a part of a turn. Larger angles are unknown | Slow down by 4, so that the largest angle stays the same |
+
+There is one more detail. With four times more tokens to look at, the shares become flatter: each token gets less. So YaRN makes the scores a little larger before the softmax. A model with `"rope_type": "llama3"` in its settings uses a similar idea with groups.
 
 ## "1 million tokens" on the box {must}
 A long window has three different limits. Always ask which one is meant.
@@ -95,6 +138,24 @@ I: When would you use the long window?
 Y: When the whole document is needed: compare two contracts, find contradictions, work in a code project. There, search would cut away exactly the connections that matter. So I would use both: search finds the documents, and the long window reads them completely.
 N: Cost, amount, rights, quality, and then a clear case *for* it. The candidate was not defending a side.
 @end
+
+## Where in the prompt should the important part stand? {must}
+Models use the beginning and the end of a long text better than the middle. This was found in 2023 with 20 documents in the prompt, and the right one at different places. The curve had the form of a U. It is called **lost in the middle**. New models are much better at it for simple questions, and it still appears when several facts must be combined.
+
+```text file="A prompt that respects this"
+1  Rules and role                 the start, always the same, so it can be cached
+2  Long documents                 the middle, the best one FIRST or LAST, never in the center
+3  The question                   the end
+4  The most important rule again  the end: "Answer only from the documents. Name the source."
+```
+| Situation | What helps |
+|---|---|
+| 20 documents from a search | Send 5, or put the best at both ends |
+| A contract with 80 pages | Ask first: "Which clauses matter for the question?" Then answer only from these |
+| A chat with 200 messages | A summary at the start, the last 10 messages at the end |
+| A rule is forgotten after an hour | Repeat it in the last message, by code |
+
+**Why does it happen?** Two reasons work together. In training, most texts are short, and for the next word, the near words are the most useful. So the model has a habit to look at the end. And the first tokens get much attention for technical reasons, which are explained in the next section.
 
 ## Why the first token gets so much attention {extra}
 If you look inside a model, you see something strange. Many heads give 50% or more of their attention to the very first token, even if it is only a start mark. This is called an **attention sink**.
@@ -152,4 +213,10 @@ Often the short texts become a little worse. Compare both.
 @end
 @q Your engine supports a 128,000 window, but you allow only 32,000. Name three good reasons.
 Memory for each user, time to the first word, and your own test shows that the answers get worse after 32,000.
+@end
+@q A model was trained with 8,192 tokens and has a clock with one full turn in 54,000 tokens. How far did this clock turn in training?
+8,192 / 54,000 = 15% of a turn, about 55 degrees. At position 32,000 it would stand at 213 degrees, an angle that the model has never seen.
+@end
+@q You test a long-context model with one hidden sentence and get 100% at all places. Your users still complain. What do you test next?
+Tasks that need several places: "list all", "compare A and B", "what changes if". And *similar* wrong sentences near the right one. A single strange sentence in a normal text is easy to find, because nothing else looks like it.
 @end

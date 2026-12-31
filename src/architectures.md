@@ -52,6 +52,20 @@ Latent (MLA), DeepSeek-V3, other model with 671B        0.07 MB        only a sh
 
 In a list of 110 open models from December 2026, about two thirds used GQA, mostly the smaller ones. Among the largest ones, with 500B and more weights, two thirds used MLA.
 
+### How MLA works
+GQA throws away keys and values. **MLA** (multi-head latent attention) stores all of them, but in a short form:
+
+```text file="Two numbers for each token: what is stored, and what is used"
+GQA     store the keys and values of 8 groups                     8 x 128 x 2     = 2,048 numbers
+MLA     store ONE short vector for keys and values together                  512  + 64 for the position = 576 numbers
+        when needed, two tables unfold the 512 numbers into the keys and values of all 128 heads
+```
+(The MLA numbers are from DeepSeek-V3.) The trick is the same as in [LoRA](#lora): a large table can often be written as two thin ones. The position is stored separately, because the rotation cannot be put into the short form. **You pay with calculation:** the unfolding happens again at each step. On modern GPUs this is a good trade, because writing is limited by reading memory and not by calculation.
+
+@why
+**Which one would you choose for your own server?** You do not choose it. It is fixed in the model. But it decides how many users fit, so read it *before* you choose the model. Two models with the same size and the same quality can differ by a factor of five in KV memory.
+@end
+
 ## Dense, or a mixture of experts? {must}
 In a **dense** model, every token uses all weights. In a **mixture of experts (MoE)**, each block has many feed-forward parts, and a small router chooses a few for each token.
 
@@ -81,6 +95,31 @@ Y: The time goes into reading weights from memory. With many users, each expert 
 N: The first answer removes a myth. This is a question where a wrong but pretty answer is very common.
 @end
 
+### One token through the experts
+```text file="A block with 8 experts, 2 are chosen. The token is ' therefore'"
+1  The router multiplies the token's vector with a small table and gets 8 scores
+   expert       1     2     3     4     5     6     7     8
+   score       0.2  -1.1   2.4   0.1  -0.3   1.6  -2.0   0.4
+2  The two best: 3 and 6. Softmax over these two: 69% and 31%
+3  Both calculate their result. The token gets 0.69 x result(3) + 0.31 x result(6)
+4  The other six do nothing for this token
+```
+Now think of a batch with 1,000 tokens. Each expert gets its own pile: perhaps 180 tokens for expert 3 and 90 for expert 7. The GPU that holds expert 3 works twice as long, and all others wait. **The slowest expert decides the speed.** That is why balance matters not only for learning but also for the bill.
+
+```text file="What the pile looks like for one user and for many (256 experts, 8 chosen for each token)"
+1 user       1 token in a step         8 experts are read for 1 token               very wasteful
+50 users     50 tokens                 400 places for 256 experts: 1.6 each
+2,000 users  2,000 tokens              62 tokens for each expert                     now reading them is worth it
+```
+This is why the providers with the most users like MoE, and why the same model is disappointing on your own server with 20 users.
+
+| Design question | Older choice | Common in 2026 |
+|---|---|---|
+| How many experts? | 8 large ones | Hundreds of small ones: finer choice, better balance |
+| Is anything shared? | No | One expert that is always used, for general knowledge |
+| How is balance reached? | A penalty in the loss | A correction of the scores without a penalty |
+| Capacity limit | Tokens over the limit were dropped | Avoided, because dropped tokens hurt quality |
+
 ## Without attention: Mamba and hybrids {must}
 Attention keeps notes about *every* earlier token. A **state space model**, such as Mamba, keeps one notebook of fixed size and updates it with each token.
 
@@ -98,10 +137,45 @@ Attention in all 80 blocks            33 GB
 Attention in 20 blocks, 60 linear      8 GB + a small fixed amount
 ```
 
+### Why a fixed memory must forget
+Attention keeps a note for each token. A state space model has one state with a fixed size, for example 16 numbers for each of 4,096 channels. After each token, the state is updated: *new state = a part of the old state + something from the new token*.
+
+```text file="Follow one fact: 'order 7731', then 2,000 other tokens (keeping 99.9% or 99% at each step)"
+Keep 99.9% at each token      after 2,000 tokens: 0.999^2000 = 13.5% of the signal is left
+Keep 99% at each token        after 2,000 tokens: 0.99^2000  = 0.0000002%         gone
+```
+Mamba's idea is that the part which is kept *depends on the token*. For "7731" it can decide: keep this. For "um, well" it can decide: do not store this at all. That is why it is called **selective**. But the size stays fixed. If you ask for all 40 order numbers of a long chat, something must be missing.
+
+So hybrids use a division of work: cheap blocks carry the general meaning, and a few attention blocks can still look up the exact token. A practical test before you use one: take a text with 30 names and numbers, and ask for number 7, 15 and 28.
+
 ## Models that write differently {extra}
 **Diffusion language models** do not write from left to right. They begin with an answer full of gaps and fill the gaps in several rounds, many at the same time. This can be faster, because one round writes many tokens. The quality for long and exact texts is still being developed. Know the idea, and say that it is not standard.
 
 **Several tokens at once.** Some models have a small extra part that guesses the next two or three tokens (multi-token prediction). In training, this gives more signal. In production, the guesses are used for [speculative decoding](#smaller-faster).
+
+## From the model to your servers: a complete example {must}
+The interviewer says: "Model X is out. 420B weights, 24B active, MLA. We have 300 users at the same time with 8,000 tokens each. What do we need?"
+
+```text file="Step by step, 8-bit weights"
+1  Memory for weights      420 GB
+2  KV cache                0.07 MB x 8,000 tokens x 300 users                    = 168 GB
+3  Together                588 GB + 10% for the rest                              = 650 GB
+4  GPUs with 80 GB         650 / 72 usable                                        = 10  -> take 16 (two servers)
+5  Speed for one user      memory reading: 24 GB active + KV of all users in the step ...
+                           with 16 GPUs at 3.3 TB/s this is some milliseconds, so fast enough
+6  Compare: dense 70B      70 GB + 0.33 MB x 8,000 x 300 = 792 GB KV              = 862 GB: 12 GPUs, also 16
+```
+Look at line 6. The *smaller* dense model needs *more* memory in total, because its KV cache is almost five times larger. For many users with long texts, the attention type matters more than the number of weights.
+
+@live The interviewer turns the question around
+I: Same model, but only 5 users.
+Y: Then the KV cache is 3 GB, and the weights are still 420 GB. I would pay two servers for five people. I would take a dense model of 30 to 70 billion, or use an API.
+I: And 300 users, but with 500 tokens each?
+Y: The KV cache falls to 10 GB. Now the weights decide, and the dense model needs one or two GPUs. The MoE is only better if its quality is clearly higher and I need it.
+I: What do you check that does not stand in the settings file?
+Y: Three things. Does my engine support this kind of attention, and is it fast there? How good is it at my own tasks in 8 bits? And the license. A model that I may not use for my product has an infinite price.
+N: The same model is right or wrong depending on users and length. The candidate changed the answer when the numbers changed.
+@end
 
 ## Read a new model in two minutes {must}
 Every open model has a settings file. These eight lines tell you almost everything for a design:
@@ -182,4 +256,10 @@ Each head has 5,120 / 40 = 128 numbers. 2 x 48 x 10 x 128 x 2 bytes = 245,760 by
 @end
 @q Your product has 20 users and secret data, and it must run on one server with 96 GB. Dense or MoE?
 A dense model of 30B to 70B in 4 or 8 bits. A large MoE does not fit. There are small MoE models too, for example 30B with 3B active. These are worth a test, because they are very fast for few users.
+@end
+@q An MoE model has 64 experts and uses 4 for each token. One expert gets 12% of all choices. Is this a problem?
+The fair share is 1/64 = 1.6%. This expert gets more than seven times as much, so its GPU is the brake for everybody. In serving, you can copy this expert to several GPUs. In training, it is a sign that the balance does not work.
+@end
+@q Why can you not simply add MLA to a finished GQA model?
+The two tables that make the short form are weights that must be learned together with the rest. You could train for some time after the change, but it is a real training and not a setting.
 @end

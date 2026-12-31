@@ -74,6 +74,61 @@ What the model may see   [123][4] + [987]         the 4 of the ones is alone, th
 What it should align              4   with   7    but they are in different kinds of pieces
 ```
 
+## Real cuts, measured {must}
+The table above shows typical cuts. These are real ones, from two public tokenizers of OpenAI: an older one with 100,000 entries (`cl100k`) and a newer one with 200,000 (`o200k`). I ran both.
+
+```text file="How real tokenizers cut"
+Text              Newer list (200,000)                     What you learn
+strawberry        [st][raw][berry]                         no letter r is visible
+" strawberry"     [ strawberry]                            with a space before it: ONE token
+Bengaluru         [B][eng][al][uru]                        4 tokens at the start of a line
+" Bengaluru"      [ Bengaluru]                             1 token in the middle of a sentence
+1234567           [123][456][7]                            always three digits from the left
+1,234,567         [1][,][234][,][567]                      now the groups fit to the thousands
+2026-12-31        [202][6][-][12][-][31]                   the year is cut in two
+4500088213        [450][008][821][3]                       an order number is four tokens
+```
+Three practical results:
+
+@steps
+1. **The same word has two forms.** "Bengaluru" costs four tokens at the start of a line and one after a space. So a list with one name on each line is more expensive than the same names in a sentence.
+2. **Commas help with numbers.** In `1,234,567`, each group stands for thousands or millions. In `1234567`, the groups are cut from the left and mean nothing. If a model must read large numbers, write them with commas.
+3. **Ids are copied piece by piece.** To repeat `4500088213`, the model must write four tokens without a mistake. So a wrong digit in an order number is a normal error. Let the model choose *the row*, and let code copy the number.
+@end
+
+### The price of a language
+I gave the same message ("The parcel will arrive tomorrow between nine and eleven. Please keep the invoice ready ...") to both:
+
+| Language | Words | Older list | Newer list | Compared with English, older → newer |
+|---|---|---|---|---|
+| English | 20 | 23 | 23 | 1 |
+| German | 21 | 33 | 26 | 1.4 → 1.1 times |
+| Hinglish (Latin letters) | 19 | 36 | 35 | 1.6 → 1.5 times |
+| Hindi | 19 | **112** | 36 | 4.9 → 1.6 times |
+| Tamil | 16 | **197** | 48 | 8.6 → 2.1 times |
+
+With the older list, a Tamil user waited more than eight times longer for the same message, paid eight times more, and could write only an eighth of the text into the context. Nothing in the *model* was slow. The list was made mostly from English text, so Tamil was cut nearly into single bytes: the message has 393 bytes and became 197 tokens.
+
+Look at Hinglish too. The newer list repaired Hindi and Tamil, and Hinglish hardly changed. Millions of people in India write like this, and it is easily forgotten in tests.
+
+### The price of a format
+```text file="20 orders with 4 fields each, newer list"
+JSON, nicely printed with spaces and lines       742 tokens
+JSON, compact                                    422 tokens        43% less
+A table with commas (CSV)                        227 tokens        69% less
+```
+In JSON, the field names are repeated in each row. A table writes them once. So a tool that returns 200 rows should return a table, or only the needed fields. This is one of the cheapest savings in an agent system, because tool results are read again in *each* following step.
+
+@live The interviewer pushes on numbers and money
+I: Your agent reads 200 rows of JSON from a tool in each of 15 steps. What would you change?
+Y: First I count: nicely printed, 200 rows are about 7,400 tokens. They stay in the conversation, so with 15 steps the model reads them up to 15 times, more than 100,000 tokens. As a table they are 2,300. And I ask if the model needs 200 rows at all. Usually code can sort them and return the best five.
+I: Does a table not make the model worse? JSON is clearer.
+Y: For many columns, yes: in row 150 it can confuse column 7 and 8. So I use tables for a few columns, and JSON for deep structures. I would test both with 50 questions.
+I: A user complains that the bot changes digits in order numbers.
+Y: Then the model writes them itself. The number is four tokens, and each one is a new chance for a mistake. I give the model short names, `order_1`, `order_2`, and code replaces them by the real number afterwards.
+N: Measured thinking: count, reduce, test, and take away the task that the model is bad at.
+@end
+
 ## The marks that build a conversation {must}
 A chat is one long text for the model. Special tokens show who speaks. They are single ids that normal text can never produce.
 
@@ -94,6 +149,35 @@ I: You add a new special token, for example for tool calls. What must you do?
 Y: The list grows by one, so both tables of the model get a new row. The row is random at first. So the model must be trained with examples of the token, or it means nothing. A good start is to copy the average of the existing rows.
 N: The first answer is a security answer, the second a training answer. Both come from one small fact: a special token is only an id.
 @end
+
+## How a tokenizer works inside {extra}
+A complete tokenizer has four stages. Bugs usually hide in the first two, because nobody looks there.
+
+| Stage | What it does | Typical bug |
+|---|---|---|
+| 1. Normalize | Makes equal characters equal: "é" can be stored as one sign or as "e" + accent | The same word gets different ids, and the search misses it |
+| 2. Cut roughly | Splits at spaces, digits and signs by a fixed rule. BPE never joins across these borders | Digits in groups of three come from here |
+| 3. Merge | BPE inside each rough part | Slow for very long "words", such as 10,000 letters without a space |
+| 4. Special marks | Adds begin, end and speaker marks | Added twice: once by you and once by the library |
+
+**Why the rough cut?** Without it, BPE would learn tokens such as "of the" or "2026 in". They are frequent, but bad pieces, because the word "the" would then exist in a thousand combinations. The borders keep words and numbers clean.
+
+**How fast?** The simple method looks through all pairs again after each merge. For a word with n letters, that is about n² work. Good libraries keep the pairs in a queue and store the result of frequent words. One processor core then cuts some megabytes per second. For a long prompt of 100,000 tokens this still costs tens of milliseconds, so large services do it on separate machines and not on the GPU server.
+
+```text file="An attack that uses stage 3"
+Normal text         100,000 letters, words of about 5 letters        some milliseconds
+Attack              "aaaaaaaa..." 100,000 letters without a space     seconds or minutes with a simple library
+Protection          limit the length in BYTES before you count tokens, and stop after 100 ms
+```
+
+### Other methods besides BPE
+| Method | How it chooses | Used in |
+|---|---|---|
+| **BPE** | Joins the most *frequent* pair | GPT, Llama, most models |
+| **WordPiece** | Joins the pair that is surprising: frequent together, rare alone | BERT |
+| **Unigram** | Starts with a large list and *removes* pieces that are not needed. Knows a chance for each piece, so one text can be cut in several ways | T5, many models for several languages |
+
+In an interview, one sentence is enough: "BPE grows a list, Unigram shrinks one."
 
 ## How do you judge a tokenizer? {extra}
 | Measure | How | What is good |
@@ -165,4 +249,10 @@ The space is a part of the token. Both appear often enough to get their own entr
 @end
 @q A model answers well in the playground and badly in your code. What do you check first?
 Print the exact ids that both send to the model. Usually, a mark is missing, a space is too much, or the marks are written twice.
+@end
+@q A model needs 2 tokens for each Hindi word and 1.2 for each English word. Your limit is 500 output tokens. What do Hindi users see?
+Answers that stop after about 250 words, where English users get about 415. The limit looks fair and is not. Set the limit in words or for each language, and check how many answers end with `finish_reason: length`, separately for each language.
+@end
+@q Why do digits come in groups of three, and what does it do to 1234 + 987?
+The rough cut allows at most three digits in one token. So 1234 becomes `123` + `4`, and 987 is one token. The model must add a 4 that stands alone to a 7 in the middle of another token. If you write `1,234`, the token `234` stands next to `987`, and the task becomes easier.
 @end

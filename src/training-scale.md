@@ -66,6 +66,28 @@ Y: No. If I keep the amount of text for each GPU, one step does more, but the mo
 N: The candidate knew both limits: the network, and the fact that very large steps teach less.
 @end
 
+### What a step looks like in time
+```text file="One step of 5 seconds, 16 GPUs for one copy, 1,024 copies (example)"
+0.0 s    read the next texts                         prepared before, so 0 s of waiting
+0.0 s    forward through the 80 layers               1.5 s      the 8 GPUs of a server talk after each layer
+1.5 s    backward                                    2.9 s      gradients are ready layer by layer, last layer first
+1.7 s    exchange begins ALREADY for the last layers            it runs beside the backward pass
+4.4 s    rest of the exchange                        0.4 s      <- only this part is real waiting
+4.8 s    change the weights                          0.2 s
+```
+The trick is in the fourth line. If the exchange began only after the backward pass, the step would take 7 seconds. Because it runs *beside* the calculation, most of it is hidden. That is why the question "does the exchange fit into the time of the backward pass?" decides if a network is fast enough:
+
+```text file="Is the network fast enough?"
+Each GPU holds 1/16 of the model: 140 GB / 16 = 8.8 GB of gradients
+All-reduce sends and receives about 2 x 8.8 GB = 17.5 GB
+Network of one GPU: 400 Gbit/s = 50 GB/s                             = 0.35 s
+Time of the backward pass: 2.9 s                                      -> fits easily
+With a network of 25 Gbit/s = 3.1 GB/s                               = 5.6 s      -> the GPUs wait
+```
+
+### Why "all-reduce" and not a boss who collects?
+If 1,024 copies sent their numbers to one server, this server would receive 9 TB. In a **ring**, each GPU sends only to its neighbor, a small part at a time. After two rounds through the ring, everybody has the sum, and each one has sent only twice the size of the data, no matter if there are 8 or 8,000. The price is the waiting time around the ring, so large clusters combine a ring inside a server with a tree between servers.
+
 ## All wait for the slowest {must}
 After each step, all GPUs exchange their numbers. So a step is as long as the *slowest* GPU needs.
 
@@ -105,6 +127,16 @@ Next day: a failure. The training loads step-48000 ... and stops, because a part
 ```
 The rule is the same as for [model weights](#case-weights): each part has a hash, and a small file "complete" is written at the very end, when all parts are checked. A save without this file does not exist. And keep the last three, because the newest one can also contain a *wrong* model.
 
+### How often to save: the calculation
+```text file="16,384 GPUs, a failure every 3 hours, a save costs 20 seconds of waiting"
+Save every      Lost by saving        Lost by repeating (half of the time)      Together
+  5 min          20 s / 300 = 6.7%      2.5 min / 180 min = 1.4%                  8.1%
+ 10 min          3.3%                    5 / 180          = 2.8%                  6.1%      <- near the best
+ 20 min          1.7%                   10 / 180          = 5.6%                  7.3%
+ 60 min          0.6%                   30 / 180          = 16.7%                17.3%
+```
+The best time is √(2 × cost of a save × time between failures) = √(2 × 20 s × 10,800 s) = 657 s, about 11 minutes. If the save becomes ten times cheaper (copy to memory first), the best time is 3.5 minutes, and the loss falls to 2%. So **the better investment is a cheaper save** and not a better formula.
+
 ## When nothing breaks, but the result is wrong {must}
 The most dangerous failures do not stop anything.
 
@@ -139,6 +171,28 @@ N: Three possible causes: text, machine, settings. The candidate changed only on
 @end
 
 During the training, each GPU reads its own part, in an order that is fixed before. The save also stores the *position in the text*. Without it, after a restart, some texts are read twice and others never.
+
+## The first day of a large run {must}
+Most expensive mistakes are made on the first day. A list that experienced teams follow:
+
+@steps
+1. **A tiny run, one hour, on 64 GPUs.** Does the loss begin at ln(vocabulary)? Does it fall as in the small models?
+2. **Kill it on purpose** and start again from the save. The loss must continue *exactly* where it was. If it jumps up, something was not saved: the position in the text, the memory of the optimizer, the random numbers.
+3. **Another number of GPUs.** Can you load the save on 32 fewer GPUs? One day you must.
+4. **Read 100 examples** as the model gets them: tokens, marks, borders between texts.
+5. **Compare the speed with the plan.** If you planned 40% use and see 22%, find the reason *now*. 1% of a run with $11 million is $110,000.
+6. **Who is on duty tonight?** With a phone number and a rule for what may be decided alone.
+@end
+
+@live The interviewer pushes on the plan
+I: Your real use is 27% and not 40. Where do the 13 points go?
+Y: I divide the time. Waiting for the exchange, waiting for the slowest GPU, reading data, saving, failures, and calculation that is slower than the paper says. I measure one step on ten GPUs, and I look at a whole day for failures.
+I: You find: 6 points are failures and restarts, 4 points the slowest GPU, 3 points small things.
+Y: Then failures first. 6 points are $1.6 million of an $11 million run at 40%. A faster notice and spare servers that wait with the program already loaded bring perhaps half of it. For the slow GPU, a program that compares times before the exchange and replaces the server at the next save.
+I: The team wants to optimize the calculation instead.
+Y: It is more fun, but it is in the 3 points. I would show them the table.
+N: A budget of lost time, in points and in money. The work goes where the money is.
+@end
 
 ## Do you really need this? {must}
 | What you want | What you need | Cost |
@@ -205,4 +259,10 @@ Train for one hour, stop one server on purpose, let the system restart, and comp
 @end
 @q Why not use cheaper GPUs that the provider can take away at any time?
 For one large training, all GPUs must run together. If the provider takes 8 of 1,000, all stop. For many small, independent trainings, such GPUs are good: each one only loses its own last minutes.
+@end
+@q A failure every 3 hours, a save costs 2 seconds of waiting. How often do you save?
+√(2 × 2 × 10,800) = 208 seconds, about every 3.5 minutes. You lose 1% for saving and 1% for repeating.
+@end
+@q After a restart, the loss is 0.03 higher and needs 500 steps to come back. What was probably not saved?
+The two memories of Adam. The weights are right, but the optimizer has forgotten the usual size of each gradient and must learn it again. If the loss stayed *lower* than before, the texts are being read a second time: the position was not saved.
 @end

@@ -53,6 +53,17 @@
 </table>
 <p>The second line is forgotten most often, and it is the most valuable. If the version is missing, you can never connect a problem with a change.</p>
 <div class="live"><h4>The interviewer pushes on traces</h4><div class="tn i"><b>Interviewer</b><p>200,000 questions a day with 20 steps. Do you store everything?</p></div><div class="tn y"><b>You</b><p>The numbers and ids, yes. That is about 2 KB per step, so 8 GB a day. That is nothing. The full texts are larger and private, so I store them only for some: all errors, all bad ratings, and 1% of the rest. For 14 days.</p></div><div class="tn i"><b>Interviewer</b><p>A user complains about an answer that is not in your 1%.</p></div><div class="tn y"><b>You</b><p>I have the ids of the documents and all versions. So I can repeat the request with the same versions and see almost the same. And if the user presses "report a problem", they agree that the text is stored.</p></div><div class="tn i"><b>Interviewer</b><p>How do you connect the steps, when they run on ten different services?</p></div><div class="tn y"><b>You</b><p>The first service creates an id, and every call passes it on. There is a standard for this, OpenTelemetry. So I do not build my own.</p></div><div class="tn n"><b>What just happened</b><p>The candidate separated numbers from texts. Numbers are small and harmless, so keep all. Texts are large and private, so keep few.</p></div></div>
+<h3>How the tree is built</h3>
+<p>Each step gets three ids. This is all the magic behind tracing:</p>
+<pre data-lang="json" data-file="Two spans of the same request"><code>[
+  {"trace": "7f3a91", "span": "01", "parent": null, "name": "answer_question", "start": 0,   "ms": 2140},
+  {"trace": "7f3a91", "span": "06", "parent": "01", "name": "rerank",          "start": 335, "ms": 81,
+   "attributes": {"in": 50, "out": 5, "best_score": 0.91, "model": "rerank-2"}}
+]</code></pre>
+<p><code>trace</code> is the same for all steps of one request. <code>parent</code> says who called this step. A viewer puts them together into a tree. When service A calls service B, it sends <code>trace</code> and its own <code>span</code> in the header of the request. If one service in the middle forgets to pass them on, the tree breaks into two pieces, and you search in the dark. So test this: one request through all services must give exactly <em>one</em> tree.</p>
+<p><strong>Streaming needs two times.</strong> For a model call, store the time to the first token and the time to the last. Many tools store only the end. Then a slow start and a long answer look the same.</p>
+<pre data-lang="text" data-file="Two calls with the same total time"><code>Call A     first token 0.3 s, 420 tokens, end 8.4 s        fine: a long answer
+Call B     first token 7.1 s,  60 tokens, end 8.4 s        bad: the user saw nothing for 7 seconds</code></pre>
 <h2>Four things to watch</h2>
 <div class="lvl must">Must know</div>
 <table class="stack">
@@ -87,6 +98,18 @@
 </tbody>
 </table>
 <p>The first three are the same as in other services. The fourth is special, and it is the difficult one.</p>
+<h3>An alarm that is right</h3>
+<p>A bad alarm is worse than none, because people learn to ignore it. Three rules:</p>
+<ol class="walk">
+<li><strong>Compare with the same hour of last week</strong> and not with the last hour. At 3 at night, everything is different.</li>
+<li><strong>Two windows.</strong> Alarm only if the last 5 minutes <em>and</em> the last hour are bad. The short one makes it quick, the long one prevents false alarms for a single bad minute.</li>
+<li><strong>Alarm about the promise and not about the cause.</strong> "First word over 2 seconds for 5% of the users" is a promise that is broken. "GPU at 95%" is not a problem by itself.</li>
+</ol>
+<pre data-lang="text" data-file="How fast do we use up the allowed mistakes? (promise: 99.9% in 30 days = 43 minutes of failure)"><code>Errors now     Uses up the whole month in      Reaction
+1.44%                2 days                    wake somebody up
+0.6%                 5 days                    look at it today
+0.1%                30 days                    normal, no alarm</code></pre>
+<p>This is called <strong>burn rate</strong>. It answers the question "is it bad enough to wake me up?" with a number.</p>
 <h3>How do you measure "good" without reading everything?</h3>
 <ol class="walk">
 <li><strong>Cheap signs for every answer.</strong> Length, language, "I do not know", number of sources, did the user ask again within two minutes?</li>
@@ -145,6 +168,18 @@ Users who ask again: 12% -&gt; 21%, only in one department    their documents we
 </tbody>
 </table>
 <p>Eight minutes. This was possible because of three things: the judge ran all the time, each trace had the version of the index, and the old index was still there. Without the versions, this search takes days.</p>
+<h2>Find the cause in the numbers: three more cases</h2>
+<div class="lvl must">Must know</div>
+<p><strong>Case 1: "It is slower since Tuesday."</strong> Do not look at the average. Split the time by step, and look at the slow 5%:</p>
+<pre data-lang="text" data-file="Slowest 5% of the requests, by step"><code>                      Last week      This week
+search                   60 ms          70 ms
+queue of the model      180 ms       2,900 ms      &lt;- here
+first token             420 ms         450 ms
+writing               1,900 ms       1,950 ms</code></pre>
+<p>The model is as fast as before. Requests <em>wait</em>. So look for more load or fewer replicas, not for a problem in the model. The average would have shown "2.6 → 2.9 seconds" and hidden everything.</p>
+<p><strong>Case 2: "The answers are cut off."</strong> Count the reasons why texts end. <code>length</code> rose from 0.4 to 6%. By language: Hindi 21%, English 0.5%. A new limit of 400 output tokens was set, and Hindi needs more tokens for the same text.</p>
+<p><strong>Case 3: "One customer says it is bad, all others are happy."</strong> In the total, this customer is 0.3% and invisible. So each number exists <em>for each customer</em>, and a program lists the ten customers with the largest change against last week. For this one: 0 documents found in 40% of the questions. Their group was renamed in the directory.</p>
+<div class="live"><h4>The interviewer pushes on cost and limits of tracing</h4><div class="tn i"><b>Interviewer</b><p>Your tracing itself costs $30,000 a month. What do you do?</p></div><div class="tn y"><b>You</b><p>I look what fills it. Usually it is the full text of each prompt, again and again: in an agent with 20 steps, the same history is stored 20 times. I store each text once under its hash, and the steps only point to it. That often saves 80%.</p></div><div class="tn i"><b>Interviewer</b><p>And sampling?</p></div><div class="tn y"><b>You</b><p>Yes, but decide at the <em>end</em> of a request and not at the beginning. If I choose 1% at the start, I lose 99% of the errors. At the end, I know: error, slow, expensive, bad rating? Keep it all. Normal? Keep 1%.</p></div><div class="tn i"><b>Interviewer</b><p>What if the tracing system is down?</p></div><div class="tn y"><b>You</b><p>Then the product must go on. Traces are sent in the background, with a small buffer. If it is full, they are thrown away and counted. A user never waits for a log.</p></div><div class="tn n"><b>What just happened</b><p>Store once, choose at the end, never block the user. Three rules that come from experience.</p></div></div>
 <h2>Private data</h2>
 <div class="lvl must">Must know</div>
 <p>Prompts are the most private data that you have. People write about their health, their salary and their boss.</p>
@@ -310,4 +345,6 @@ Users who ask again: 12% -&gt; 21%, only in one department    their documents we
 <section class="xtra"><h2>Check yourself</h2>
 <div class="lvl extra">Extra depth</div>
 <details class="qa"><summary><span>Your provider changes the model without telling you. How do you notice?</span></summary><div><p>The 20 fixed questions. Their length, their wording and their results change on the same day. Also fix the version of the model where the provider allows it.</p></div></details>
-<details class="qa"><summary><span>Which single number would you show the head of the company?</span></summary><div><p>How many people solved their problem without asking a person, per week. Speed, tokens and judge scores are for the team.</p></div></details></section>
+<details class="qa"><summary><span>Which single number would you show the head of the company?</span></summary><div><p>How many people solved their problem without asking a person, per week. Speed, tokens and judge scores are for the team.</p></div></details>
+<details class="qa"><summary><span>A graph shows &quot;average cost per conversation: $0.02, stable&quot;. Finance says the bill doubled. How can both be true?</span></summary><div><p>There are twice as many conversations, or a few are extremely expensive and hidden in the average. 1 of 1,000 with $20 adds another $0.02 to the average. Look at the sum, at the 1% most expensive ones, and at the number of conversations.</p></div></details>
+<details class="qa"><summary><span>You sample 1% of the requests at the beginning. A rare error happens in 1 of 10,000 requests. With 200,000 requests a day, how many do you see?</span></summary><div><p>20 errors happen, and you store 0.2 of them: one every five days. If you decide at the end, you store all 20.</p></div></details></section>

@@ -52,6 +52,27 @@ Y: No. That only means that the wrong texts are too easy. I search for new hard 
 N: "The loss is zero, so my data is too easy" is an answer that separates people who have done it from people who have read about it.
 @end
 
+## Measured: batch size against hard negatives {must}
+The two claims above ("a larger batch helps" and "hard negatives teach more") can be tested. I built a small world: 1,000 texts, 50 topics, and 20 texts in each topic that differ only in details. A small model learns to find the right text for a question.
+
+```text file="600 training steps each (measured)"
+                                      Right text on place 1     Right topic on place 1     Training loss at the end
+Batch 8, other pairs as negatives              25%                     100%                      0.07
+Batch 32                                       74%                     100%                      0.07
+Batch 128                                      98%                     100%                      0.03
+Batch 8 + 4 hard negatives                     66%                      96%                      0.65
+Batch 32 + 4 hard negatives                    94%                     100%                      0.06
+```
+Three lessons are in this small table:
+
+@steps
+1. **Look at the first line.** The topic is right in 100% of the cases, and the exact text only in 25%. The model has learned "refund is not login" and nothing finer. In a batch of 8, two texts of the same topic almost never meet.
+2. **Hard negatives make a small batch strong.** Batch 8 rises from 25 to 66%, and batch 32 from 74 to 94%, almost as good as a batch of 128, which needs four times the memory.
+3. **A low loss proves nothing.** Lines 1 and 2 have the same loss, 0.07, and 25% against 74%. The loss only says how easy the exam was. Line 4 has the *highest* loss and is much better than line 1.
+@end
+
+This is why you must measure the search itself (is the right text found?) and never compare the loss of two trainings with different batches.
+
 ## Teach it your words, in five steps {must}
 @steps
 1. **Questions from texts.** You have 50,000 chunks of text and no questions. Let a language model write two or three questions for each: "Which question would an employee ask, if this is the answer? Use the words that employees use." Add real questions from your log.
@@ -83,12 +104,25 @@ One for each word           "assembly" finds "assembly". Found
 Price                       a page has 300 words, so up to 300 small vectors and not one
 ```
 
+### How late interaction finds the small line
+```text file="ColBERT, by hand. Question: 'price of assembly'"
+Each word of the question looks for its best partner in the text:
+   price       best partner "costs"        0.71
+   of          best partner "of"           0.90          (words like this say little)
+   assembly    best partner "assembly"     0.98
+Points for this text = 0.71 + 0.90 + 0.98 = 2.59
+
+Another text about "price of shipping":
+   price 0.95     of 0.90     assembly -> "shipping" 0.31       = 2.16
+```
+The first text wins, although only one line of it is about the topic. The price is memory: 67 million chunks with 300 words each and 128 numbers per word would be about 2,600 GB, even with 8 bits. So it is used in two ways: for smaller collections, or as a *second* step on the best 1,000, where the word vectors are read from disk.
+
 ## Vectors that can be cut {extra}
 **Matryoshka training** (named after the Russian dolls) teaches the model to put the most important information into the first numbers. Then you can cut a vector of 1,024 numbers to 256, and it still works.
 
-```text file="60 million texts, 8 bits for each number"
-1,024 numbers     61 GB        full quality
-  256 numbers     15 GB        a little worse. Search with these, then compare the best 200 with the full ones
+```text file="67 million texts, 8 bits for each number"
+1,024 numbers     69 GB        full quality
+  256 numbers     17 GB        a little worse. Search with these, then compare the best 200 with the full ones
 ```
 With a normal model, cutting destroys the vector. So check if your model was trained for it.
 
@@ -109,9 +143,43 @@ Y: Then the reranker. One week is enough: 1,000 questions, grades by a strong mo
 N: Measure the place of the loss, then choose the cheapest repair with a way back.
 @end
 
+## Prompts for the training data, and how to clean it {must}
+The questions decide the quality of the whole training. A first version of the instruction gives bad ones:
+
+```text file="Text: 'Cash orders are refunded by bank transfer within 7 days after the courier returns the parcel.'"
+Bad questions (from "write a question for this text")
+   "What does the text say about cash orders?"             fits to no real user
+   "Within how many days are cash orders refunded by bank transfer after the courier returns the parcel?"
+                                                           all words are copied: keyword search finds it at once
+
+Good questions (from a better instruction)
+   "paid cash, when do I get my money back"
+   "COD refund kitne din mein aata hai"
+   "RTO done but no refund yet"
+```
+The better instruction contains: who asks (a customer in a hurry, on the phone), "do not use the important words of the text if there are others", "one of three in Hinglish", and two examples from the real log.
+
+Then clean in three steps, each by program:
+
+| Filter | Throws away | Typical share |
+|---|---|---|
+| The question fits to more than 5 texts equally | "How does it work?" | 15% |
+| More than 60% of its words stand in the text | Copied questions | 20% |
+| A strong model says: "This text does not answer it" | Mistakes | 10% |
+
+@live The interviewer asks about the result
+I: After the training, your test rises from 61 to 84%. Can I believe it?
+Y: Only if the test questions come from real people. If the same language model wrote both the training and the test questions, I measure how well my model knows *its style*. I would keep 300 real questions from the log, from a time after the training data.
+I: You have no log. The product is new.
+Y: Then ten colleagues write 20 questions each, without seeing the documents. They only get a situation: "You paid cash and sent it back." 200 questions in an afternoon.
+I: And after three months, the search gets slowly worse.
+Y: Then new words have come: a new product, a new abbreviation. I look at the questions without a click or with a low reranker score, sort them by topic, and train another round with them. The full import is needed again, so I do it two or three times a year and not each week.
+N: Real questions for the test, a cheap way without a log, and a rhythm that respects the price of the import.
+@end
+
 ## What goes wrong in production {must}
 @story An invented incident: the half-updated index
-A team trains a better embedding model and switches the *question* side on Monday. The 60 million texts are being recalculated, and that takes until Thursday. For three days, new questions are compared with old vectors. The similarities look like normal numbers, between 0.2 and 0.6. The results are almost random.
+A team trains a better embedding model and switches the *question* side on Monday. The 67 million texts are being recalculated, and that takes until Thursday. For three days, new questions are compared with old vectors. The similarities look like normal numbers, between 0.2 and 0.6. The results are almost random.
 @end
 
 Vectors of two models live in different worlds, even if they have the same length. Now each index stores the name of its model, the service refuses a question vector from another one, and the new index is built *beside* the old one. The switch takes one second.
@@ -160,4 +228,10 @@ Almost nothing. Its share is 0.00008%. It is already far away.
 @end
 @q Your search works well in English and badly in Hindi, with the same texts in both languages. What do you do?
 Train with pairs across languages: a Hindi question with its English text, and the same text in both languages as a right pair. First test a model that was made for many languages.
+@end
+@q You train with a batch of 1,000 pairs, and 30 of the questions are about the same page. What goes wrong?
+For each of these 30 questions, 29 right texts count as wrong ones. The model is pushed away from good answers. Take at most one pair for each page into a batch, or tell the loss which texts belong together.
+@end
+@q Two trainings: A ends with loss 0.02, B with 0.4. Which model is better?
+You cannot know. The loss depends on the batch size and on how hard the negatives are. Compare them with the same search test.
 @end

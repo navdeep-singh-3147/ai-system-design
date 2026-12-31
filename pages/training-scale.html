@@ -61,6 +61,21 @@ All four change weight 17 by the same amount. So the four copies stay the same</
 <p>The price: when a GPU needs a layer, it must collect the weights from the others, use them, and throw them away again. So you pay with network traffic for memory.</p>
 <p>There is a second way to save memory. During the way through the model, all results between the layers must be kept for the way back. You can throw most of them away and calculate them again later. This needs about 30% more calculation and much less memory. It is called <strong><button type="button" class="tm" data-n="activation checkpointing" data-x="Results between the layers are thrown away and calculated again later. Less memory, more calculation.">activation checkpointing</button></strong>.</p>
 <div class="live"><h4>The interviewer pushes on the split</h4><div class="tn i"><b>Interviewer</b><p>You have 512 GPUs, 64 servers with 8 each. How do you divide a 70B model?</p></div><div class="tn y"><b>You</b><p>I split each layer over the 8 GPUs of one server, because only there the connection is fast enough. The weights with their training memory need 1,120 GB, and one server has 640. So I split the layers over two servers, 40 each. That makes 16 GPUs for one copy, and 32 copies. The memory is tight, so the copies also divide the training memory between them.</p></div><div class="tn i"><b>Interviewer</b><p>Why not simply give every GPU a piece of everything, with ZeRO, and no other split?</p></div><div class="tn y"><b>You</b><p>That also works and is simpler to program. But then each layer is collected over the network again and again. With 512 GPUs it is still possible. With 16,000, the exchange gets too slow, so large projects combine all three.</p></div><div class="tn i"><b>Interviewer</b><p>You double the number of GPUs. Is it twice as fast?</p></div><div class="tn y"><b>You</b><p>No. If I keep the amount of text for each GPU, one step does more, but the model does not learn twice as much from twice the text. If I divide the same text over more GPUs, each one has less to calculate, and the exchange stays the same. At some point, everybody only waits.</p></div><div class="tn n"><b>What just happened</b><p>The candidate knew both limits: the network, and the fact that very large steps teach less.</p></div></div>
+<h3>What a step looks like in time</h3>
+<pre data-lang="text" data-file="One step of 5 seconds, 16 GPUs for one copy, 1,024 copies (example)"><code>0.0 s    read the next texts                         prepared before, so 0 s of waiting
+0.0 s    forward through the 80 layers               1.5 s      the 8 GPUs of a server talk after each layer
+1.5 s    backward                                    2.9 s      gradients are ready layer by layer, last layer first
+1.7 s    exchange begins ALREADY for the last layers            it runs beside the backward pass
+4.4 s    rest of the exchange                        0.4 s      &lt;- only this part is real waiting
+4.8 s    change the weights                          0.2 s</code></pre>
+<p>The trick is in the fourth line. If the exchange began only after the backward pass, the step would take 7 seconds. Because it runs <em>beside</em> the calculation, most of it is hidden. That is why the question "does the exchange fit into the time of the backward pass?" decides if a network is fast enough:</p>
+<pre data-lang="text" data-file="Is the network fast enough?"><code>Each GPU holds 1/16 of the model: 140 GB / 16 = 8.8 GB of gradients
+All-reduce sends and receives about 2 x 8.8 GB = 17.5 GB
+Network of one GPU: 400 Gbit/s = 50 GB/s                             = 0.35 s
+Time of the backward pass: 2.9 s                                      -&gt; fits easily
+With a network of 25 Gbit/s = 3.1 GB/s                               = 5.6 s      -&gt; the GPUs wait</code></pre>
+<h3>Why "all-reduce" and not a boss who collects?</h3>
+<p>If 1,024 copies sent their numbers to one server, this server would receive 9 TB. In a <strong>ring</strong>, each GPU sends only to its neighbor, a small part at a time. After two rounds through the ring, everybody has the sum, and each one has sent only twice the size of the data, no matter if there are 8 or 8,000. The price is the waiting time around the ring, so large clusters combine a ring inside a server with a tree between servers.</p>
 <h2>All wait for the slowest</h2>
 <div class="lvl must">Must know</div>
 <p>After each step, all GPUs exchange their numbers. So a step is as long as the <em>slowest</em> GPU needs.</p>
@@ -109,6 +124,13 @@ Together                                    17 minutes x 16,384 GPUs = 4,600 GPU
 The folder "step-48000" exists, and 2,047 parts are there
 Next day: a failure. The training loads step-48000 ... and stops, because a part is missing</code></pre>
 <p>The rule is the same as for <a href="#case-weights">model weights</a>: each part has a hash, and a small file "complete" is written at the very end, when all parts are checked. A save without this file does not exist. And keep the last three, because the newest one can also contain a <em>wrong</em> model.</p>
+<h3>How often to save: the calculation</h3>
+<pre data-lang="text" data-file="16,384 GPUs, a failure every 3 hours, a save costs 20 seconds of waiting"><code>Save every      Lost by saving        Lost by repeating (half of the time)      Together
+  5 min          20 s / 300 = 6.7%      2.5 min / 180 min = 1.4%                  8.1%
+ 10 min          3.3%                    5 / 180          = 2.8%                  6.1%      &lt;- near the best
+ 20 min          1.7%                   10 / 180          = 5.6%                  7.3%
+ 60 min          0.6%                   30 / 180          = 16.7%                17.3%</code></pre>
+<p>The best time is √(2 × cost of a save × time between failures) = √(2 × 20 s × 10,800 s) = 657 s, about 11 minutes. If the save becomes ten times cheaper (copy to memory first), the best time is 3.5 minutes, and the loss falls to 2%. So <strong>the better investment is a cheaper save</strong> and not a better formula.</p>
 <h2>When nothing breaks, but the result is wrong</h2>
 <div class="lvl must">Must know</div>
 <p>The most dangerous failures do not stop anything.</p>
@@ -156,7 +178,19 @@ Next day: a failure. The training loads step-48000 ... and stops, because a part
 <li><strong>Mix:</strong> how much code, how much Hindi, how much mathematics. This is tested with small models first.</li>
 </ol>
 <p>During the training, each GPU reads its own part, in an order that is fixed before. The save also stores the <em>position in the text</em>. Without it, after a restart, some texts are read twice and others never.</p>
-</section><h2>Do you really need this?</h2>
+</section><h2>The first day of a large run</h2>
+<div class="lvl must">Must know</div>
+<p>Most expensive mistakes are made on the first day. A list that experienced teams follow:</p>
+<ol class="walk">
+<li><strong>A tiny run, one hour, on 64 GPUs.</strong> Does the loss begin at ln(vocabulary)? Does it fall as in the small models?</li>
+<li><strong>Kill it on purpose</strong> and start again from the save. The loss must continue <em>exactly</em> where it was. If it jumps up, something was not saved: the position in the text, the memory of the optimizer, the random numbers.</li>
+<li><strong>Another number of GPUs.</strong> Can you load the save on 32 fewer GPUs? One day you must.</li>
+<li><strong>Read 100 examples</strong> as the model gets them: tokens, marks, borders between texts.</li>
+<li><strong>Compare the speed with the plan.</strong> If you planned 40% use and see 22%, find the reason <em>now</em>. 1% of a run with $11 million is $110,000.</li>
+<li><strong>Who is on duty tonight?</strong> With a phone number and a rule for what may be decided alone.</li>
+</ol>
+<div class="live"><h4>The interviewer pushes on the plan</h4><div class="tn i"><b>Interviewer</b><p>Your real use is 27% and not 40. Where do the 13 points go?</p></div><div class="tn y"><b>You</b><p>I divide the time. Waiting for the exchange, waiting for the slowest GPU, reading data, saving, failures, and calculation that is slower than the paper says. I measure one step on ten GPUs, and I look at a whole day for failures.</p></div><div class="tn i"><b>Interviewer</b><p>You find: 6 points are failures and restarts, 4 points the slowest GPU, 3 points small things.</p></div><div class="tn y"><b>You</b><p>Then failures first. 6 points are $1.6 million of an $11 million run at 40%. A faster notice and spare servers that wait with the program already loaded bring perhaps half of it. For the slow GPU, a program that compares times before the exchange and replaces the server at the next save.</p></div><div class="tn i"><b>Interviewer</b><p>The team wants to optimize the calculation instead.</p></div><div class="tn y"><b>You</b><p>It is more fun, but it is in the 3 points. I would show them the table.</p></div><div class="tn n"><b>What just happened</b><p>A budget of lost time, in points and in money. The work goes where the money is.</p></div></div>
+<h2>Do you really need this?</h2>
 <div class="lvl must">Must know</div>
 <table class="stack">
 <thead>
@@ -285,4 +319,6 @@ Next day: a failure. The training loads step-48000 ... and stops, because a part
 <section class="xtra"><h2>Check yourself</h2>
 <div class="lvl extra">Extra depth</div>
 <details class="qa"><summary><span>How would you test the restart before a training of two months?</span></summary><div><p>Train for one hour, stop one server on purpose, let the system restart, and compare the curve with a run without a stop. They must be almost the same. Then do it during a save. This test costs a few hundred GPU-hours and can save millions.</p></div></details>
-<details class="qa"><summary><span>Why not use cheaper GPUs that the provider can take away at any time?</span></summary><div><p>For one large training, all GPUs must run together. If the provider takes 8 of 1,000, all stop. For many small, independent trainings, such GPUs are good: each one only loses its own last minutes.</p></div></details></section>
+<details class="qa"><summary><span>Why not use cheaper GPUs that the provider can take away at any time?</span></summary><div><p>For one large training, all GPUs must run together. If the provider takes 8 of 1,000, all stop. For many small, independent trainings, such GPUs are good: each one only loses its own last minutes.</p></div></details>
+<details class="qa"><summary><span>A failure every 3 hours, a save costs 2 seconds of waiting. How often do you save?</span></summary><div><p>√(2 × 2 × 10,800) = 208 seconds, about every 3.5 minutes. You lose 1% for saving and 1% for repeating.</p></div></details>
+<details class="qa"><summary><span>After a restart, the loss is 0.03 higher and needs 500 steps to come back. What was probably not saved?</span></summary><div><p>The two memories of Adam. The weights are right, but the optimizer has forgotten the usual size of each gradient and must learn it again. If the loss stayed <em>lower</em> than before, the texts are being read a second time: the position was not saved.</p></div></details></section>

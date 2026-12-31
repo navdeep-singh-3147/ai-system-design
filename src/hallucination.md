@@ -40,6 +40,22 @@ Y: It comes from the damage. If a wrong answer costs twice as much as a right on
 N: The penalty and the needed confidence are connected by a simple formula. This is an answer that people remember.
 @end
 
+## What happens inside: a fluent machine with gaps {must}
+It helps to see how a false sentence is built, token by token. Question: "Which judge decided the case Miller against the city in 1987?" The model has no memory of it.
+
+```text file="The chances at each step (example)"
+"The case was decided by Judge"      each word 90% and more: this is how such sentences go
+next: a first name                   Robert 9%, William 8%, John 8%, ...     1,000 possible names, nobody stands out
+it must choose                       "William"
+next: a family name                  after "Judge William": Harris 6%, Clark 5%, ...
+result                               "Judge William Harris", in 1987, with a perfect sentence around it
+```
+Two things can be seen. First: **the uncertainty is visible inside, and invisible in the text.** At "William", the best choice had 9%. The reader sees only the name. Second: **once the first false word is written, the rest follows.** The model now has "William" in its text and continues in a way that fits. It does not go back. This is called a snowball: later sentences defend the first mistake with invented details.
+
+So the best moment to stop a hallucination is *before* the first false word. That is why "search first, then write" is stronger than "write, then check".
+
+**Can the model know that it does not know?** Partly, yes. When researchers look at the numbers inside, they can often predict if an answer will be wrong, better than the model says it itself. The information is there, but normal training does not teach the model to use it. Training with questions that the model cannot answer, and with "I do not know" as the right answer for exactly these, improves this clearly.
+
 ## Two kinds, and they need different tests {must}
 | | Against the source | Against the world |
 |---|---|---|
@@ -88,6 +104,24 @@ Y: Then I show that this point is not on the curve. It moves only if the search 
 N: The curve of "how many do we answer" against "how many are wrong" turns an endless discussion into one choice.
 @end
 
+### Build the uncertainty check, step by step
+@steps
+1. **Ask 5 times** with a temperature near 1, in one request with 5 answers. The question is read only once.
+2. **Take only the claim.** From "It was opened in 1932 by the mayor", keep "opened: 1932". Otherwise you compare styles.
+3. **Compare the meanings.** For short facts: normalize ("in 1932" = "1932"). For sentences: a small model answers "Do both say the same?".
+4. **Count.** 5 of 5 the same: high. 3 of 5: medium. All different: low.
+5. **Connect it with real results.** On 500 questions with known answers: how often is "5 of 5" right? This table makes the signal useful.
+@end
+
+```text file="The table from step 5 (example)"
+Agreement       Share of questions       Right        What we do
+5 of 5                 58%                95%         answer
+4 of 5                 17%                81%         answer, with the source
+3 of 5                 12%                62%         search again with other words
+less                   13%                34%         "I am not sure" + offer a person
+```
+Price: about 5 times the output tokens, and the input only once. For a short fact, that is a tenth of a cent. For a report with 60 claims, you do it only for the numbers and names.
+
 ## Protection in the right order {must}
 @flow Each step stops a part of the mistakes. Click a box.
 col: a|Give sources|search|b|The strongest step. The model reads and does not remember.
@@ -106,6 +140,36 @@ Model alone                         27%
 + check of each sentence             2%
 ```
 It never reaches 0. So for the last 2%, you need a design in which a mistake is not a catastrophe: a person signs, the action can be undone, the source is one click away.
+
+### Check a long answer, claim by claim
+"Check each sentence" is easy to say. For a real answer it is done like this:
+
+```text file="An answer and its check"
+Answer     "Refunds take 5 to 7 days after we receive the parcel. For cash orders, you get a voucher.
+            You can also choose a bank transfer in the app."
+
+Claims                                                   Source              Result
+1  refunds take 5 to 7 days                              policy/refunds#3    supported
+2  the time begins when the parcel is received           policy/refunds#3    supported
+3  cash orders get a voucher                             policy/cash#1       CONTRADICTED: "voucher or bank transfer"
+4  bank transfer can be chosen in the app                -                   NOT FOUND
+
+Shown      "Refunds take 5 to 7 days after we receive the parcel [1]. For cash orders, you can get a voucher
+            or a bank transfer [2]."
+```
+Note three different results: *supported*, *contradicted* and *not found*. They need different reactions. "Contradicted" is an error to repair. "Not found" can be true, so remove it or mark it. And sentence 2 contained two claims. If you check whole sentences, half-true ones pass.
+
+The checker also makes mistakes. Test it with 200 claims that people have judged. In practice, it misses mostly small words: "after receiving" against "after sending", "up to" against "at least". So numbers, dates and such words are also compared by code.
+
+@live The interviewer pushes on numbers
+I: Your system has 2% wrong answers. The client demands proof that it is under 1%.
+Y: Then I first calculate how many answers I need. To show 1% with some certainty, 300 checked answers without a single mistake are the minimum: the rule is 3 divided by the number. With mistakes in it, I need more, about 1,500. So this is some days of work for people. I would offer that.
+I: And how do you get from 2 to 1?
+Y: I sort the 2% by source. Say half are wrong numbers. Numbers can be taken from the source by code and not by the model. Then I am near 1%.
+I: The client says: just refuse when unsure.
+Y: That works too, and it has a price. On my curve, 1% wrong means that about 20% of the questions get no answer. I show both ways and their costs.
+N: "3 divided by n" is a small formula with great effect: it shows what a promise of quality really costs.
+@end
 
 ## What does not work {must}
 | Idea | Why not |
@@ -169,4 +233,10 @@ The gain must be larger than the loss: p x 1 > (1 − p) x 3. So p > 75%.
 @end
 @q A summary contains a true fact that is not in the document. Is it a mistake?
 For a summary, yes. It is not faithful. The reader believes that it stands in the document. For a general chat it could be fine.
+@end
+@q You checked 200 answers and found no mistake. Can you promise 0%?
+No. With 200 answers and no mistake, the real rate can still be up to about 1.5% (3 / 200). To promise less than 0.1%, you would need 3,000 without a mistake.
+@end
+@q A user writes: "As you said yesterday, the limit is 50,000." The model never said it. What is the danger?
+The model often accepts the claim and continues with it. The false fact came from the *question*. Add test cases with false claims, and let the system check numbers in the question against the source as well.
 @end

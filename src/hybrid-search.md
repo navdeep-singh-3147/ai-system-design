@@ -113,6 +113,23 @@ Page E            9             5        0.01449 + 0.01538 = 0.02988          3
 ```
 Page B wins, because both lists like it. Page A was first in one list, but only eighth in the other. The number 60 makes the difference between position 1 and 2 small, so that one list cannot decide alone.
 
+### BM25, calculated once
+Everybody names it, few can calculate it. The question is "TS-999 export". The collection has 1,000,000 chunks.
+
+```text file="How much is each word worth? Rare words are worth more"
+"TS-999"    stands in     40 chunks      weight ln(1,000,000 / 40)      = 10.1
+"export"    stands in 25,000 chunks      weight ln(1,000,000 / 25,000)  =  3.7
+```
+```text file="Two chunks (simplified, with the usual settings)"
+                       TS-999         export         length       Points
+Chunk A                1 time         0 times        average      10.1 x 1.00            = 10.1
+Chunk B                0 times        6 times        average       3.7 x 1.83            =  6.8
+Chunk C                1 time         1 time         3 times longer    (10.1 + 3.7) x 0.55  =  7.6
+```
+Three things can be seen. One rare word beats six times a common one. Six times "export" is worth only 1.83 and not 6, because the curve becomes flat. And the long chunk C loses, although it has both words, because in a long text words appear by chance. (The factors come from the formula with k = 1.2 and b = 0.75: *n × 2.2 / (n + 1.2 × (0.25 + 0.75 × length / average))*.)
+
+If your chunks have all the same length, the last effect disappears. If you mix short tickets with long manuals, it matters a lot.
+
 ## Step 3: read the best 50 carefully {must}
 Vector search has a weakness: the question and the text are turned into numbers **separately**. The model that made the numbers for the text did not know the question.
 
@@ -265,4 +282,7 @@ Give it a time limit, for example 300 ms. If it is late, use the merged list wit
 @end
 @q Two documents say different things. What should the assistant do?
 Not choose silently. It should prefer the newer and more official one, and say it openly: "The policy from January 2026 says 9,000 rupees. An older page says 7,000." And it should report the conflict to the owner.
+@end
+@q In the BM25 example, chunk C contains both words and loses against chunk A. Is this what you want?
+Usually not for this question. Two ways to repair it: cut long texts, so that all chunks have a similar length, or make the length less important (b = 0.3 and not 0.75). This is also a reason why the reranker comes after it: it reads C and sees that it answers the question.
 @end

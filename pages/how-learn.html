@@ -12,6 +12,27 @@ Update       w = 2.0 - 0.02 x (-36) = 2.72                             0.02 is t
 Now          answer 8.16                                               loss = 14.7
 Next steps   w = 3.18, 3.48, 3.67 ...                                  it moves to 4, where 4 x 3 = 12</code></pre>
 <p>A large model does exactly this, with billions of weights at once. <strong>Backpropagation</strong> is only the clever order of the calculation: it goes from the end to the start and uses each intermediate result again. So the <button type="button" class="tm" data-n="gradients" data-x="Numbers that say how much each weight should change after a training step.">gradients</button> for all weights cost only about two to three times as much as one prediction.</p>
+<h2>Backpropagation, through two layers</h2>
+<div class="lvl must">Must know</div>
+<p>With one weight, the gradient was easy. The question is how a weight in the <em>first</em> layer learns, when the mistake is seen only at the end. Take two layers with one weight each:</p>
+<pre data-lang="text" data-file="Model: h = a x input,   answer = b x h.   Input 3, a = 2, b = 0.5, right answer 6"><code>FORWARD                                              kept for later
+h      = 2 x 3   = 6                                 h = 6
+answer = 0.5 x 6 = 3
+loss   = (3 - 6)^2 = 9                               error = -3
+
+BACKWARD, from the end to the start
+how does the loss change with the answer?     2 x (-3)              = -6
+how does the answer change with b?            h = 6                 -&gt; gradient of b = -6 x 6 = -36
+how does the answer change with h?            b = 0.5               -&gt; signal for h  = -6 x 0.5 = -3
+how does h change with a?                     input = 3             -&gt; gradient of a = -3 x 3 = -9</code></pre>
+<p>This is the <strong>chain rule</strong>: multiply the small changes along the way. Three important facts are visible here:</p>
+<ol class="walk">
+<li><strong>The signal for <code>h</code> is used again.</strong> If there were ten weights before <code>h</code>, all would use the same −3. This is why the calculation is cheap: nothing is done twice.</li>
+<li><strong>The forward results must be kept.</strong> For the gradient of <code>b</code>, we need <code>h</code>. So training keeps the intermediate results of all layers. For a large model, they often need more memory than the weights.</li>
+<li><strong>The signal is multiplied by each weight on the way.</strong> Here by 0.5. With 30 layers of 0.5, only 0.5^30 = 0.000000001 arrives. This is the <strong>vanishing gradient</strong>, and residual connections are the answer to it, see <a href="#transformer">The transformer</a>.</li>
+</ol>
+<p>You can check any gradient with a simple test: change the weight by 0.001 and look how the loss changes. For <code>a</code>: with a = 2.001, the answer is 3.0015 and the loss is 8.991. The change is −0.009 for 0.001, so −9. It fits. This test is slow, but it finds every mistake in self-written code.</p>
+<div class="live"><h4>The interviewer goes one step deeper</h4><div class="tn i"><b>Interviewer</b><p>Why does training need so much more memory than using the model?</p></div><div class="tn y"><b>You</b><p>Four things. The weights, the gradients with the same size, two numbers for each weight in Adam, and the intermediate results of the forward pass. For using the model, I need only the first one, plus the <button type="button" class="tm" data-n="KV cache" data-x="The stored keys and values of all earlier tokens. It saves reading them again at each step, and it grows with the text.">KV cache</button>.</p></div><div class="tn i"><b>Interviewer</b><p>How can you reduce the last one?</p></div><div class="tn y"><b>You</b><p>I keep the results only at some layers, and calculate the ones between again when the backward pass comes there. It costs about 30% more time and saves most of this memory. The name is gradient checkpointing.</p></div><div class="tn i"><b>Interviewer</b><p>What happens at a ReLU, if the input is negative?</p></div><div class="tn y"><b>You</b><p>The output is zero, and its slope is zero too. So the signal stops there: this path learns nothing from this example. If it is negative for <em>all</em> examples, the unit is dead for ever. Curves such as GELU or SiLU have a small slope there, so the unit can come back.</p></div><div class="tn n"><b>What just happened</b><p>Memory and dead units are two practical results of the same small picture.</p></div></div>
 <h2>The loss of a language model</h2>
 <div class="lvl must">Must know</div>
 <p>At each position, the model gives a chance to every token. The loss looks only at the chance of the <em>right</em> one: loss = −ln(chance). This is called <strong><button type="button" class="tm" data-n="cross-entropy" data-x="The usual loss: minus the logarithm of the chance that the model gave to the right answer.">cross-entropy</button></strong>.</p>
@@ -105,6 +126,15 @@ Weight A              100            100               1.0                      
 Weight B              0.001          0.001             0.00001                  0.01         both move</code></pre>
 <p>So each weight gets a step of about the same size. The price is memory: for each weight, Adam keeps two more numbers in 32 bits. This is why training needs so much more memory than using a model, see <a href="#fine-tuning">Fine-tuning</a>.</p>
 <p><strong>Weight decay</strong> pulls weights to zero, so that no single one becomes huge. Newer optimizers such as Muon treat a whole table of weights together and need fewer steps in several published trainings. AdamW is still the safe answer.</p>
+<h3>Three steps of Adam, by hand</h3>
+<p>Back to the first example: answer = w × 3, right answer 12, start with w = 2. Adam with a learning rate of 0.1:</p>
+<pre data-lang="text" data-file="Adam remembers the direction (m) and the size (v) of the gradient"><code>Step     w        gradient     m, corrected     root of v, corrected     step = 0.1 x m / root(v)
+1       2.000      -36.0          -36.0                36.0                      +0.100
+2       2.100      -34.2          -35.0                35.1                      +0.100
+3       2.200      -32.4          -34.1                34.2                      +0.100</code></pre>
+<p>Look at the last column. The gradient is 36, but the step is 0.1, exactly the learning rate. If the gradient were 0.0036, the step would also be 0.1. <strong>With Adam, the learning rate is nearly the size of the step itself.</strong> That is why 0.0001 is a normal rate for Adam: each weight moves about 0.0001 in each step.</p>
+<p><strong>What is "corrected"?</strong> At the start, both memories are zero. After one step, m is only 10% of the gradient (−3.6). Without a correction, the first steps would be wrong. So m is divided by (1 − 0.9^step), which gives −36 again.</p>
+<p><strong>And if the gradients change their sign all the time?</strong> Then m becomes small, because plus and minus cancel each other, but v stays large. So the step becomes small. Adam is careful where the direction is not clear. That is a good short explanation of the whole method.</p>
 <h2>Numbers with 16 bits</h2>
 <div class="lvl must">Must know</div>
 <table class="stack">
@@ -146,6 +176,12 @@ Weight B              0.001          0.001             0.00001                  
 <p><strong>Why bf16 and not fp16?</strong> Both have 16 bits. bf16 uses more of them for the <em>range</em> and fewer for exactness. In training, a too large number destroys everything, and a slightly inexact one does nothing. So range is worth more.</p>
 <p><strong>Why keep a copy in 32 bits?</strong> A weight is 1.0, and the update is 0.0001. In bf16, the next number after 1.0 is about 1.0078. So 1.0 + 0.0001 is again 1.0, and the model never learns. In 32 bits, the small steps add up.</p>
 <div class="live"><h4>The interviewer has a broken training</h4><div class="tn i"><b>Interviewer</b><p>At step 12,000, the loss is suddenly NaN. What do you do?</p></div><div class="tn y"><b>You</b><p>NaN means "not a number": somewhere a number became infinite, or somebody divided by zero. First I load the last good save and run the same batches again. If it happens at the same step, it is the data or a rule in my code. If not, it is a machine.</p></div><div class="tn i"><b>Interviewer</b><p>Same step. Now?</p></div><div class="tn y"><b>You</b><p>I look at the batch. Often it is an empty example: all positions are masked, and the average divides by zero. Then I look at the size of the gradients in the steps before. If they grew for a while, the learning rate is too high there. I cut large gradients, for example at 1.0, and I skip steps in which something is not a number, but I count them. If it is more than one in ten thousand, I must find the reason.</p></div><div class="tn i"><b>Interviewer</b><p>Why not simply skip them always?</p></div><div class="tn y"><b>You</b><p>Because the count is my alarm. A silent skip hides a broken data source.</p></div><div class="tn n"><b>What just happened</b><p>First "can I repeat it?", then data, then settings. The order is the answer. More of this is on <a href="#ml-debugging">Debugging a training run</a>.</p></div></div>
+<h3>Measured: updates that disappear</h3>
+<pre data-lang="text" data-file="Add 0.0001 to the number 1.0, one thousand times (measured)"><code>in bf16                1.0            all 1,000 updates are lost
+in 32 bits             1.1            right
+
+The smallest step that bf16 can see near 1.0 is about 0.004 to 0.008</code></pre>
+<p>So a model with weights only in bf16 can look healthy, with a loss that falls at first, and then stops learning when the steps become small. The master copy in 32 bits costs 2 more bytes for each weight than bf16 alone, and it is worth it.</p>
 <h2>Learning, or learning by heart?</h2>
 <div class="lvl must">Must know</div>
 <table class="stack">
@@ -176,6 +212,55 @@ Weight B              0.001          0.001             0.00001                  
 </table>
 <p><strong>The surprise with very large models.</strong> The old rule says: a model with more weights than examples learns by heart and is bad on new data. For large networks this is only half true. When models grow, the error on new data first falls, then rises near the point where the model can just remember everything, and then <em>falls again</em>. This is called <strong><button type="button" class="tm" data-n="double descent" data-x="The error on new data falls, rises and falls again when a model gets larger.">double descent</button></strong>. So "too many weights" is not automatically a problem.</p>
 <p><strong>Dropout</strong> switches off random parts during training, so that no part relies on another one. It is useful for small data. Large language models usually do not use it: they see most texts only once and have no chance to learn them by heart.</p>
+<h2>Reading a loss curve</h2>
+<div class="lvl must">Must know</div>
+<p>In interviews, you may get a picture of a curve and the question "what happened here?". These are the most common ones:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>The curve</th>
+<th>Most likely reason</th>
+<th>First test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Falls fast, then flat at a high value</td>
+<td>It learned only how often each token appears. Often the input is broken</td>
+<td>Give it 5 examples. Can it learn them by heart?</td>
+</tr>
+<tr>
+<td>Stairs: it falls at the start of each round</td>
+<td>Texts are seen again and learned by heart</td>
+<td>Look at new data. If it rises there, stop</td>
+</tr>
+<tr>
+<td>Waves with a fixed length</td>
+<td>The data is sorted, for example all code first, then all poems</td>
+<td>Mix the data</td>
+</tr>
+<tr>
+<td>A sharp peak that recovers</td>
+<td>A bad batch, or a learning rate near the limit</td>
+<td>Save batches with a high loss and read them</td>
+</tr>
+<tr>
+<td>A sharp peak that does not recover</td>
+<td>The weights are damaged</td>
+<td>Go back to a save <em>before</em> the peak, lower the rate</td>
+</tr>
+<tr>
+<td>Training falls, new data rises</td>
+<td>Overfitting</td>
+<td>Stop at the lowest point of new data</td>
+</tr>
+<tr>
+<td>New data better than training</td>
+<td>Dropout is active only in training, or the test texts are easier</td>
+<td>Measure both in the same mode</td>
+</tr>
+</tbody>
+</table>
 <section class="xtra"><h2>When the batch does not fit</h2>
 <div class="lvl extra">Extra depth</div>
 <table class="stack">
@@ -297,4 +382,6 @@ Weight B              0.001          0.001             0.00001                  
 <section class="xtra"><h2>Check yourself</h2>
 <div class="lvl extra">Extra depth</div>
 <details class="qa"><summary><span>In the first example, the learning rate is 0.02. For which rate would one step reach w = 4 exactly?</span></summary><div><p>The step must be 2, and the gradient is −36. 2 / 36 = 0.056. With more than 0.11, each step ends further away than before.</p></div></details>
-<details class="qa"><summary><span>A new model with a vocabulary of 32,000 starts with loss 25. Good or bad?</span></summary><div><p>Bad. Guessing gives ln(32,000) = 10.4. A loss of 25 means it is very sure about wrong tokens. The start values of the weights are too large.</p></div></details></section>
+<details class="qa"><summary><span>A new model with a vocabulary of 32,000 starts with loss 25. Good or bad?</span></summary><div><p>Bad. Guessing gives ln(32,000) = 10.4. A loss of 25 means it is very sure about wrong tokens. The start values of the weights are too large.</p></div></details>
+<details class="qa"><summary><span>In the example with two layers, what are the new weights after one step with a learning rate of 0.01?</span></summary><div><p>a = 2 + 0.09 = 2.09. b = 0.5 + 0.36 = 0.86. The new answer is 0.86 × 2.09 × 3 = 5.39, much nearer to 6. Both weights helped, and b moved more, because its gradient was larger.</p></div></details>
+<details class="qa"><summary><span>You use Adam and multiply the loss by 1,000. What changes?</span></summary><div><p>Almost nothing. The gradients are 1,000 times larger, but Adam divides by their size. With SGD, the training would explode. One thing does change: a gradient limit of 1.0 now cuts nearly every step.</p></div></details></section>

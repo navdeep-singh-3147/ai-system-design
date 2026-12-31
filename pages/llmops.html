@@ -50,6 +50,15 @@ tests: {set: support@v18, passed: 463, of: 480}</code></pre>
 </tr>
 </tbody>
 </table>
+<h3>How long must a canary run?</h3>
+<p>"First 1% of the users" is a good habit. But how many answers do you need to <em>see</em> that something is worse?</p>
+<pre data-lang="text" data-file="How many answers in EACH group to notice a change (calculated, usual certainty)"><code>Bad answers before       after the change       Needed in each group
+2%                             4%                       1,140
+2%                             3%                       3,800
+10%                           12%                       3,800
+12%                           15%                       2,000</code></pre>
+<p>With 200,000 answers a day, 1% are 2,000 answers a day. So a doubling from 2 to 4% is seen on the first day, and a rise from 2 to 3% after two days. If your product has only 5,000 answers a day, 1% are 50, and you will see <em>nothing</em> for weeks. Then a canary with 1% is only theater. Take 20%, or compare in shadow mode with a judge, where each question is answered by both versions.</p>
+<p><strong>Automatic stop.</strong> Do not wait for certainty if something is terrible. Use two rules: a hard one, checked each minute (errors over 5%, cost over twice, form broken) and a careful one, checked each day (quality).</p>
 <h2>Tests that are cheap and catch much</h2>
 <div class="lvl must">Must know</div>
 <p>Not every test needs a model:</p>
@@ -98,6 +107,17 @@ Few, each release        complete conversations, people read 30 of them (hours)<
 </table>
 <p>The last row is the worst one: all tests are green, because they check for the old rule. So each test case needs an owner and a date, and a change of a rule must also change the test cases.</p>
 <div class="live"><h4>The interviewer asks about a slow fall</h4><div class="tn i"><b>Interviewer</b><p>Over three months, satisfaction falls from 82 to 74%. No release explains it.</p></div><div class="tn y"><b>You</b><p>Then I compare <em>the questions</em> and not the system. I take 200 from three months ago and 200 from this week, sort both by topic, and look at the share and the result for each topic. There are two possibilities. Either one topic is new and we are bad at it, or all topics are equally worse.</p></div><div class="tn i"><b>Interviewer</b><p>The first one. A new subscription product, 18% of the questions, 51% satisfaction.</p></div><div class="tn y"><b>You</b><p>Then 18% times the difference of about 31 points explains 5 to 6 of the 8 points. So most of it. I add documents and test cases for it. For the rest, I look at the age of the sources.</p></div><div class="tn i"><b>Interviewer</b><p>How would you have seen it earlier?</p></div><div class="tn y"><b>You</b><p>With an alarm for a new topic: a group of questions that did not exist last month and is larger than 3%. And with a rule in the company: a new product is not launched before the assistant has its pages.</p></div><div class="tn n"><b>What just happened</b><p>The calculation "18% times 31 points" shows how much a cause explains. Few people do this step.</p></div></div>
+<h3>A release that went wrong, minute by minute</h3>
+<pre data-lang="text" data-file="Release support-2026-12-30-2: new prompt v42"><code>10:00   1% of the users. Version is written into each trace
+10:06   hard rules: errors 0.2%, cost +4%, form fine
+10:40   "talk to a person": 9% -&gt; 13% in the new group. 380 conversations, so it may be chance
+11:30   1,100 conversations: 9.1% against 12.8%. Not chance any more. The program stops the release by itself
+11:31   all users have v41 again. 1,100 people saw the new version
+11:45   somebody reads 40 of the lost conversations: 31 are about invoices
+12:10   cause: the new prompt has the sentence "For money questions, offer to connect to a person."
+        meant were disputes, and it applies to each invoice
+14:00   v43 with "disputed payments", quick test + 12 new cases about invoices</code></pre>
+<p>What made this a small story and not a big one? The version in each trace. A number that shows real behavior ("talk to a person") and not only errors. A stop without a meeting. And the 12 new cases, so that this mistake cannot come back.</p>
 <h2>The day the model goes away</h2>
 <div class="lvl must">Must know</div>
 <p>Providers retire models, often with some months of notice. Your prompt was tuned for the old one. So plan it like a move:</p>
@@ -146,7 +166,86 @@ Few, each release        complete conversations, people read 30 of them (hours)<
 API      $0.60 per million tokens (mix of in and out)      = $240 for 400 million tokens
 So: under 400 million tokens a day, the API is cheaper. And that does not include the people who run it.
 One replica at 70% could do more than one billion a day. The question is: do you have the traffic at 3 at night?</code></pre>
-</section><h2>What goes wrong in production</h2>
+</section><h2>What happens in one hour of operation</h2>
+<div class="lvl must">Must know</div>
+<p>People ask: "What does your team do after the release?" A good answer is a rhythm:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>How often</th>
+<th>What</th>
+<th>Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Each hour, by program</td>
+<td>50 fixed questions, prices, errors</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Each day</td>
+<td>Look at new alarms, the 10 most expensive requests, the 10 longest conversations</td>
+<td>15 minutes</td>
+</tr>
+<tr>
+<td>Each week</td>
+<td>Read 50 bad conversations, sort by cause, repair the largest group. Topics against last week</td>
+<td>3 hours</td>
+</tr>
+<tr>
+<td>Each month</td>
+<td>20 new test cases from real failures, delete old ones, test the second model</td>
+<td>1 day</td>
+</tr>
+<tr>
+<td>Each quarter</td>
+<td>Is the test set still like real life? Try a new model. Turn off the main provider for 10 minutes on purpose</td>
+<td>2 days</td>
+</tr>
+</tbody>
+</table>
+<p>The last point is called a <strong>game day</strong>. A second provider that was never used under real load does not work when you need it: the key has expired, the limit is too low, or the tool calls have another form.</p>
+<div class="live"><h4>The interviewer describes a real problem</h4><div class="tn i"><b>Interviewer</b><p>Your bill rose by 40% in a month. The number of users is the same. Find the reason.</p></div><div class="tn y"><b>You</b><p>Cost is users × conversations × steps × tokens × price. I look which factor has changed. Conversations for each user: same. Steps for each conversation: from 3.1 to 3.2. Input tokens for each step: from 4,000 to 6,900. There it is.</p></div><div class="tn i"><b>Interviewer</b><p>Why did the input grow?</p></div><div class="tn y"><b>You</b><p>Three usual reasons: a longer tool list, more or longer search results, or the history is not shortened any more. In the traces, I compare one typical request from each month, part by part. Let us say: a new tool returns 3,000 tokens of JSON.</p></div><div class="tn i"><b>Interviewer</b><p>How do you prevent it?</p></div><div class="tn y"><b>You</b><p>The release test measures tokens for each solved case, and more than 10% needs a yes. And each tool has a maximum size for its answer, by code.</p></div><div class="tn n"><b>What just happened</b><p>The candidate wrote the bill as a multiplication and went through the factors. This works for nearly each "suddenly more expensive" question.</p></div></div>
+<h3>Who may change what?</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Change</th>
+<th>Who</th>
+<th>Before it goes live</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Text on a help page</td>
+<td>The department</td>
+<td>Automatic import. 50 fixed questions after it</td>
+</tr>
+<tr>
+<td>Prompt</td>
+<td>Product and engineering together</td>
+<td>Full test, canary</td>
+</tr>
+<tr>
+<td>Model or its settings</td>
+<td>Engineering</td>
+<td>Full test, shadow, canary</td>
+</tr>
+<tr>
+<td>A new tool</td>
+<td>Engineering + security</td>
+<td>The question of the three dangers, see <a href="#agent-safety">Safety</a></td>
+</tr>
+<tr>
+<td>Test cases</td>
+<td>The expert for the topic</td>
+<td>A second person reads them</td>
+</tr>
+</tbody>
+</table>
+<p>The first line is often forgotten: an editor who deletes a page changes the behavior of the assistant within minutes, and nobody calls it a release.</p>
+<h2>What goes wrong in production</h2>
 <div class="lvl must">Must know</div>
 <div class="story"><h4>An invented incident: the small correction on Friday</h4><p>At 17:40, a product manager corrects a typing error in the prompt, directly in the tool. "Answer in JOSN" becomes "Answer in JSON". For a year, the model had ignored the wrong word and answered in plain text. Now it obeys. The app shows curly brackets to 60,000 customers until 19:15.</p></div>
 <p>The change was right, and still it broke the product. Nobody saw it as a release. Now the tool has no direct way to production: each change of a prompt runs the 50 quick cases, and one of them checks the form.</p>
@@ -240,4 +339,6 @@ One replica at 70% could do more than one billion a day. The question is: do you
 <section class="xtra"><h2>Check yourself</h2>
 <div class="lvl extra">Extra depth</div>
 <details class="qa"><summary><span>Which of these need a full test: a new icon, a new embedding model, another order of the tools, a new version of the JSON parser?</span></summary><div><p>The <button type="button" class="tm" data-n="embedding" data-x="A list of numbers that stands for the meaning of a text. Similar meanings have similar numbers.">embedding</button> model (and a new index) and the order of the tools, because both change the behavior. The parser needs the tests with saved answers. The icon needs none.</p></div></details>
-<details class="qa"><summary><span>In shadow mode, the new version costs 20% more, and the answers are equally good. Release?</span></summary><div><p>Only if there is another reason. First look where the 20% come from. Often it is longer answers, and one sentence in the prompt repairs it.</p></div></details></section>
+<details class="qa"><summary><span>In shadow mode, the new version costs 20% more, and the answers are equally good. Release?</span></summary><div><p>Only if there is another reason. First look where the 20% come from. Often it is longer answers, and one sentence in the prompt repairs it.</p></div></details>
+<details class="qa"><summary><span>Your product has 2,000 answers a day. You want to notice if bad answers rise from 10 to 12%. What do you do?</span></summary><div><p>You would need about 3,800 answers in each group, so four days with half of the users in each. Better: let both versions answer the same 500 saved questions and compare them case by case. This needs far fewer answers, because each question is compared with itself.</p></div></details>
+<details class="qa"><summary><span>The provider announces: &quot;The model will be retired in 60 days.&quot; Write a plan in five lines.</span></summary><div><p>Week 1: old prompt on two candidates, full test. Weeks 2 and 3: read the lost cases, clean the prompt. Week 4: shadow with real questions, compare price and speed. Weeks 5 and 6: 1, 10, 50, 100%. The last two weeks stay free for surprises.</p></div></details></section>

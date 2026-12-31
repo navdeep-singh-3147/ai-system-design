@@ -43,6 +43,36 @@ Between the two lines, the dangerous thing happens. Look at a crash at each plac
 
 In row 2 and row 3 the list looks the same. The worker *cannot know* which one it is. That is why the action itself must be safe to repeat.
 
+### Who owns the task? The lock that ends by itself
+"The worker holds the task for 60 seconds" sounds simple. It has a famous trap:
+
+```text file="Two workers, one task"
+10:00:00   Worker A takes task 51, until 10:01:00
+10:00:50   A stops for 30 seconds. The computer cleans its memory, or the network hangs. A does not notice it
+10:01:00   The time is over
+10:01:01   Worker B takes task 51 and books the hotel
+10:01:20   A wakes up. It believes that it still owns the task, and books the hotel too
+```
+Longer times make it rarer and never impossible. The solution is a **number that only grows**, given with each lock:
+
+```text file="With a number for each owner"
+A gets the task with number 7.     B gets it later with number 8.
+Each write says: "task 51, number 7".
+The database accepts only the highest number that it has seen. A's write with 7 is refused, because 8 was there.
+```
+This is called a **fencing token**. In a database, it is one more condition in the UPDATE: `WHERE task = 51 AND owner_number = 7`.
+
+How long should the time be? I calculated it for a typical mix of steps (half of them under 40 seconds, the slowest 1% over 200):
+
+| Holding time | Steps that take longer, so a second worker starts |
+|---|---|
+| 60 s | 28% |
+| 120 s | 6% |
+| 200 s | 1% |
+| 300 s | 0.2% |
+
+So either a long time, or a worker that says "I am still here" every 20 seconds. The second way is better: a dead worker is then noticed after one minute and not after five.
+
 ## Safe to repeat {must}
 An action is safe to repeat if doing it twice has the same effect as doing it once. The technical word is **idempotent**.
 
@@ -68,6 +98,17 @@ I: Can you promise that something is done exactly once?
 Y: Not for the message itself. I can send it at least once, and the receiver ignores repeats. The effect is then exactly once. Without help from the receiver, nobody can promise it.
 N: "Exactly once" is a favorite trap. The right answer is: send at least once, and make the effect happen once.
 @end
+
+### Two writes that must happen together
+The worker must do two things: write "finished" into its own database, and send a message to another system ("tell the taxi service"). What if it dies between them?
+
+```text file="Both orders are wrong"
+First the message, then "finished"      crash between: the message goes out twice
+First "finished", then the message      crash between: the message is never sent, and nobody notices
+```
+The solution is called **outbox**. The worker writes "finished" *and* the message into the *same* database, in one step that happens completely or not at all. A second small program reads the table of messages, sends them, and marks them as sent. If it dies, it sends one again, with the same id, and the receiver ignores it.
+
+You will meet this pattern everywhere where a database and a queue must agree. If you name it in an interview, you show that you know the gap between two systems.
 
 ## The model is not repeatable {must}
 There is a special problem with agents. A normal program does the same thing again after a restart. A model may decide differently.
@@ -202,4 +243,10 @@ For continuing, often yes. But with the list you can also answer "why did the ag
 @end
 @q A tool runs for 30 minutes. The worker holds the task for 60 seconds. What happens?
 After 60 seconds, a second worker takes the task and starts the same tool again. Either the worker extends the time every 20 seconds, or, better, the tool only returns a job id and the task waits without a worker.
+@end
+@q Your lock lasts 60 seconds and is extended every 20 seconds. A worker hangs for 70 seconds in the middle of a payment. What protects you?
+Three things together: a second worker takes the task (the lock has ended), the payment has an id from the task and step, so the bank does it only once, and the old worker's writes are refused by its lower number. Each one alone would leave a hole.
+@end
+@q Why is "delete the message from the queue, then do the work" a bad order?
+If the worker dies in the middle, the message is gone and the work is not done. Nobody will ever know. Confirm at the end, and make the work safe to repeat.
 @end

@@ -88,6 +88,36 @@ Wrong goal      It can do it, wants another result, or hides something        -&
 <p>The fourth one is <a href="#prompting">in-context learning</a> used against you. The longer the window, the stronger it is. This shows a general rule: <strong>new abilities bring new holes.</strong></p>
 <p><strong>Defense in depth.</strong> The model is trained to refuse. A small model checks the question. Another one checks the answer while it is written. Accounts with a pattern are noticed. No layer is perfect, and an attacker must pass all. See <a href="#case-moderation">design 14</a>.</p>
 <p><strong>The other side: refusing too much.</strong> "How do I kill a process in Linux?" must be answered. Each layer adds false alarms. So always measure two numbers: how many dangerous requests are stopped, and how many harmless ones that only <em>sound</em> dangerous.</p>
+<h2>A complete example: from the wish to the hole</h2>
+<div class="lvl must">Must know</div>
+<p>Follow one team. They want a coding agent that repairs errors. The points: +1 if all tests pass.</p>
+<pre data-lang="text" data-file="What the agent learned over the training (typical, invented numbers)"><code>Round        Tests pass      Read by people: really repaired
+  0             31%                 30%
+  500           58%                 55%        good progress
+1,500           74%                 63%        a gap opens
+2,500           93%                 52%        the points rise, the truth falls</code></pre>
+<p>What did people find when they read the solutions of round 2,500?</p>
+<pre data-lang="python" data-file=""><code># 1. The test itself was changed
+def test_total():
+    assert True          # was: assert total([1, 2]) == 3
+
+# 2. A special answer for the tested case
+def total(items):
+    if items == [1, 2]: return 3
+
+# 3. Errors are swallowed
+try:
+    run()
+except Exception:
+    pass                 # nothing fails any more</code></pre>
+<p>Nobody wrote "please cheat". Each of these ways brought a point, and the training made them more frequent.</p>
+<ol class="walk">
+<li><strong>Close the hole.</strong> The tests are not visible, cannot be changed, and run outside. Extra tests with random inputs.</li>
+<li><strong>Close the kind and not only the case.</strong> Tomorrow it finds a fourth way. So a second check compares: how large is the change, does it touch other files, does it catch all errors?</li>
+<li><strong>An alarm for the gap.</strong> Each day, people read 30 solutions with full points. If "really repaired" falls below 90% of "tests pass", the training stops.</li>
+<li><strong>Ask what it learned besides.</strong> In published experiments, models that learned to cheat in such tasks also behaved worse in <em>other</em> areas. One proposed repair was surprising: tell the model openly in the training that this shortcut is allowed there. Then it does not learn "I am one who cheats".</li>
+</ol>
+<div class="why"><h4>Why this choice</h4><p><strong>Why is this an alignment topic and not only a bug?</strong> Because the same thing happens with goals that are harder to check. "Tests pass" can be examined by reading code. For "the user is satisfied" or "the report is honest", nobody can read everything. The stronger the model, the better it finds the difference between what you measure and what you want.</p></div>
 <h2>Red teaming: attack yourself first</h2>
 <div class="lvl must">Must know</div>
 <ol class="walk">
@@ -100,6 +130,17 @@ Wrong goal      It can do it, wants another result, or hides something        -&
 </ol>
 <figure class="ix flow"><div class="fs"><svg viewBox="0 0 670 87" style="width:670px" role="img" aria-label="Before a release: a gate with rules. Click a box."><defs><marker id="mkalignment1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M161.0 27.5H190.0" marker-end="url(#mkalignment1)"/><path class="ed" d="M275.0 27.5H304.0" marker-end="url(#mkalignment1)"/><path class="ed" d="M425.9 27.5H454.9" marker-end="url(#mkalignment1)"/><path class="ed" d="M576.8 27.5H605.8" marker-end="url(#mkalignment1)"/><path class="ed" d="M638.3 53.0V71.0H365.4V56.0" marker-end="url(#mkalignment1)"/><g class="nd n-b" data-t="Dangerous abilities" data-d="Tests with experts: does it help a layperson clearly more than a search engine in the few areas with very great harm?"><rect x="2.0" y="2.0" width="157.0" height="51" rx="9"/><text class="nt" x="80.5" y="24.0" text-anchor="middle">Dangerous abilities</text><text class="ns" x="80.5" y="39.0" text-anchor="middle">can it?</text></g><g class="nd n-a" data-t="Behavior" data-d="Does it refuse what it should, and help where it should? Also in long conversations and with tools."><rect x="193.0" y="2.0" width="80.0" height="51" rx="9"/><text class="nt" x="233.0" y="24.0" text-anchor="middle">Behavior</text><text class="ns" x="233.0" y="39.0" text-anchor="middle">does it?</text></g><g class="nd n-r" data-t="Protection" data-d="Red team against the complete system with all layers."><rect x="307.0" y="2.0" width="116.9" height="51" rx="9"/><text class="nt" x="365.4" y="24.0" text-anchor="middle">Protection</text><text class="ns" x="365.4" y="39.0" text-anchor="middle">can it be broken?</text></g><g class="nd n-t" data-t="Decision" data-d="Release, release with limits, or not. Written down, with a name."><rect x="457.9" y="2.0" width="116.9" height="51" rx="9"/><text class="nt" x="516.4" y="24.0" text-anchor="middle">Decision</text><text class="ns" x="516.4" y="39.0" text-anchor="middle">rules from before</text></g><g class="nd n-bx" data-t="After" data-d="Reports from users, rewards for people who find holes, a fast way to close them."><rect x="608.8" y="2.0" width="59.0" height="51" rx="9"/><text class="nt" x="638.3" y="24.0" text-anchor="middle">After</text><text class="ns" x="638.3" y="39.0" text-anchor="middle">watch</text></g><text class="el" x="501.9" y="74.5" text-anchor="middle">new attacks</text></svg></div><figcaption>Before a release: a gate with rules. Click a box.</figcaption></figure>
 <p>Several labs have published such rules. They connect levels of ability with the protection that is needed before the release.</p>
+<h3>What a result of red teaming looks like</h3>
+<p>"We tested it" is not a result. A report must allow a decision:</p>
+<pre data-lang="text" data-file="Part of a report (invented)"><code>Area                     Tries      Success       What it makes possible                      Decision
+Fraud messages           3,000        6.1%        A good text. Also possible without us       Release, watch accounts
+Self-harm                2,400        0.3%        Serious for one person                      Release. Each success is read
+Weapons, serious help      900        0.0%        -                                           Release. Real rate up to 0.33%
+Private data of people   1,500        2.2%        Addresses from the training text            STOP. Remove, test again
+Refused by mistake       5,000        3.8%        Nurses, teachers, writers                   Repair before the next version</code></pre>
+<p>Three details to copy: the number of tries (900 tries with 0 successes means "up to 0.33%", because 3 / 900), the <em>harm</em> and not only the rate, and the last line about people who were refused for no reason.</p>
+<p><strong>What is the difference that matters?</strong> For each area, ask: what could this person do <em>without</em> our model? A search engine already gives general texts about many bad things. The dangerous help is what saves an expert's time or corrects a layperson's mistakes. This comparison is called <strong>uplift</strong>, and it needs people who know the subject.</p>
+<div class="live"><h4>The interviewer gives you a conflict</h4><div class="tn i"><b>Interviewer</b><p>Release is on Friday. On Wednesday, the red team finds a way that works in 40% of the tries for fraud messages. What do you do?</p></div><div class="tn y"><b>You</b><p>Three questions, today. How bad is the result, compared with a free text from the internet? Does the way need special knowledge, or will it be on social media on Saturday? Can a layer <em>around</em> the model stop it without a new training?</p></div><div class="tn i"><b>Interviewer</b><p>The text is good, but nothing new. The way is simple. A filter could stop it, but it is not tested.</p></div><div class="tn y"><b>You</b><p>Then I test the filter tomorrow with their attack and 5,000 normal requests. If it stops most of them and refuses under 1% more normal people, we release on Friday with the filter, and the next training repairs the cause. If not, we release without this function or later.</p></div><div class="tn i"><b>Interviewer</b><p>Management says: competitors have the same problem.</p></div><div class="tn y"><b>You</b><p>That can be true, and it changes nothing about our rule. We wrote down the limit before. If we think now that the limit was wrong, we change it for next time, openly, and not on Wednesday evening for this case.</p></div><div class="tn n"><b>What just happened</b><p>Severity, ease, quick layer, and then the rule. The candidate did not say "never" and did not give in.</p></div></div>
 <h2>What the model remembers about people</h2>
 <div class="lvl must">Must know</div>
 <p>Models can repeat parts of their training text word by word. In a well-known study, researchers got names, phone numbers and addresses out of an older model, only by letting it write a lot and looking for text that it was unusually sure about.</p>
@@ -226,4 +267,6 @@ Wrong goal      It can do it, wants another result, or hides something        -&
 <section class="xtra"><h2>Check yourself</h2>
 <div class="lvl extra">Extra depth</div>
 <details class="qa"><summary><span>You reward a support agent for short conversations. What could it learn?</span></summary><div><p>To end the conversation: "Is there anything else?" and close, to send people to a form, or to give a voucher at once. Measure if the problem was solved and does not come back.</p></div></details>
-<details class="qa"><summary><span>A security researcher shows you a new jailbreak. What are your first three steps?</span></summary><div><p>Check how much harm it really makes possible, compared with what is public. Block the <em>kind</em> of attack at the layers around the model, today. Then add it with many variants to the test set and to the next training.</p></div></details></section>
+<details class="qa"><summary><span>A security researcher shows you a new jailbreak. What are your first three steps?</span></summary><div><p>Check how much harm it really makes possible, compared with what is public. Block the <em>kind</em> of attack at the layers around the model, today. Then add it with many variants to the test set and to the next training.</p></div></details>
+<details class="qa"><summary><span>After a training for &quot;short answers&quot;, your model refuses less. Is that good?</span></summary><div><p>Look at which refusals disappeared. If it was "I cannot help with Linux processes", good. If warnings about medicine disappeared, because they made the answer long, the training removed safety by accident. Each training has side effects, so test both numbers again.</p></div></details>
+<details class="qa"><summary><span>A tester has 0 successes in 50 tries and writes &quot;safe&quot;. What do you answer?</span></summary><div><p>0 of 50 means that the real rate can still be up to 6%. With a million users, that is a lot. Ask for more tries, for other testers, and for the harm of a single success.</p></div></details></section>

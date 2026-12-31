@@ -63,6 +63,23 @@ This is the same **contrastive learning** as for [text search](#embedding-traini
 
 **What CLIP does not see well:** relations and order. "A cup on a book" and "a book on a cup" are nearly the same for it, because a caption can usually be matched by the *things* alone. Also counting and small text. A language model that uses these eyes inherits their weakness.
 
+### One question about one picture, step by step
+```text file="'What is the total on this bill?' Photo of 1,240 x 1,754 pixels"
+1  Prepare      1,240 x 1,754 -> 1,232 x 1,736, so that it fits to squares of 28            a tiny change
+2  Cut          88 x 124 squares of 14 pixels                                               10,912 squares
+3  Eyes (ViT)   each square looks at the others. Square 9,800 now says: "digit 4, in a row with 'Total'"
+4  Join         4 squares become 1                                                          2,728 tokens
+5  Translate    1,152 numbers -> 4,096 numbers for each token
+6  Row          [2,728 picture tokens] + "What is the total on this bill?"
+7  Write        "The total" looks at the tokens near "Total" ... "1,284"
+```
+Now compare with the same bill made small to 448 × 630: 16 × 22.5 → about 350 tokens. It costs an eighth. A digit that was 24 pixels high is now 9 pixels: smaller than one square. Step 3 sees a grey spot. Step 7 still writes a number, because "The total is" wants a number.
+
+**A rule for practice:** letters should be at least 12 to 16 pixels high *when the model sees them*. Measure this in your own pictures. It is one line of code, and it explains most reading errors.
+
+### How does the model know where a square is?
+The squares stand in one long row, so "above" and "below" are lost. Therefore each square gets its position in two directions: row and column. Newer models use the rotation from [Positions](#positions), with one part of the clocks for the row and one for the column, and for videos a third part for the time. Without this, a table would be a bag of numbers.
+
 ## How the two parts are joined {must}
 @steps
 1. Take a finished vision model and a finished language model.
@@ -101,6 +118,38 @@ Y: Then I use the large model as a teacher: it judges 20,000 pictures and descri
 I: What is your largest worry?
 Y: Damage is rare, perhaps 1%. So I need a test set with enough damaged parcels, and I look at how many I miss and not at accuracy. A model that always says "good" has 99%.
 N: The large model as a teacher and for the difficult cases, the small one for the mass. This pattern fits many questions.
+@end
+
+## Build it as a product: reading 50,000 bills a day {must}
+The model is one box of eight. The others decide if you can trust the result:
+
+@steps
+1. **Check the photo.** Sharp? Complete? A small program measures blur and finds the four corners. Bad photo: ask for a new one *now*, while the customer still has the bill.
+2. **Turn and cut.** Straighten the bill, remove the table behind it.
+3. **Choose the size** by the height of the letters and not by a fixed number.
+4. **Read.** The model returns fields with the *place* of each one: `{"total": 1284, "box": [410, 1502, 520, 1530]}`.
+5. **Check by calculation.** Do the lines add up to the total? Is the tax 5, 12, 18 or 28%? Is the date in the past?
+6. **Read again** if a check fails: only the cut-out part, in full size.
+7. **Two readers for money.** A classic OCR program and the model. If both say 1,284, it is right in nearly all cases.
+8. **A person** gets what is left, with the picture part already on the screen.
+@end
+
+```text file="What each step brings (example, 1,000 bills, total amount)"
+Only the model                               94.1% right        59 wrong, and nobody knows which
++ better photos and size                     96.8%
++ calculation check, read again              98.4%
++ second reader, disagreement to a person    99.7%               3 wrong, 41 bills seen by a person
+```
+The last line is not only better. The important change is that the system **knows where it is unsure**. 94% without this knowledge means that a person must check all 1,000.
+
+@live The interviewer pushes on trust
+I: Why do you need the place of each field?
+Y: For three reasons. A person can check in one second, because the screen shows the part. I can cut it out and read it again in full size. And it finds invented values: if the model says "date: 12 March" and the box shows an empty area, it made it up.
+I: Models are not exact with boxes.
+Y: Right, they are often some pixels off. So I make the box larger before I cut. And in the test I measure how often the right text is inside.
+I: The bill is in Tamil, written by hand.
+Y: Then I expect much worse results and measure this group alone. If it is 70%, these bills go to people from the start, and the model only prepares the form. I would not hide this in an average of 97%.
+N: The place as a tool for people, for a second look and against invention. And honesty about a weak group.
 @end
 
 ## Pictures and invented things {extra}
@@ -163,4 +212,10 @@ It understands dog, man and bite. Who bites whom is mostly lost.
 @end
 @q You want to find a photo with "my son with the blue bicycle". Which part of this page do you use?
 CLIP-like vectors for "child with a blue bicycle". "My son" is not in the picture. For that, you need names that the user has given to faces, which is a question of privacy too.
+@end
+@q A photo has 3,000 x 4,000 pixels, and the service makes the longer side 1,568 pixels. The letters were 30 pixels high. Can the model read them?
+The factor is 1,568 / 4,000 = 0.39. The letters are now 12 pixels high: just at the border. Cut the photo into parts before you send it, then each part keeps its full size.
+@end
+@q In a test, your model finds 98 of 100 damaged parcels, and it also calls 300 of 9,900 good ones damaged. Is it good?
+It finds 98%. But of 398 alarms, only 98 are right: 25%. If a person looks at each alarm for ten seconds, that is about an hour a day, and it can be fine. If the parcel is stopped automatically, it is not.
 @end

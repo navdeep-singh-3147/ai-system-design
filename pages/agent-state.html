@@ -54,6 +54,46 @@
 </tbody>
 </table>
 <p>In row 2 and row 3 the list looks the same. The worker <em>cannot know</em> which one it is. That is why the action itself must be safe to repeat.</p>
+<h3>Who owns the task? The lock that ends by itself</h3>
+<p>"The worker holds the task for 60 seconds" sounds simple. It has a famous trap:</p>
+<pre data-lang="text" data-file="Two workers, one task"><code>10:00:00   Worker A takes task 51, until 10:01:00
+10:00:50   A stops for 30 seconds. The computer cleans its memory, or the network hangs. A does not notice it
+10:01:00   The time is over
+10:01:01   Worker B takes task 51 and books the hotel
+10:01:20   A wakes up. It believes that it still owns the task, and books the hotel too</code></pre>
+<p>Longer times make it rarer and never impossible. The solution is a <strong>number that only grows</strong>, given with each lock:</p>
+<pre data-lang="text" data-file="With a number for each owner"><code>A gets the task with number 7.     B gets it later with number 8.
+Each write says: "task 51, number 7".
+The database accepts only the highest number that it has seen. A's write with 7 is refused, because 8 was there.</code></pre>
+<p>This is called a <strong><button type="button" class="tm" data-n="fencing token" data-x="A rising number that is sent with each write. The storage rejects writes with an older number.">fencing token</button></strong>. In a database, it is one more condition in the UPDATE: <code>WHERE task = 51 AND owner_number = 7</code>.</p>
+<p>How long should the time be? I calculated it for a typical mix of steps (half of them under 40 seconds, the slowest 1% over 200):</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Holding time</th>
+<th>Steps that take longer, so a second worker starts</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>60 s</td>
+<td>28%</td>
+</tr>
+<tr>
+<td>120 s</td>
+<td>6%</td>
+</tr>
+<tr>
+<td>200 s</td>
+<td>1%</td>
+</tr>
+<tr>
+<td>300 s</td>
+<td>0.2%</td>
+</tr>
+</tbody>
+</table>
+<p>So either a long time, or a worker that says "I am still here" every 20 seconds. The second way is better: a dead worker is then noticed after one minute and not after five.</p>
 <h2>Safe to repeat</h2>
 <div class="lvl must">Must know</div>
 <p>An action is safe to repeat if doing it twice has the same effect as doing it once. The technical word is <strong><button type="button" class="tm" data-n="idempotent" data-x="Doing it twice has the same effect as doing it once.">idempotent</button></strong>.</p>
@@ -96,6 +136,12 @@
 <pre data-lang="text" data-file="The id comes from the task, not from chance"><code>Wrong    id = random number               after a crash, the new worker creates a new one: two payments
 Right    id = task 51, step 4             after a crash, it is the same: one payment</code></pre>
 <div class="live"><h4>The interviewer pushes on the id</h4><div class="tn i"><b>Interviewer</b><p>The hotel system is old and knows no ids. Now what?</p></div><div class="tn y"><b>You</b><p>Then I look before I act. After a crash with "planned", the worker first asks: "Is there a booking for Priya, 12 to 14 January, made in the last ten minutes?" If yes, it takes that one. If no, it books.</p></div><div class="tn i"><b>Interviewer</b><p>And if the hotel system needs two minutes until a booking is visible?</p></div><div class="tn y"><b>You</b><p>Then I wait these two minutes after a crash, before I look. It happens rarely, so the time does not matter. And if I am still not sure, a person decides. An unclear payment must never be decided by chance.</p></div><div class="tn i"><b>Interviewer</b><p>Can you promise that something is done exactly once?</p></div><div class="tn y"><b>You</b><p>Not for the message itself. I can send it at least once, and the receiver ignores repeats. The effect is then exactly once. Without help from the receiver, nobody can promise it.</p></div><div class="tn n"><b>What just happened</b><p>"Exactly once" is a favorite trap. The right answer is: send at least once, and make the effect happen once.</p></div></div>
+<h3>Two writes that must happen together</h3>
+<p>The worker must do two things: write "finished" into its own database, and send a message to another system ("tell the taxi service"). What if it dies between them?</p>
+<pre data-lang="text" data-file="Both orders are wrong"><code>First the message, then "finished"      crash between: the message goes out twice
+First "finished", then the message      crash between: the message is never sent, and nobody notices</code></pre>
+<p>The solution is called <strong>outbox</strong>. The worker writes "finished" <em>and</em> the message into the <em>same</em> database, in one step that happens completely or not at all. A second small program reads the table of messages, sends them, and marks them as sent. If it dies, it sends one again, with the same id, and the receiver ignores it.</p>
+<p>You will meet this pattern everywhere where a database and a queue must agree. If you name it in an interview, you show that you know the gap between two systems.</p>
 <h2>The model is not repeatable</h2>
 <div class="lvl must">Must know</div>
 <p>There is a special problem with agents. A normal program does the same thing again after a restart. A model may decide differently.</p>
@@ -309,4 +355,6 @@ After the restart, the worker does not ask the model again. It continues with th
 <section class="xtra"><h2>Check yourself</h2>
 <div class="lvl extra">Extra depth</div>
 <details class="qa"><summary><span>Is it enough to store only the last state, and not the whole list?</span></summary><div><p>For continuing, often yes. But with the list you can also answer "why did the agent do this?", repeat a run for a test, and find the step where it went wrong. The list costs little, so keep it.</p></div></details>
-<details class="qa"><summary><span>A tool runs for 30 minutes. The worker holds the task for 60 seconds. What happens?</span></summary><div><p>After 60 seconds, a second worker takes the task and starts the same tool again. Either the worker extends the time every 20 seconds, or, better, the tool only returns a job id and the task waits without a worker.</p></div></details></section>
+<details class="qa"><summary><span>A tool runs for 30 minutes. The worker holds the task for 60 seconds. What happens?</span></summary><div><p>After 60 seconds, a second worker takes the task and starts the same tool again. Either the worker extends the time every 20 seconds, or, better, the tool only returns a job id and the task waits without a worker.</p></div></details>
+<details class="qa"><summary><span>Your lock lasts 60 seconds and is extended every 20 seconds. A worker hangs for 70 seconds in the middle of a payment. What protects you?</span></summary><div><p>Three things together: a second worker takes the task (the lock has ended), the payment has an id from the task and step, so the bank does it only once, and the old worker's writes are refused by its lower number. Each one alone would leave a hole.</p></div></details>
+<details class="qa"><summary><span>Why is &quot;delete the message from the queue, then do the work&quot; a bad order?</span></summary><div><p>If the worker dies in the middle, the message is gone and the work is not done. Nobody will ever know. Confirm at the end, and make the work safe to repeat.</p></div></details></section>

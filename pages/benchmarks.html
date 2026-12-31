@@ -130,6 +130,24 @@ Answer B     "The refund is not possible within 7 days."               all 7 wor
 </table>
 <p>New tests appear all the time, because the old ones become too easy. So learn how to <em>judge a test</em>, and not all names.</p>
 <div class="live"><h4>The interviewer asks you to read a table</h4><div class="tn i"><b>Interviewer</b><p>Model B has 91.2 on a test with 500 questions, ours has 89.8. Is B better?</p></div><div class="tn y"><b>You</b><p>1.4 points of 500 questions are 7 questions. With 500 questions, the uncertainty for one model is about 2.5 points in each direction. So this difference can easily be chance. I would look at the questions one by one: B wins 20 and loses 13 is not a clear result.</p></div><div class="tn i"><b>Interviewer</b><p>And with 14,000 questions?</p></div><div class="tn y"><b>You</b><p>Then the uncertainty is about half a point, and 1.4 is probably real. But the next question is: real for <em>what</em>? If the test is about university subjects and we answer support questions, it says little.</p></div><div class="tn i"><b>Interviewer</b><p>What would you do?</p></div><div class="tn y"><b>You</b><p>I take 200 of our own real questions and compare both models with their best prompts, by case. In one day I know more than from all public tables.</p></div><div class="tn n"><b>What just happened</b><p>First chance, then relevance, then the own test. This order fits every benchmark question.</p></div></div>
+<h3>How to calculate if a difference is real</h3>
+<p>You need two small tools. Both fit on a napkin.</p>
+<p><strong>Tool 1: the uncertainty of one score.</strong> Roughly ± 2 × √(p × (1 − p) / n).</p>
+<pre data-lang="text" data-file="How exact is a score? (calculated)"><code>Questions        Score        Real value is probably between
+   50             90%              82 and 98%
+  200             80%              74.5 and 85.5%
+  500             90%              87.4 and 92.6%
+1,000             80%              77.5 and 82.5%
+5,000             90%              89.2 and 90.8%</code></pre>
+<p><strong>Tool 2: compare question by question.</strong> Look only at the questions where the two models differ. If both are equally good, wins and losses are like throwing a coin.</p>
+<pre data-lang="text" data-file="Could it be chance? (calculated)"><code>B wins    B loses       Chance that a coin does this or more       My reading
+  14          8                    29%                             nothing proven
+  20         13                    30%                             nothing proven
+  30         14                     2%                             probably real
+  12          1                     0.3%                           real
+  20          2                     0.01%                          real</code></pre>
+<p>Look at lines 2 and 4. In line 2, the models differ in 33 questions, and the result means nothing, because so many go in both directions. In line 4, they differ in only 13, and it is clear. A change that repairs 12 and breaks 1 is a good change, even if the total rises only from 80 to 85.5 in 200 questions.</p>
+<p><strong>A third trap: many comparisons.</strong> If you test 20 prompts that are all equally good, one of them will look "better with 95% certainty" by luck. So choose with one set and confirm with another.</p>
 <h2>Elo: a score from comparisons</h2>
 <div class="lvl must">Must know</div>
 <p>In an arena, people see two answers from unknown models and choose. From many such games, each model gets a score, as in chess.</p>
@@ -153,6 +171,22 @@ One try, long thinking            78%
 64 tries, vote                    82%      &lt;- this one is in the headline
 Cost of this result               64 times more for each question</code></pre>
 <div class="live"><h4>The interviewer pushes on contamination</h4><div class="tn i"><b>Interviewer</b><p>How do you find out if your model has seen the test?</p></div><div class="tn y"><b>You</b><p>Three checks. First, I search for long word groups of the questions in the training data, if I have it. Second, I change things that do not matter: other names, other numbers, another order of the choices. If the result falls a lot, it has remembered and not solved. Third, I give the first half of a question and see if the model completes it word by word.</p></div><div class="tn i"><b>Interviewer</b><p>The model is from another company. You do not have its data.</p></div><div class="tn y"><b>You</b><p>Then I use the second and third check, and questions that were written after its training. Also our own questions, which were never on the internet.</p></div><div class="tn n"><b>What just happened</b><p>Three methods, each with what it needs. "We check for contamination" alone would not have been enough.</p></div></div>
+<h3>Read a real-looking table together</h3>
+<pre data-lang="text" data-file="From an announcement (invented)"><code>                       Our new model      Model X      Model Y
+MMLU                        92.1             91.4         90.8
+GPQA (hardest set)          81.3 *           78.9         79.2
+SWE-bench                   71.0 **          68.4         63.1
+Arena                       1,462            1,455        1,449
+*  with 32 tries and vote       ** with our own harness, best of 3</code></pre>
+<p>Go line by line, as in an interview:</p>
+<ol class="walk">
+<li><strong>MMLU:</strong> 14,000 questions, so ± 0.5 points. 92.1 against 91.4 is just real. But over 90%, a part of the remaining mistakes are wrong questions. It says: all three know school and university facts.</li>
+<li><strong>GPQA, hardest set:</strong> 198 questions, so ± 5.5 points. 81.3 against 78.9 are 5 questions. And one model had 32 tries, the others perhaps one. This line says nothing.</li>
+<li><strong>SWE-bench:</strong> another harness and three tries. A part of the 2.6 points comes from the program around the model and not from the model.</li>
+<li><strong>Arena:</strong> 7 points of Elo are 51 to 49. Nobody can feel this.</li>
+<li><strong>What is missing?</strong> Price, speed, language, and the date of the tests.</li>
+</ol>
+<p>So the honest summary of this table: "All three are in the same class. Test them on our own cases." That takes 60 seconds, and it impresses more than knowing the numbers by heart.</p>
 <h2>Test agents: once is not enough</h2>
 <div class="lvl must">Must know</div>
 <p>An agent that solves a task in 80% of the tries sounds good. But a company needs: <em>each</em> of eight customers with the same problem gets help.</p>
@@ -160,6 +194,22 @@ Cost of this result               64 times more for each question</code></pre>
 Works in 4 of 4              0.8^4 = 41%
 Works in 8 of 8              0.8^8 = 17%        if the tries are independent</code></pre>
 <p>So ask for two numbers: how often does it work, and how often does it work <em>every time</em>. For more on tests for agents, see <a href="#evaluation">Evaluation</a>.</p>
+<h2>How SWE-bench works, and what an agent score contains</h2>
+<div class="lvl must">Must know</div>
+<p>Agent tests are the ones people quote most today, so know one of them in detail.</p>
+<ol class="walk">
+<li><strong>Take a real project</strong> on GitHub and a real problem that people solved there. Go back to the version <em>before</em> the repair.</li>
+<li><strong>The agent gets the text of the problem</strong> and the complete code. It may search, change files and run programs.</li>
+<li><strong>Hidden tests decide.</strong> They come from the real repair. Some tests must change from red to green, and others must stay green.</li>
+<li><strong>Points: solved or not.</strong> No half points.</li>
+</ol>
+<pre data-lang="text" data-file="Why two teams get different results with the same model (example)"><code>Model with a simple loop: read, edit, run                    52%
++ a good search in the code                                  58%
++ tests are run by itself after each change                  63%
++ 3 tries, choose the one that passes its own tests          69%</code></pre>
+<p>So "model A has 69%" is a sentence about a <em>system</em>. If you compare models, use the same harness for all. If you compare products, use the complete products.</p>
+<p><strong>Its weaknesses:</strong> the projects are public, so the model may have seen the repair in training. Some hidden tests demand a detail that does not stand in the problem. And a green test does not say if the code is good. That is why a checked subset exists, and why newer tests take problems from <em>after</em> the training date.</p>
+<div class="live"><h4>The interviewer asks you to build a small benchmark</h4><div class="tn i"><b>Interviewer</b><p>Build a test for our customer support agent. You have one week.</p></div><div class="tn y"><b>You</b><p>60 real cases from last month: 30 normal, 20 difficult, 10 where the right answer is "no" or "ask a person". For each, I write the final state: which order is changed, which must not be touched. A copy of our systems with fixed data, so that each run begins the same. A second model plays the customer.</p></div><div class="tn i"><b>Interviewer</b><p>Why only 60?</p></div><div class="tn y"><b>You</b><p>Because each case must be right, and I run each one five times. 300 conversations tell me more than 300 half-checked cases with one run each. And 60 I can read.</p></div><div class="tn i"><b>Interviewer</b><p>How do you know that the simulated customer is realistic?</p></div><div class="tn y"><b>You</b><p>I read 20 conversations. Typical mistakes: it is too polite, it says everything in the first message, and it gives up its goal too early. I write this into its instructions: "You are in a hurry. Do not tell your order number until you are asked."</p></div><div class="tn n"><b>What just happened</b><p>Small, checked, repeated, and the simulated customer is tested as well.</p></div></div>
 <h2>What goes wrong in production</h2>
 <div class="lvl must">Must know</div>
 <div class="story"><h4>An invented incident: the switch that everybody wanted</h4><p>A team changes its model, because the new one is 6 points better in a well-known coding test. In the first week, their assistant for SQL gets more complaints. The new model writes excellent Python, but it uses functions that their old database does not have. The public test has no SQL.</p></div>
@@ -250,4 +300,6 @@ Works in 8 of 8              0.8^8 = 17%        if the tries are independent</co
 <section class="xtra"><h2>Check yourself</h2>
 <div class="lvl extra">Extra depth</div>
 <details class="qa"><summary><span>An agent works in 95% of the tries. How often does it work ten times in a row?</span></summary><div><p>0.95 to the power of 10 = 60%. This is why 95% is not enough for a daily process.</p></div></details>
-<details class="qa"><summary><span>You must choose between three models by Friday. What is your plan?</span></summary><div><p>Monday: 100 real cases with clear results. Tuesday: a good prompt for each model, half a day each. Wednesday: run three times, compare by case. Thursday: read 30 lost cases of each, add price and speed. Friday: decide, with one page of reasons.</p></div></details></section>
+<details class="qa"><summary><span>You must choose between three models by Friday. What is your plan?</span></summary><div><p>Monday: 100 real cases with clear results. Tuesday: a good prompt for each model, half a day each. Wednesday: run three times, compare by case. Thursday: read 30 lost cases of each, add price and speed. Friday: decide, with one page of reasons.</p></div></details>
+<details class="qa"><summary><span>You compare 12 prompts on 200 questions. The best one has 84%, the present one 80%. Release?</span></summary><div><p>Not yet. With 12 tries, the best one is partly lucky. Take these two and compare them on 300 <em>new</em> questions. Expect that the gain becomes smaller, perhaps 2 points.</p></div></details>
+<details class="qa"><summary><span>On a public test, a model has 88%. With other names and numbers in the same questions, it has 71%. What does it mean for your use?</span></summary><div><p>A part of the 88% was memory. For your work, 71% is the more honest number, because your questions are new to the model.</p></div></details></section>

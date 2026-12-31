@@ -81,6 +81,29 @@ Y: The user's own words. They are short and they are the rules. I copy them as t
 N: Three forces that work against each other: attention, cache and lost details. The candidate balanced them and named the one thing that must stay.
 @end
 
+### The budget of a step, planned
+Do not wait until the context is full. Give each part a budget before you start, like money:
+
+```text file="A plan for 60,000 tokens per step"
+Instructions and tools          4,000      fixed, cached
+Rules of the user                 500      fixed, word for word
+Plan and open points              500      new in each step, at the end
+Last 5 steps, complete         20,000      5 x 4,000
+Older steps, one line each      3,000      40 x 75
+Room for the next result       10,000
+Room for thinking and answer    8,000
+Reserve                        14,000
+```
+Two rules make it work. Each tool result has a maximum (here 4,000), and the rest goes into a file. And when "last 5 steps" move on, the oldest one is turned into one line *by the program*: name of the tool, important result, file name.
+
+**When does it pay to clean up?** Each change in the middle of the text breaks the [prompt cache](#prompt-caching) from this place on. So do not remove a little in each step. Calculate:
+
+```text file="Clean up in each step, or every 10 steps? (60,000 tokens, cached reading costs 10%)"
+In each step       the cache breaks each time:   60,000 x 100%                         = 60,000 per step
+Every 10 steps     9 steps: 60,000 x 10% + 3,000 new;  1 step: 60,000 x 100%           = 14,100 per step
+```
+Four times cheaper, with the same quality. So: rarely, and then a lot at once.
+
 ## Put the important things where the model looks {must}
 Models pay most attention to the beginning and the end. So a rule from step 3 should not only stand at step 3.
 
@@ -102,6 +125,27 @@ Sometimes an assistant should know something from earlier conversations. There a
 | Facts about the user | "Vegetarian", "answers in Hindi" | A short list, one page | Always in the context |
 | Things that happened | "In March we moved the server" | Many short notes | Search, see [Embeddings](#vector-search) |
 | How something is done | "Release: first staging, then ask Ravi" | A file for each task | By the name of the task |
+
+### A store for memories, in detail
+| Field | Example | Why it is needed |
+|---|---|---|
+| What | "Lives in Bangalore" | - |
+| About | user / home city | To find what it *replaces* |
+| Since | 2026-11-03 | Newer wins |
+| From | Message of the user, 3 November | To prove it, and to delete it later |
+| Until | - , or "31 March" for "I am on a project in Delhi until March" | Things that end by themselves |
+| How sure | said / concluded | "Said" always wins against "concluded" |
+
+```text file="What happens with a new sentence: 'We moved to Bangalore last week'"
+1  A small model takes out facts                   home city = Bangalore, since about 27 October
+2  Search for the same kind                        home city = Pune, since 2024
+3  Decide: new / the same / replaces / contradicts     -> replaces
+4  The old entry gets an end date. It is not deleted: "Where did I live before?" stays possible
+5  Entries that came from it are checked           "nearest office: Pune" -> to be asked again
+```
+Step 5 is almost always missing. One changed fact makes others wrong: the office, the time to work, the favorite restaurant.
+
+**How is it read?** Not all of it. The short list (name, language, diet, city) is always there. The rest is searched with the question, and only entries above a limit are used. The most frequent complaint about memory is not "it forgot something". It is "why does it talk about my cat when I ask about taxes?"
 
 ### When to write something down
 Not after every sentence. A good rule: write down what will still be true and useful in a month.
@@ -198,4 +242,10 @@ Not all in one context. Read them one by one or in groups, write a short note fo
 @end
 @q How do you know when a summary is good?
 Give the summary to a fresh model and let it continue the task. If it asks for something that was already known, or repeats a mistake, that point was missing. Do this with 50 stored tasks before you change the summary prompt.
+@end
+@q A tool returns 30,000 tokens, and your maximum is 4,000. What exactly does the model get?
+The most important part (first rows, errors, a summary by code), the total ("412 rows, 40 shown"), the name of the file with everything, and how to get more: "Use filter= or page=". Never cut silently. Otherwise the model believes that 40 rows are all.
+@end
+@q A user says: "Forget that I am vegetarian." Two weeks later, the assistant suggests vegetarian food. How can that be?
+The sentence was deleted, but a conclusion from it stayed: "likes restaurant X", or a summary of an old conversation. Each entry needs its origin, so that everything that came from it can be deleted too.
 @end

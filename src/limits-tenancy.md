@@ -82,6 +82,27 @@ Y: Each gateway continues with its own small limit: the customer's limit divided
 N: Exact, fast, and safe in a failure. The candidate said which one they give up, how much, and why it does not hurt.
 @end
 
+### Measured: fixed minutes against a bucket
+The story below tells of a peak at the start of each minute. I calculated it with 900 customers who all want more than they may have (600 requests a minute each):
+
+```text file="Requests per second that reach the service (calculated)"
+                          Second 0      Second 1 ... 5      Second 6 ... 59      Second 60
+Fixed minutes              90,000          90,000                  0               90,000       again
+Bucket, size 100           90,000           9,000              9,000                9,000
+```
+Both rules allow the same number in the long run. With fixed minutes, the service must be built for 90,000 in a second and does nothing for the other 54. With a bucket, only the very first second is high, because all buckets were full. So the *size* of the bucket is a decision about your peak: size × customers is the worst second that you allow.
+
+### A limit in two lines, safe with 20 gateways
+```lua file="Runs inside Redis as ONE step, so nobody can come between"
+local b = redis.call('HMGET', KEYS[1], 'tokens', 'time')
+local now, need, rate, size = tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3]), tonumber(ARGV[4])
+local tokens = math.min(size, (tonumber(b[1]) or size) + (now - (tonumber(b[2]) or now)) * rate)
+if tokens < need then return {0, math.ceil((need - tokens) / rate)} end     -- refused + seconds to wait
+redis.call('HSET', KEYS[1], 'tokens', tokens - need, 'time', now)
+return {1, 0}
+```
+The trick is in the third line: nobody fills the buckets in the background. When a request comes, we calculate how much *would have* flowed in since the last time. So a customer who sends nothing costs nothing, also with a million customers. And if "read" and "write" were two separate steps, two gateways could both read "100 left" and both take 100.
+
 ## Fair, when many wait {must}
 At 19:30, more arrives than the GPUs can do. Everybody is inside their limit. Who is first?
 
@@ -112,6 +133,21 @@ I: Most customers use only 5% of their limit. So you sold much more than you hav
 Y: Yes, on purpose. If I only sold what I have, most GPUs would do nothing. I look at the real use at the peak, and keep a reserve. And if all want everything at once, there is a clear order of who waits. That order is in the contract.
 N: Selling more than you have is normal, for airlines and for clouds. It is only honest if the rule for the bad day is known.
 @end
+
+### Fair queue, by hand
+Three customers wait. B paid for double. Each counter shows the tokens that they got, divided by their weight:
+
+```text file="Who is next? Always the smallest counter"
+                     A (weight 1)     B (weight 2)     C (weight 1)      next
+Start                   0                0                0              A   gets 4,000
+                    4,000                0                0              B   gets 6,000 -> 6,000 / 2 = 3,000
+                    4,000            3,000                0              C   gets 9,000
+                    4,000            3,000            9,000              B   gets 6,000 -> 6,000
+                    4,000            6,000            9,000              A   ...
+```
+C had one large request and now waits until the others have caught up. Nobody had to define "large". The counter does it.
+
+**The trap:** customer D was away for a week and has counter 0. All others have 50 million. D would now be first for hours. So a customer who comes back starts at the *smallest counter of those who are active* and not at zero.
 
 ## Keeping customers apart {must}
 | What | Shared | Separate |
@@ -154,6 +190,26 @@ edge: a>b, b>c, c>d
 Two details that show experience. The entry stores **which price list** was valid, because prices change. And every night, a second program compares the bill with another source: the tokens that the engines counted in total. If they differ by more than 0.1%, somebody looks at it.
 
 **A spending limit protects customers from themselves.** A program with a mistake can use a monthly budget in one night. So customers can set a limit in money, with an email at 80%.
+
+### When one customer needs their own world
+| Level | What is separate | Price | For whom |
+|---|---|---|---|
+| **Shared** | Nothing but the id on each row | Lowest | Most customers |
+| **Own data** | Own database and own key, shared GPUs | Medium | Banks, health |
+| **Own replicas** | Own GPUs in our cloud | High, paid also when idle | Constant high load, promises about speed |
+| **Own installation** | Everything, in their cloud | Highest. Updates are hard | Authorities |
+
+Keep *one* code for all four, and let settings decide. As soon as the third installation has its own code, you maintain three products.
+
+@live The interviewer asks about abuse
+I: Free accounts: somebody opens 2,000 of them and uses them together.
+Y: Then a limit for each account does not help. I look for things that are hard to copy: the phone number, the payment card, the network. And for behavior: 2,000 accounts that send the same kind of prompt at the same rhythm.
+I: You block by network. Now a university with 10,000 students is locked out.
+Y: So not one signal alone. And not block, but slow down: small limits for new accounts, more after some days of normal use or after a card. Real students hardly notice it. For the abuser, it is not worth it any more.
+I: How much abuse is acceptable?
+Y: It is a cost and not a sin. If the free offer costs $5,000 a day and abuse is 3% of it, I leave it. At 40%, I act.
+N: Several weak signals, slow down before blocking, and a number for "enough".
+@end
 
 ## What goes wrong in production {must}
 @story An invented incident: the top of the minute
@@ -207,4 +263,10 @@ Which limit it was: tokens, requests at the same time, team or company. Then the
 @end
 @q How do you change the price without trouble?
 Each entry stores the price list that was valid. The new list begins at a fixed time, for example midnight UTC on the first of the month. A long answer that runs over midnight counts with the price of its start.
+@end
+@q A customer has a bucket with 100,000 tokens and 10,000 per second. They send a request for 150,000 tokens. What happens?
+It can never fit, also not after an hour, because the bucket holds only 100,000. The answer must not be "try again in 5 seconds". Say it clearly: "This request is larger than your limit for a single request." This is a frequent mistake in real APIs.
+@end
+@q Two gateways read the counter: "100 left". Both accept a request for 100. What was wrong, and what does it cost?
+Reading and taking were two steps. Now 200 were given out. For a limit it is only 100 too many. For *money* (a spending limit), it can be a real loss. Make it one step in the store.
 @end

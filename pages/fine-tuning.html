@@ -135,6 +135,55 @@ Together                                     16 bytes           128 GB        fo
 3                 0.51                          1.06
 4                 0.24                          1.31      it learns the examples by heart</code></pre>
 <p>Always keep some examples outside the training. When the second column rises, stop.</p>
+<h3>What really happens in one step</h3>
+<pre data-lang="text" data-file="One example, seen from inside"><code>Tokens         &lt;system&gt; You are ... &lt;user&gt; order came broken &lt;assistant&gt; I am sorry about that . Please send a photo ...
+Counts?           no   no  no         no    no    no             yes yes yes ...
+Chance now                                                        0.31 0.88 0.95 0.40 0.77 ...        for the RIGHT next token
+Loss = average of -ln(chance), only where "yes"                  1.17 0.13 0.05 0.92 0.26 ...   -&gt; 0.51</code></pre>
+<p>The part with "no" is called the <strong>mask</strong>. Two of the most frequent mistakes in fine-tuning are here:</p>
+<ul>
+<li><strong>The mask is wrong.</strong> The customer's text is learned too. Later, the model answers with questions, or continues as the customer.</li>
+<li><strong>The end mark is missing.</strong> If the mark for "I am finished" is not among the "yes" tokens, the model never learns to stop. It writes until the limit.</li>
+</ul>
+<p>So before each training, print <em>one</em> example with its mask, token by token, and look at it. It takes two minutes and saves days.</p>
+<h3>Where do 1,000 good examples come from?</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Source</th>
+<th>Work</th>
+<th>Quality</th>
+<th>Careful</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Real chats that ended well</td>
+<td>Sorting, removing names</td>
+<td>Real questions, mixed answers</td>
+<td>Let an expert rewrite the answers</td>
+</tr>
+<tr>
+<td>Experts write them</td>
+<td>10 to 15 minutes each</td>
+<td>Best</td>
+<td>Expensive. Experts write longer than users want</td>
+</tr>
+<tr>
+<td>A strong model writes, people check</td>
+<td>1 to 2 minutes each</td>
+<td>Good</td>
+<td>License of the model, and its style is copied</td>
+</tr>
+<tr>
+<td>Mistakes of the present model, corrected</td>
+<td>3 minutes each</td>
+<td><strong>Teaches most</strong></td>
+<td>Needs a list of mistakes</td>
+</tr>
+</tbody>
+</table>
+<p>A good mix for a start: 300 corrected mistakes, 500 checked model answers, 200 real ones that were rewritten. And write down for each example where it came from, so that you can remove a bad source later.</p>
 <h2>Way 2: learn from comparisons</h2>
 <div class="lvl must">Must know</div>
 <p>For some things, nobody can write the perfect answer. But everybody can say which of two answers is better. This is called learning from <strong>preferences</strong>.</p>
@@ -168,6 +217,13 @@ Together                                     16 bytes           128 GB        fo
 </tbody>
 </table>
 <p><strong>Choice for most teams:</strong> first examples, then DPO. The second way is for teams that train large models all the time.</p>
+<h3>Build the pairs so that they teach the right thing</h3>
+<p>A pair has <em>all</em> differences in it, and the model learns all of them:</p>
+<pre data-lang="text" data-file="What does this pair teach?"><code>better   "Your refund of 540 rupees was sent today. It arrives in 5 to 7 days. Is there anything else I can help with?"
+worse    "refund sent"
+You wanted:   friendly and complete
+It learns:    longer is better, end with a question, numbers are good, start with a capital letter ...</code></pre>
+<p>So make pairs that differ in <em>one</em> thing, and balance the rest. A simple test: calculate how often the longer answer is the better one. If it is 80%, your model will learn to write long. Bring it to 50 to 60% by leaving out some pairs. Do the same for "contains a list" and "ends with a question".</p>
 <h3>The model tricks the judge</h3>
 <p>If the judge likes long and polite answers, the model learns to write long and polite answers, not good ones. The points rise, and the quality falls. This is called <strong><button type="button" class="tm" data-n="reward hacking" data-x="The model learns to get points from the judge without really getting better.">reward hacking</button></strong>. It always happens if you train long enough.</p>
 <pre data-lang="text" data-file="During training"><code>Step      Points from the judge      People say "better than before"
@@ -200,6 +256,45 @@ Send the new weights, 140 GB, to 16 replicas                                    
 "The answer must be in the box"    -&gt;  it writes three answers into the box</code></pre>
 <p>So the checker runs outside the box where the model works, the tests are not visible, and people read 50 tries of each round. If the success rate jumps from one round to the next, somebody has found a hole. It is almost never a sudden improvement.</p>
 <div class="live"><h4>The interviewer pushes on reinforcement learning</h4><div class="tn i"><b>Interviewer</b><p>Can we use this for our support assistant?</p></div><div class="tn y"><b>You</b><p>Only for the part that can be checked. "Was the right order cancelled, and no rule broken?" can be checked by a program in a test system. "Was the answer friendly?" cannot. For that, I would use comparisons.</p></div><div class="tn i"><b>Interviewer</b><p>Your success rate rises from 40 to 90% in the training tasks. Release?</p></div><div class="tn y"><b>You</b><p>No, first I test on tasks that it never saw, and on everything else: does it still speak Hindi, does it still refuse dangerous things? A model that learned to solve tasks often gets worse in other places.</p></div><div class="tn i"><b>Interviewer</b><p>How many tasks do you need?</p></div><div class="tn y"><b>You</b><p>Some thousand, and more important, in different difficulties. I test each task with the old model first: 16 tries. I keep those where 2 to 12 are right.</p></div><div class="tn n"><b>What just happened</b><p>The candidate always asked: can a program check it? This one question decides whether way 3 is possible.</p></div></div>
+<h3>From 40% to 90%: what a healthy training looks like</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Sign</th>
+<th>Healthy</th>
+<th>Sick</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Right results</td>
+<td>Rise slowly, with noise</td>
+<td>Jump in one night</td>
+</tr>
+<tr>
+<td>Length of the answers</td>
+<td>Rises, then stays</td>
+<td>Grows without end, or falls to almost nothing</td>
+</tr>
+<tr>
+<td>Variety: how different are 16 tries?</td>
+<td>Falls slowly</td>
+<td>Collapses: all 16 are equal. Nothing more to learn</td>
+</tr>
+<tr>
+<td>New tasks, never trained</td>
+<td>Rise too, with less</td>
+<td>Stay flat: it learns the tasks by heart</td>
+</tr>
+<tr>
+<td>Old abilities (languages, safety)</td>
+<td>Within 1 point</td>
+<td>Fall</td>
+</tr>
+</tbody>
+</table>
+<p>Look at the third line. If all tries are the same, their difference is zero, and the training stops, even if the model is not good yet. Then use a higher temperature for writing, or a smaller learning rate, or harder tasks.</p>
+<div class="live"><h4>The interviewer asks for the complete plan</h4><div class="tn i"><b>Interviewer</b><p>Our agent uses the wrong tool in 12% of the cases. You have four weeks. What do you do?</p></div><div class="tn y"><b>You</b><p>Week one, no training. I read 100 of these cases. Usually, half of them have the same reason: two tools with similar descriptions. I repair these, and perhaps 6% are left.</p></div><div class="tn i"><b>Interviewer</b><p>6% are still too many.</p></div><div class="tn y"><b>You</b><p>Weeks two and three: I collect these situations, about 800, and write the right call for each. That is easy to check, because a call is right or wrong. With 2,000 normal situations mixed in, so that it does not forget the rest, I train a LoRA. One evening on one GPU.</p></div><div class="tn i"><b>Interviewer</b><p>And week four?</p></div><div class="tn y"><b>You</b><p>Test: wrong tool on <em>new</em> situations, and everything else: languages, safety, answers without tools. Then 5% of the users. If a tool is added next month, I must train again. So I would tell the team now: each new tool costs a day.</p></div><div class="tn n"><b>What just happened</b><p>Repair first, small and checkable data, mixed with normal cases, and the price of the future was named.</p></div></div>
 <h2>Before you release a trained model</h2>
 <div class="lvl must">Must know</div>
 <ol class="walk">
@@ -311,4 +406,6 @@ Send the new weights, 140 GB, to 16 replicas                                    
 <section class="xtra"><h2>Check yourself</h2>
 <div class="lvl extra">Extra depth</div>
 <details class="qa"><summary><span>You need a model that writes SQL for your database. Which way?</span></summary><div><p>First a prompt with the table descriptions and good examples. If that is not enough: a program can check the result, because it can run the query and compare the rows. So reinforcement learning is possible. But most mistakes come from missing knowledge about the tables, and for that, better descriptions help more.</p></div></details>
-<details class="qa"><summary><span>How do you get 1,000 good examples in two weeks?</span></summary><div><p>Let the large model write answers for real questions. An expert only accepts, repairs or throws away. This needs about two minutes each. 1,000 examples are 33 hours of work, so two experts need about three days. Check if the license of the large model allows this.</p></div></details></section>
+<details class="qa"><summary><span>How do you get 1,000 good examples in two weeks?</span></summary><div><p>Let the large model write answers for real questions. An expert only accepts, repairs or throws away. This needs about two minutes each. 1,000 examples are 33 hours of work, so two experts need about three days. Check if the license of the large model allows this.</p></div></details>
+<details class="qa"><summary><span>After the training, your model never stops writing. What is the most likely reason?</span></summary><div><p>The end mark was not part of what it learned: it was cut off, or the mask left it out. Print one example with ids and mask, and look at the last token.</p></div></details>
+<details class="qa"><summary><span>Your loss on new examples is lowest after round 2, but the answers read best after round 3. Which version do you take?</span></summary><div><p>Decide by answers and not by the loss: let people or a tested judge compare 200 answers of both. A small difference in the loss says little about usefulness. If they are equal, take the earlier one, because it has forgotten less.</p></div></details></section>

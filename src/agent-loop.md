@@ -83,6 +83,38 @@ refund_last_order(customer_id)  ->  {"refunded": 540, "order_id": "BLR-20931"}
                                  or {"error": "too_late", "message": "Refunds are possible for 24 hours"}
 ```
 
+### The program around the loop, complete
+People draw the loop as a circle. This is what really stands in it. It is about 40 lines in every framework:
+
+```python file="The heart of every agent"
+def run(task, user, tools, limits):
+    messages = [system_prompt(tools), task]
+    seen = Counter()
+    for step in range(limits.steps):
+        if spent(messages) > limits.money or clock() > limits.time:
+            return finish(messages, reason="limit")          # one last answer WITHOUT tools
+
+        reply = model(messages, tools)
+        save(step, reply)                                    # before anything is done
+        messages.append(reply)
+        if not reply.tool_calls:
+            return check_result(reply)                       # is it really done?
+
+        for call in reply.tool_calls:                        # may be several at once
+            seen[call.key()] += 1
+            if call.name not in tools:            result = error(f"No tool {call.name}. Available: {names(tools)}")
+            elif not valid(call.args):            result = error(explain(call))
+            elif not allowed(user, call):         result = error("Not allowed for this user")
+            elif seen[call.key()] > 2:            result = error("Same call for the third time. Try another way or stop")
+            elif needs_yes(call):                 return pause(messages, call)
+            else:                                 result = tools[call.name].run(call.args, user=user, id=f"{task.id}-{step}")
+            messages.append(shorten(result, max_tokens=2000))
+    return finish(messages, reason="steps")
+```
+Read it with the eyes of an interviewer. The model appears in *one* line. All others are normal code, and there are nine decisions in it: limits, saving, finding the end, known tool, valid fields, rights, repetition, a yes, and the size of the result. If somebody asks "what does a framework do for you?", these lines are the answer.
+
+**Several calls at once.** If the model asks for three independent reads in one answer, run them at the same time. One step and not three: faster, cheaper, and by the table above also more reliable. But never two *writes* at once that touch the same thing.
+
 ## Good tools {must}
 Many teams work on the prompt for weeks, when the tools are the problem. Compare:
 
@@ -160,6 +192,34 @@ Read with a prompt cache   26,000 tokens
 ```
 That is why the [prompt cache](#prompt-caching) decides if an agent is affordable, and why the next page is about keeping the context small.
 
+## How does it know that it is finished? {must}
+"The model says so" is the weakest form. In a study of failures, agents that stop too early or never belong to the most frequent problems. Three stronger ways:
+
+| Way | Example | Strength |
+|---|---|---|
+| **The state of the world** | The order has the status "cancelled" | Strongest. Code checks |
+| **A list from the start** | "1. cancel, 2. refund, 3. tell the customer". All three have a result | Strong |
+| **A second look** | A fresh model gets the task and the result: "What is missing?" | Medium |
+| The model says "done" | - | Weak |
+
+```text file="Why the check matters"
+Model:   "I have cancelled your order and refunded 540 rupees."
+Check:   order BLR-20931: status "cancelled"  ok      refunds for this order: 0      NOT ok
+Program: gives back "The refund does not exist yet. Finish it or explain why not."
+Model:   refund_to_wallet(...)
+```
+The first sentence was a lie without bad will: the model wrote what usually comes at the end. The check costs one database query.
+
+@live The interviewer asks about a hard case
+I: The goal is "find the cheapest hotel near the office". When is that finished?
+Y: It has no exact end, because there could always be a cheaper one. So I turn it into something that can be checked: "Three hotels under 2 km, prices from today, from at least two sources". Then code can count.
+I: The agent finds one after two steps and stops.
+Y: Then the list from the start helps: "at least two sources" has only one entry. The program returns that as an open point.
+I: And if the second source is down?
+Y: Then it must be allowed to end with a gap: "Only one source was available." An agent that is never allowed to fail invents a result.
+N: Make the goal countable, check it by code, and allow an honest failure.
+@end
+
 ## When must a person say yes? {must}
 | Kind of action | Example | Rule |
 |---|---|---|
@@ -236,4 +296,10 @@ Set up a test system with known data. Give it a task and look at the *data* at t
 @end
 @q A tool needs four minutes. What does the agent do in this time?
 Nothing that costs money. The tool returns a job id at once. The agent's state is saved, and it continues when the job sends its result. Never keep a model call or a connection open for four minutes.
+@end
+@q In the program above, why is `save` called before the tools run and not after?
+If the server dies during a tool, the decision of the model is already stored. The next worker continues with the same decision and does not ask the model again, which could choose something else. See [Saving state and recovery](#agent-state).
+@end
+@q Your agent has 95% per step and needs 12 steps. You can (a) go to 97% or (b) join steps so that only 7 are left. Which is better?
+(a) 0.97^12 = 69%. (b) 0.95^7 = 70%. About equal, and today it is 54%. (b) is often easier: write two better tools. And both together give 0.97^7 = 81%.
 @end

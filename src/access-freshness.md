@@ -74,6 +74,11 @@ So the filter must work *during* the search. But a network index has a problem w
 
 Ask this question when you choose a database: "What happens with a filter that allows 0.1%?" Many products become slow or return too little.
 
+### Even "inside" can lose results
+"The filter runs inside the search" is the right answer, and an experienced interviewer asks one more question: *how well does it work for a person who may see very little?* I measured it with 100,000 texts on [Embeddings and vector search](#vector-search): a user who may see 2% got only 71% of the right texts, with a filter inside a simple graph search. With 0.1%, only 7%. No error, no empty list, only worse answers.
+
+So test with three real roles: somebody who sees nearly everything, a normal employee, and an external worker with 0.1%. For the last one, the engine must compare with all allowed texts and not walk through the graph.
+
 ## What do you store with each chunk? {must}
 ```json file="One chunk in the index"
 {
@@ -107,6 +112,22 @@ A whole folder gets new rights      Maybe 200,000 chunks change. This is the slo
 The last three words are the most important rule: **if unsure, no access.** This is called **fail closed**. If the rights of a document cannot be read, it is stored for "nobody", and an alarm goes off.
 
 **Keep the rights apart from the vectors.** If only the rights change, you change the small list and not the embeddings. That is 100 to 1,000 times cheaper, so it can be fast.
+
+### One change of rights, followed to the end
+```text file="10:00:00  HR removes Arun from the group 'finance-leads'"
+10:00:01   The directory sends an event: "group finance-leads changed"
+10:00:03   Our table "who is in which group" is updated. No chunk is touched
+10:00:20   Arun asks: "What is the budget for 2027?"
+           The gateway still has his groups from 09:59:55, kept for 30 seconds       -> old rights!
+           Source "finance" is marked as sensitive -> live check for the 8 final chunks -> 6 are refused
+           He sees the answer from the 2 open ones
+10:00:25   The 30 seconds are over. The next question uses the new groups
+10:00:25   Open chat window: the old answer from this morning is still on his screen
+10:01:00   A program looks for stored answers that used finance documents for Arun -> hidden
+```
+Look at 10:00:20. For twenty seconds, the filter was wrong, and the second lock held. For a normal source, he would have seen old rights for these seconds. That is the price of not checking each source live, and somebody must accept it *in writing*.
+
+What about the event that never arrives? Events get lost. So every 15 minutes, a second job reads all groups that changed since the last run, and every night all of them. These two numbers, 60 seconds for the normal case and 15 minutes for the bad one, are the promise.
 
 ## Leaks that a filter does not stop {must}
 Even with perfect filters, secrets can escape in other ways. Interviewers like these, because few people think of them.
@@ -171,6 +192,15 @@ Y: Each source in the answer shows its date. And if the import is more than an h
 N: Different promises for different risks, an order for the queue, and honesty for the user.
 @end
 
+### How do you prove that somebody saw nothing?
+After a mistake, the lawyers ask: "Who saw this document between Monday and Wednesday?" You must be able to answer in minutes:
+
+```json file="One line of the audit log"
+{"time": "2026-12-28T11:04:09+05:30", "user": "u-1182", "question_hash": "9f2c...",
+ "found": ["doc-8812#4", "doc-771#2"], "in_answer": ["doc-8812#4"], "rights_version": 5521, "index_version": "v7"}
+```
+It has ids and no texts. `found` and `in_answer` are separate, because "the model read it" and "the user saw it" are different things for the law. And `rights_version` shows which rights were used, so you can also prove that a decision was right *at that moment*.
+
 ## What goes wrong in production {must}
 @story An invented incident: the folder that everybody could read
 A team moves 4,000 files into a new folder. By mistake, the folder is open for "all-staff". For years nobody noticed, because nobody knew the folder. Then the company starts the assistant. On the first day, somebody asks "Who will be promoted?" and gets a list.
@@ -233,4 +263,7 @@ Maybe. Each file alone is allowed, but together they can show something that nob
 @end
 @q How do you test that there is no leak?
 With test users that have known rights. Every hour, a test user asks for a secret text that was put there on purpose. If it ever appears in the results, the assistant is stopped at once. Also test the opposite: people must find what they may see.
+@end
+@q A document is open to everybody by mistake. 40 people asked questions, and the audit log shows it in "found" for 25 and in "in_answer" for 9. What do you report?
+9 people saw text from it. For the other 16, the model had it, and it was not shown, but check if the answer used it without naming it. Report both numbers, close the document, and delete stored answers that used it.
 @end

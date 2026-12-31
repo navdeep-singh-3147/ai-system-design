@@ -75,6 +75,48 @@ Y: A little, because it has not seen the reasons of the first one and does not d
 N: "What does the critic know that the author did not?" This question ends most discussions about complicated designs.
 @end
 
+## Search over ways: when one try is not enough {must}
+In the table at the top stood "search over ways: 5 to 50 times the cost". This is how it works. The agent does not follow one way to the end. It tries several first steps, judges them, and continues with the best.
+
+```text file="Repair a failing test. Three first ideas"
+Idea A   the date is parsed wrongly            quick check: print the value -> it is right          stop here
+Idea B   the time zone is missing              quick check: test with UTC   -> 2 of 5 tests green    continue
+Idea C   the test itself is old                quick check: look into Git   -> changed yesterday     maybe
+
+B, next step:   B1 set the zone when reading   -> 5 of 5 green     finished
+                B2 set the zone when writing   -> 3 of 5
+```
+Three conditions must be true, or it is only expensive:
+
+| Condition | Why | If it is missing |
+|---|---|---|
+| Each step can be **judged** cheaply | Otherwise you cannot choose | The model prefers the nicest idea |
+| A step can be **taken back** | You must return to the start | Work on a copy: a branch, a sandbox |
+| The first idea is often wrong | Else one try is enough | You pay 5 times for the same answer |
+
+Code fits perfectly: tests judge, Git goes back. Sending emails fits not at all. In practice, a small form is used most: **3 complete tries at the same time, and the tests choose.** This is easier to build than a tree, and it brings most of the gain.
+
+## Choose by measuring: one task, five patterns {must}
+```text file="100 real tasks: 'answer a customer question with 6 tools' (example)"
+Pattern                                  Right      Steps      Cost       Time
+Fixed process, 4 steps                     71%         4       $0.004       3 s
+ReAct                                      83%         7       $0.012      11 s
+ReAct + check of the final state           89%       7.6       $0.013      12 s        <- choose this
+Plan and execute                           84%         9       $0.018      16 s
+ReAct, 3 tries + judge                     91%        22       $0.040      13 s
+```
+Do not read only the first column. From line 3 to line 5, you gain 2 points and pay three times more. And the fixed process solves 71% for a third of the price. So the best system may be a **combination**: the fixed process first. If its check fails, ReAct with the check. That gives about 89% for perhaps $0.008.
+
+@live The interviewer asks about frameworks
+I: Which agent framework do you use, and why?
+Y: For the first version none, or a very small one: the loop is 40 lines. I take a framework when I need what is difficult: saved steps, pausing for a person, streaming, and traces.
+I: What do you look at when you choose?
+Y: Four things. Can I see the exact text that goes to the model? If not, I cannot find mistakes. Is the state saved after each step or only at the end? Can I replace the model and the tools? And how do I test one step alone?
+I: The team wants the newest one with 50,000 stars.
+Y: Stars say that people like the start. I would build one of our real tasks in two days with it, and stop the server in the middle. If it continues at the right place, we talk further.
+N: No favorite, but four testable questions, and a small experiment that hurts.
+@end
+
 ## Several agents {must}
 There are four good reasons for more than one agent:
 
@@ -163,4 +205,7 @@ A framework gives you the loop. The hard parts are tools, checks, rights and wha
 ## Check yourself {extra}
 @q An agent must fill the same tax form for each customer. Which pattern?
 None. A fixed process: read the data, calculate by code, fill the form, check. A model is used only for reading free text.
+@end
+@q You have a plan-and-execute agent. Step 3 of 8 shows that the goal is impossible. What must happen?
+The check after the step must be able to end the whole task and not only repeat the step: "Goal cannot be reached, because ...". Without this way out, the agent plans again and again. Give each plan a condition for stopping, written at the start.
 @end

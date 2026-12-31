@@ -59,6 +59,21 @@ number 33           628 tokens           the page
 last             54,000 tokens           the chapter</code></pre>
 <p>It is the same idea as seconds, minutes and hours.</p>
 <div class="live"><h4>The interviewer asks about RoPE</h4><div class="tn i"><b>Interviewer</b><p>Why do you rotate the query and the key, but not the value?</p></div><div class="tn y"><b>You</b><p>The position should decide <em>where</em> the token looks. This is the comparison of query and key. The value is <em>what</em> it takes. If I rotated the value, the content of the word "refund" would change with its place in the text.</p></div><div class="tn i"><b>Interviewer</b><p>What is better than a learned table?</p></div><div class="tn y"><b>You</b><p>Two things. It has no last row, so I can at least try longer texts. And it knows distances. With a table, the model must learn separately that 5 and 7 are as far apart as 505 and 507.</p></div><div class="tn i"><b>Interviewer</b><p>So RoPE works for any length?</p></div><div class="tn y"><b>You</b><p>No, and this is the trap. The slow clocks have only made a small part of their turn in training. If I trained with 8,000 tokens, the model has never seen the angles for 20,000. It gets angles that mean nothing, and the text becomes nonsense.</p></div><div class="tn n"><b>What just happened</b><p>The last answer corrects a common half-truth: "RoPE generalizes to longer texts". It does, but only with help.</p></div></div>
+<h2>What happens after the last known position?</h2>
+<div class="lvl must">Must know</div>
+<p>Everybody says "it breaks". I measured how. A small transformer learned one simple task: a random sequence comes twice, and in the second half it must continue correctly. In training, the texts had at most <strong>64 tokens</strong>.</p>
+<pre data-lang="text" data-file="Right tokens, by length of the text (small models, measured)"><code>Length of the text           32      64      96     128     256
+Rotation (RoPE)             98%     99%     39%     22%      4%          4% is close to guessing
+Learned table               98%     80%      -      33%     17%</code></pre>
+<p>It does not become slowly worse. It falls off a cliff directly after the trained length, and there is <strong>no error message</strong>. The model still writes fluent tokens, only wrong ones.</p>
+<p>Then I continued the training of the RoPE model with texts of up to 256 tokens:</p>
+<pre data-lang="text" data-file="After a little more training with long texts"><code>Length of the text                        32      64     128     256
+0 extra steps                            98%     99%     22%      4%
+60 extra steps                           98%     97%     97%     93%
+180 extra steps                          99%     98%     98%     97%</code></pre>
+<p>The first training had 1,000 steps. <strong>Six percent more training repaired almost everything.</strong> The model had not lost the ability to copy. It only did not know what to do with the new angles. This is the reason why model makers can turn an 8,000-token model into a 128,000-token model for a small part of the original cost.</p>
+<p>I also tried the trick "slow all clocks down by four" <em>without</em> training. In this small model, the result fell from 99% to 10%, also for short texts, because neighbors became hard to tell apart. Large models survive this better, but the direction is the same: changing the angles without a little training is a risk that you must measure.</p>
+<div class="live"><h4>The interviewer has a real case</h4><div class="tn i"><b>Interviewer</b><p>Our model has a window of 8,192. Somebody set the limit in the server to 16,384, and it runs. What happens?</p></div><div class="tn y"><b>You</b><p>Up to 8,192, nothing. After it, the answers become nonsense, and nobody sees an error. In the monitoring, everything is green. I would look for exactly this: compare the quality of long and short requests. And I would set the limit back today.</p></div><div class="tn i"><b>Interviewer</b><p>Customers need 16,000. What now?</p></div><div class="tn y"><b>You</b><p>Three ways. First, look if there is a version of the same model with a longer window. That is almost always the case, and it costs nothing. Second, change the angles with YaRN and train some hundred steps with our long texts. Third, do we need it? Maybe a search with 5,000 good tokens is better than 16,000 mixed ones.</p></div><div class="tn i"><b>Interviewer</b><p>How do you test it?</p></div><div class="tn y"><b>You</b><p>With the same tasks at different lengths: 4,000, 8,000, 12,000 and 16,000. And the important sentence stands at the start, in the middle and at the end. A single average would hide a hole in the middle.</p></div><div class="tn n"><b>What just happened</b><p>A silent failure, a cheap way first, and a test that can really find the problem.</p></div></div>
 <h2>Making the window longer</h2>
 <div class="lvl must">Must know</div>
 <p>You have a model for 8,000 tokens, and you need 32,000. Training a new one is not possible.</p>
@@ -72,6 +87,35 @@ last             54,000 tokens           the chapter</code></pre>
 Original model                              91%                12%     nonsense
 Only slowed down                            87%                61%     short texts are a little worse
 Slow clocks changed more, + training        91%                84%</code></pre>
+<h3>How YaRN does it, a little deeper</h3>
+<p>Each clock has its own speed, so treat them by group:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Clocks</th>
+<th>How far they turned in training (8,192 tokens)</th>
+<th>What to do for 32,768</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fast, one turn in under about 250 tokens</td>
+<td>Many full turns. All angles are known</td>
+<td>Leave them. They tell neighbors apart</td>
+</tr>
+<tr>
+<td>Middle</td>
+<td>A few turns</td>
+<td>Slow down a little, with a soft change between the groups</td>
+</tr>
+<tr>
+<td>Slow, one turn in more than 8,192 tokens</td>
+<td>Only a part of a turn. Larger angles are unknown</td>
+<td>Slow down by 4, so that the largest angle stays the same</td>
+</tr>
+</tbody>
+</table>
+<p>There is one more detail. With four times more tokens to look at, the shares become flatter: each token gets less. So YaRN makes the scores a little larger before the <button type="button" class="tm" data-n="softmax" data-x="Turns a list of scores into shares that are positive and add up to 100%. Large scores get much more than small ones.">softmax</button>. A model with <code>"rope_type": "llama3"</code> in its settings uses a similar idea with groups.</p>
 <h2>"1 million tokens" on the box</h2>
 <div class="lvl must">Must know</div>
 <p>A long window has three different limits. Always ask which one is meant.</p>
@@ -107,6 +151,40 @@ Many       "List all 12 deadlines in this contract."                            
 Combine    "Which of the 12 deadlines would change if clause 4 is removed?"     much worse</code></pre>
 <p>The first test is called <strong>needle in a haystack</strong>. It is in every advertisement, because it is the easiest one. Ask for the other two.</p>
 <div class="live"><h4>The interviewer pushes on long context</h4><div class="tn i"><b>Interviewer</b><p>The new model takes 1 million tokens. So we can close the retrieval team?</p></div><div class="tn y"><b>You</b><p>Let me calculate one question. 1 million tokens at $0.50 per million is 50 cents. With search, I send 5,000 tokens: a quarter of a cent. That is 200 times cheaper. A cache helps for the same documents, but not if each user has others.</p></div><div class="tn i"><b>Interviewer</b><p>Money is not a problem.</p></div><div class="tn y"><b>You</b><p>Then there are three more reasons. Our documents have 24 billion tokens, so I must choose anyway. Permissions: I cannot put everything into one prompt if people may see different things. And quality: for questions that need several places, I would test it before I believe it.</p></div><div class="tn i"><b>Interviewer</b><p>When would you use the long window?</p></div><div class="tn y"><b>You</b><p>When the whole document is needed: compare two contracts, find contradictions, work in a code project. There, search would cut away exactly the connections that matter. So I would use both: search finds the documents, and the long window reads them completely.</p></div><div class="tn n"><b>What just happened</b><p>Cost, amount, rights, quality, and then a clear case <em>for</em> it. The candidate was not defending a side.</p></div></div>
+<h2>Where in the prompt should the important part stand?</h2>
+<div class="lvl must">Must know</div>
+<p>Models use the beginning and the end of a long text better than the middle. This was found in 2023 with 20 documents in the prompt, and the right one at different places. The curve had the form of a U. It is called <strong>lost in the middle</strong>. New models are much better at it for simple questions, and it still appears when several facts must be combined.</p>
+<pre data-lang="text" data-file="A prompt that respects this"><code>1  Rules and role                 the start, always the same, so it can be cached
+2  Long documents                 the middle, the best one FIRST or LAST, never in the center
+3  The question                   the end
+4  The most important rule again  the end: "Answer only from the documents. Name the source."</code></pre>
+<table class="stack">
+<thead>
+<tr>
+<th>Situation</th>
+<th>What helps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>20 documents from a search</td>
+<td>Send 5, or put the best at both ends</td>
+</tr>
+<tr>
+<td>A contract with 80 pages</td>
+<td>Ask first: "Which clauses matter for the question?" Then answer only from these</td>
+</tr>
+<tr>
+<td>A chat with 200 messages</td>
+<td>A summary at the start, the last 10 messages at the end</td>
+</tr>
+<tr>
+<td>A rule is forgotten after an hour</td>
+<td>Repeat it in the last message, by code</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Why does it happen?</strong> Two reasons work together. In training, most texts are short, and for the next word, the near words are the most useful. So the model has a habit to look at the end. And the first tokens get much attention for technical reasons, which are explained in the next section.</p>
 <section class="xtra"><h2>Why the first token gets so much attention</h2>
 <div class="lvl extra">Extra depth</div>
 <p>If you look inside a model, you see something strange. Many heads give 50% or more of their attention to the very first token, even if it is only a start mark. This is called an <strong>attention sink</strong>.</p>
@@ -200,4 +278,6 @@ Combine    "Which of the 12 deadlines would change if clause 4 is removed?"     
 <section class="xtra"><h2>Check yourself</h2>
 <div class="lvl extra">Extra depth</div>
 <details class="qa"><summary><span>With 10 degrees per position, which positions look the same as position 4 for this one clock?</span></summary><div><p>40, 76, 112 and so on, always 36 later. Only the slower clocks can tell them apart.</p></div></details>
-<details class="qa"><summary><span>Your engine supports a 128,000 window, but you allow only 32,000. Name three good reasons.</span></summary><div><p>Memory for each user, time to the first word, and your own test shows that the answers get worse after 32,000.</p></div></details></section>
+<details class="qa"><summary><span>Your engine supports a 128,000 window, but you allow only 32,000. Name three good reasons.</span></summary><div><p>Memory for each user, time to the first word, and your own test shows that the answers get worse after 32,000.</p></div></details>
+<details class="qa"><summary><span>A model was trained with 8,192 tokens and has a clock with one full turn in 54,000 tokens. How far did this clock turn in training?</span></summary><div><p>8,192 / 54,000 = 15% of a turn, about 55 degrees. At position 32,000 it would stand at 213 degrees, an angle that the model has never seen.</p></div></details>
+<details class="qa"><summary><span>You test a long-context model with one hidden sentence and get 100% at all places. Your users still complain. What do you test next?</span></summary><div><p>Tasks that need several places: "list all", "compare A and B", "what changes if". And <em>similar</em> wrong sentences near the right one. A single strange sentence in a normal text is easy to find, because nothing else looks like it.</p></div></details></section>

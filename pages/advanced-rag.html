@@ -94,6 +94,54 @@ Answer     M. Khan. Sources: policy 7, organization chart</code></pre>
 </table>
 <p>So use rounds only for questions that need them. Limits: at most four searches, and stop if a round brings nothing new.</p>
 <p><strong>A cheaper middle way:</strong> search once, then let a small model judge: "Is the answer in these texts?" If not, write another query and search once more. This single extra check repairs many failures.</p>
+<h3>A search in rounds, with everything that can go wrong</h3>
+<pre data-lang="json" data-file="The question: &#x27;Which suppliers in Pune had more than two late deliveries, and may we charge a penalty?&#x27;"><code>[
+  {"round": 1, "thought": "Late deliveries are numbers. I need the database, not the documents.",
+   "call": "deliveries_late(city='Pune', from='2026-10-01', min_count=3)",
+   "result": [{"supplier": "S-114", "late": 5}, {"supplier": "S-207", "late": 3}]},
+  {"round": 2, "thought": "Now the contracts of these two. Two searches at the same time.",
+   "call": ["search('penalty late delivery', supplier='S-114')", "search('penalty late delivery', supplier='S-207')"],
+   "result": ["Contract S-114, clause 9: 1% for each day, from the 3rd day", "no result"]},
+  {"round": 3, "thought": "S-207: nothing found. Another word? Contracts say 'liquidated damages'.",
+   "call": "search('liquidated damages delay', supplier='S-207')",
+   "result": "Contract S-207, clause 12: only after a written warning"},
+  {"round": 4, "thought": "Both are answered. Was there a written warning for S-207? Not in my tools. I must say so."}
+]</code></pre>
+<p>Four details make the difference between a demo and a product:</p>
+<ul>
+<li><strong>The first round was not a search.</strong> Counting goes to the database. The agent needs both tools and a clear description of when to use which.</li>
+<li><strong>The filter <code>supplier=</code> is a field, not a word in the search.</strong> Otherwise the penalty clause of another supplier wins, because it fits better to the words.</li>
+<li><strong>"No result" is not "no penalty".</strong> In round 3, the agent tries the legal word. A list of such words in the prompt saves this round.</li>
+<li><strong>The last thought names a gap.</strong> The answer must say: "For S-207, check if a written warning was sent." Without this sentence, the answer would be wrong in court.</li>
+</ul>
+<h3>When does it stop?</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Rule</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Each part of the question has a fact with a source</td>
+<td>Normal end</td>
+</tr>
+<tr>
+<td>Two rounds without a new fact</td>
+<td>More searching will not help</td>
+</tr>
+<tr>
+<td>4 rounds or 20 seconds</td>
+<td>Limit</td>
+</tr>
+<tr>
+<td>The same search twice</td>
+<td>A circle</td>
+</tr>
+</tbody>
+</table>
+<p>At a limit, it answers with what it has and names what is missing. <strong>Never</strong> "I could not finish" without the parts that were found.</p>
 <h2>Repair the question, or change the text?</h2>
 <div class="lvl must">Must know</div>
 <p>A question and its answer often use different words. There are tricks on both sides.</p>
@@ -172,6 +220,20 @@ Answer     M. Khan. Sources: policy 7, organization chart</code></pre>
 </table>
 <p><strong>The price:</strong> reading all texts with a model is expensive, and each mistake in "join" connects two wrong things. If you already have the relations in a database, use the database. It is right, and it is free.</p>
 <div class="live"><h4>The interviewer pushes on graphs</h4><div class="tn i"><b>Interviewer</b><p>Our head of data wants a knowledge graph for the support assistant.</p></div><div class="tn y"><b>You</b><p>I would ask for ten questions that fail today. If seven of them are "how do I return this?", the graph does not help. If they are "which other products use the same broken part?", it does.</p></div><div class="tn i"><b>Interviewer</b><p>They are of the second kind.</p></div><div class="tn y"><b>You</b><p>Then I look if the relation is already in a system. The list of parts for each product is probably in the ERP. So I give the assistant a tool: <code>products_with_part(part_id)</code>. That is a graph with one edge, exact and always fresh. I would extract relations from text only for things that stand in no system.</p></div><div class="tn n"><b>What just happened</b><p>The candidate took the <em>idea</em> of the graph and left out the expensive part. This is what "senior" looks like.</p></div></div>
+<h3>Building a graph: one text, all steps</h3>
+<pre data-lang="text" data-file="Text: &#x27;Tata Motors Ltd. buys brake discs from Bharat Forge. The plant in Pune received them late in May.&#x27;"><code>Extract   things       Tata Motors Ltd. (company), Bharat Forge (company), brake discs (part), plant Pune (place)
+          relations    Bharat Forge  --supplies--&gt;  Tata Motors Ltd.      evidence: sentence 1
+                       brake discs   --delivered to--&gt; plant Pune, late, May      evidence: sentence 2
+Join      "Tata Motors Ltd." = "Tata Motors" = "TML" ?      yes, by the company number and not by the name
+          "plant Pune" = "Pune works" ?                     maybe -&gt; a person decides, or both stay
+Group     Tata Motors, Bharat Forge, brake discs, plant Pune   -&gt; group "brakes, Pune"
+Summary   "In 2026, late deliveries of brake discs to Pune were reported in 14 documents ..."</code></pre>
+<p><strong>What does it cost?</strong> Each chunk is read by a model once, and it writes perhaps 300 tokens. For 100,000 chunks that is 50 million tokens in and 30 million out. With a small model it is some tens of dollars, with a large one thousands. Then come the summaries. And the real cost is not in this list: people who check the joins.</p>
+<pre data-lang="text" data-file="How mistakes add up in a graph"><code>A relation is extracted correctly             92%
+Both things are joined correctly              95% each  -&gt;  90%
+One relation is right                         0.92 x 0.90 = 83%
+A question over three relations               0.83^3      = 57%</code></pre>
+<p>This calculation is the reason why graphs from text often disappoint. A graph from a <em>database</em> has 100% in each step. So use the text only for relations that stand nowhere else.</p>
 <h2>Search, long context, or training?</h2>
 <div class="lvl must">Must know</div>
 <table class="stack">
@@ -241,6 +303,16 @@ Simple search               91%                38%                  27%         
 In rounds                   92%                78%                  35%             $0.011
 Graph with summaries        88%                71%                  74%             $0.006 + import $9,000</code></pre>
 <p>Read it by columns. No line wins everywhere. If 90% of your questions ask for one fact, the second line is the right system.</p>
+<h3>How much does one more check bring?</h3>
+<p>The second line of the table ("check and second try") is the cheapest improvement. Here is what happens inside:</p>
+<pre data-lang="text" data-file="200 questions with simple search, then one check (example)"><code>First search: the answer is in the texts for                160
+Check says "yes, it is here"                                150 of these 160, and 8 of the other 40
+Check says "no" -&gt; new words, second search                 42 questions
+     of which now found                                     18
+Right answers                                               from 152 to 165
+Price: 1 small call for each question, and a second search for 21% of them</code></pre>
+<p>The 8 cases where the check says "yes" although nothing is there are the dangerous ones: the model then answers from similar text. So test the <em>check</em> itself, and prefer one that says "no" too often.</p>
+<div class="live"><h4>The interviewer asks for a decision with money</h4><div class="tn i"><b>Interviewer</b><p>Your boss has read about GraphRAG and gives you three months.</p></div><div class="tn y"><b>You</b><p>I ask for two weeks first. I take 200 real questions that failed, and sort them by kind. If 30 or more are relations or overviews, I build a small graph for <em>one</em> area, and compare it with simple search plus one check.</p></div><div class="tn i"><b>Interviewer</b><p>The result: the graph is better for overviews, 74 against 27%, but overviews are only 4% of the questions.</p></div><div class="tn y"><b>You</b><p>Then I would not build the graph for these 4%. For overviews, I can write the 50 most wanted summaries once a week, with a normal job. That brings most of the gain in one week of work. If people begin to ask more overview questions, I look again.</p></div><div class="tn i"><b>Interviewer</b><p>He insists on a graph.</p></div><div class="tn y"><b>You</b><p>Then I show both prices for one right answer more: the job costs almost nothing, the graph some thousand dollars plus a person for the joins. If he still wants it, that is his decision, and I start with the area where the relations are already in the ERP.</p></div><div class="tn n"><b>What just happened</b><p>The candidate gave a cheap experiment, a cheaper solution, and in the end a clear comparison. No fight about technology.</p></div></div>
 <h2>What goes wrong in production</h2>
 <div class="lvl must">Must know</div>
 <div class="story"><h4>An invented incident: the graph that merged two people</h4><p>An insurance company builds a graph from claims. Two customers are called "Rahul Sharma" and live in Delhi. The joining step makes one node. An employee asks about one of them and sees that he "had a heart operation in 2024". That was the other one.</p></div>
@@ -337,4 +409,6 @@ Graph with summaries        88%                71%                  74%         
 <section class="xtra"><h2>Check yourself</h2>
 <div class="lvl extra">Extra depth</div>
 <details class="qa"><summary><span>&quot;Summarize what changed between version 3 and 4 of our policy.&quot; Which way?</span></summary><div><p>Not search. Take both versions completely and compare them, first with a program that shows the changed paragraphs, then let the model explain them.</p></div></details>
-<details class="qa"><summary><span>Your system in rounds needs 12 seconds. Users are unhappy. What can you do without a new model?</span></summary><div><p>Send simple questions to the fast way. Run independent searches at the same time. Show the sources as they are found. And write the answer while the last check still runs.</p></div></details></section>
+<details class="qa"><summary><span>Your system in rounds needs 12 seconds. Users are unhappy. What can you do without a new model?</span></summary><div><p>Send simple questions to the fast way. Run independent searches at the same time. Show the sources as they are found. And write the answer while the last check still runs.</p></div></details>
+<details class="qa"><summary><span>A graph has relations that are right in 95% of the cases. A question follows four of them. How often is the answer right?</span></summary><div><p>0.95^4 = 81%. And the answer looks exact, because it names things and not chances. So show the way: "A supplies B (contract 12), B belongs to C (report 7)". Then a person can check each step.</p></div></details>
+<details class="qa"><summary><span>HyDE writes an invented answer and searches with it. For &quot;What is our notice period?&quot;, it writes &quot;30 days&quot;. Your policy says 90. Is this a problem?</span></summary><div><p>Usually not. The invented text is used only for the <em>search</em>: it has the right form and words ("notice period", "days", "written"), so it finds the policy. The number 30 must never reach the answer. Keep the invented text out of the final prompt.</p></div></details></section>
