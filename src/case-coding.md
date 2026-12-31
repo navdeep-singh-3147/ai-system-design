@@ -16,7 +16,7 @@ meta: 45-minute design round
 - [Context and memory](#agent-memory): choosing 50,000 tokens out of 60 million
 - [Safety and prompt injection](#agent-safety): code and comments from strangers
 
-**Good to know, not required:** [Agent patterns](#agent-patterns), [Reasoning models](#reasoning), [Latency and cost](#latency-cost), [Benchmarks and metrics](#benchmarks).
+**Good to know, not required:** [Agent metrics](#agent-metrics), [Agent patterns](#agent-patterns), [Reasoning models](#reasoning), [Latency and cost](#latency-cost), [Benchmarks and metrics](#benchmarks).
 
 Running code safely is [design 12](#case-sandbox).
 
@@ -411,6 +411,8 @@ After that, 40% more changes were merged and not 60%, with as many problems as b
 | Review | Comments that led to a change | More comments look like more work, and are worse |
 
 **Your own test set.** Public tests such as SWE-bench use well-known open projects, which the models may have seen in training. So take 100 of *your* old tickets that have a finished solution. Go back to the state before it, let the agent work, and run the tests that were added later by people. Do this for each new model and each change of the instructions. 100 tasks at $1 are $100.
+
+**For the agent, four numbers together** (see [Agent metrics](#agent-metrics)): new tests pass, *old tests stay green*, the size of the change compared with the human solution (3 times larger is a warning), and right in all 3 tries. In our 100 tickets: 61% in one try, 47% in all three. The second number decides if a developer dares to go for lunch while it works.
 
 ### Rolling it out
 Completion first, for all: small risk, and people see the use at once. Then the review, as comments that nobody must follow. Then the agent, for tasks with good tests: small repairs, updates of packages, missing tests. Large new features come last.

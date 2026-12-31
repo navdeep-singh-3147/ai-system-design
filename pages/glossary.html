@@ -69,6 +69,14 @@
 <td>Before each token, only tokens that fit the required format are allowed. The form is then always correct.</td>
 </tr>
 <tr>
+<td><strong>context precision</strong></td>
+<td>Are the useful chunks at the top of the list? From 0 to 1.</td>
+</tr>
+<tr>
+<td><strong>context recall</strong></td>
+<td>Of the facts that the right answer needs, the share that is in the chunks that were found. Needs a right answer.</td>
+</tr>
+<tr>
 <td><strong>continuous batching</strong></td>
 <td>The batch is decided again after every token. A finished request leaves at once and a waiting one takes its place.</td>
 </tr>
@@ -115,6 +123,10 @@
 <tr>
 <td><strong>epoch</strong></td>
 <td>Not a training epoch. Here it is a number that rises with each start of a job, so an old copy can be recognized.</td>
+</tr>
+<tr>
+<td><strong>faithfulness</strong></td>
+<td>The share of claims in the answer that the found chunks support. It does not say that the chunks are right.</td>
 </tr>
 <tr>
 <td><strong>fan-out</strong></td>
@@ -239,6 +251,10 @@
 <tr>
 <td><strong>PagedAttention</strong></td>
 <td>The KV cache is stored in small pages, given out as the text grows. This avoids reserved but unused memory.</td>
+</tr>
+<tr>
+<td><strong>pass^k</strong></td>
+<td>The share of tasks that work in ALL k tries, and not only in one.</td>
 </tr>
 <tr>
 <td><strong>perplexity</strong></td>

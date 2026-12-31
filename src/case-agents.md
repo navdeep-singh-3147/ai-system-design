@@ -16,7 +16,7 @@ meta: 45-minute design round
 - [Saving state and recovery](#agent-state): restarts, and no payment twice
 - [Safety and prompt injection](#agent-safety): the gate for all tools
 
-**Good to know, not required:** [Multi-agent systems](#multi-agent), [Agent patterns](#agent-patterns), [Observability](#observability), [Rate limits and many customers](#limits-tenancy).
+**Good to know, not required:** [Agent metrics](#agent-metrics), [Multi-agent systems](#multi-agent), [Agent patterns](#agent-patterns), [Observability](#observability), [Rate limits and many customers](#limits-tenancy).
 
 <!--/pre-->
 
@@ -409,6 +409,20 @@ Questions      610, of which 604 "yes"  -> proposal: limit 2,000 -> 3,000 rupees
 Taken back     11 refunds  [show]
 ```
 The proposal in the third line comes from the platform itself. Rules that are never reviewed become wrong in both directions.
+
+### Numbers that the platform gives to each team for free
+The gateway sees every call, so it can calculate most [agent metrics](#agent-metrics) without any work from the team:
+
+| Number | From | Alarm |
+|---|---|---|
+| Tool errors, and how often the agent recovers | Calls after an error | Recovery under 50%: read the error text of this tool |
+| Same call three times | Calls | More than 1% of the tasks |
+| Steps against the usual number | Trace | Twice the usual number for the slowest 5% |
+| Claimed, but not done | Last message against the calls | Any case with money |
+| Refused by the gate | Rules | A jump: wrong instruction or an attack |
+| Cost for each *solved* task | Trace + end state | +30% in a week |
+
+Two numbers need the team: the **right end state** (a small function that checks it) and **pass^5** on their 50 test tasks. An agent gets rights for writing only when both exist. So the metrics are not a report. They are the key to the next level of trust.
 
 ### Rolling out the platform
 Do not begin with 300 teams. Begin with two: one with a harmless agent that only reads, and one with money. The first shows if the platform is easy, the second if it is safe. Then every new agent must use the gateway. The old ones get six months, and after that their keys stop working. Without this last step, the old, unsafe ways stay forever.

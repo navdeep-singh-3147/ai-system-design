@@ -149,6 +149,25 @@ Kappa = (88 - 65.6) / (100 - 65.6)                                    = 0.65
 ### Improve the judge like a prompt
 If the judge misses 8 of 40 bad answers, read these 8. Typical: "the answer is right, but the user asked about *cash* orders". Then add a question to the judge: "Does the answer fit to the case of the user (cash, card, country)?" After three rounds, it usually misses 2 or 3 of 40. Keep the 200 judged answers forever. They are the test for the test.
 
+## Which number for what? {must}
+"Quality: 86%" is not a metric. Choose the numbers by what your system does, and by whether you have a right answer to compare with.
+
+| You test | With a right answer (before the release) | Without one (also in production) |
+|---|---|---|
+| **A fixed result**: class, field, number | Exact match, precision, recall, F1 | Is the form right? How sure is it? |
+| **Search** | Recall@k, nDCG, context recall | Context relevance, best reranker score |
+| **Answer from documents** | Correctness, abstention | **Faithfulness, answer relevance**, citations |
+| **Free text**: summary, email | Important points covered | A judge with yes-or-no questions |
+| **Agent** | Final state, tool choice, arguments, pass^k | Forbidden actions, circles, intervention rate |
+| **SQL** | Same result rows (execution accuracy) | Runs, plausible, fits to a certified total |
+
+The two large groups have their own pages, with every number calculated by hand:
+
+- [RAG metrics](#rag-metrics): context recall and precision, faithfulness, answer relevance, noise, citations, "I do not know".
+- [Agent metrics](#agent-metrics): task success, tools and arguments, trajectory, reliability, recovery, teams of agents, price for each solved task.
+
+**Three rules for every metric.** It must lead to a decision: "if it falls under X, we do Y". It needs a partner that stops cheating: accuracy with coverage, solved with "came back", catch rate with false alarms. And safety numbers stand alone, with a limit of zero, and never in an average.
+
 ## Part 3: is B better, or was it chance? {must}
 Version A has 80% right, and version B 83%, with 200 questions. Release?
 

@@ -16,7 +16,7 @@ meta: 45-minute design round
 - [Chunking, hybrid search and reranking](#hybrid-search): questions about products and rules
 - [Safety and prompt injection](#agent-safety): customers who try to trick it
 
-**Good to know, not required:** [Hallucination and uncertainty](#hallucination), [Saving state and recovery](#agent-state), [Evaluation](#evaluation).
+**Good to know, not required:** [Agent metrics](#agent-metrics), [Hallucination and uncertainty](#hallucination), [Saving state and recovery](#agent-state), [Evaluation](#evaluation).
 
 The platform under it is [design 8](#case-agents).
 
@@ -322,6 +322,19 @@ I: People choose themselves if they talk to a person. The groups are not the sam
 Y: Correct. So for 5% of the chats, chance decides: agent first, or person first. That costs some money, and it is the only honest comparison.
 N: The candidate names the weakness of the own metric, and then the weakness of the comparison, and repairs both.
 @end
+
+### The numbers, and their partners
+Each number for a support agent can be cheated. So each one has a partner that is read beside it:
+
+| Number | Can be cheated by | Partner |
+|---|---|---|
+| Solved without a person | Making the way to a person hard to find | No contact on *any* channel for 7 days |
+| Chats given to a person | Keeping difficult ones | Of those who needed a person, how many got one? |
+| Short chats | Ending early | Right end state in the system |
+| Answers that are supported ([faithfulness](#rag-metrics)) | Saying little | Was the question answered? |
+| Refunds that are right (amount, order) | Refusing | Refused by mistake |
+
+For the actions, use the [agent metrics](#agent-metrics): the end state is checked by code, the arguments of `refund` are checked separately from all others, and each test chat is played five times.
 
 ## Deep dive: testing with customers who do not exist {must|3}
 Before a change goes live, 400 conversations are played. The customer is a model with a role.

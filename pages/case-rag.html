@@ -16,6 +16,7 @@
 <li><a href="#vector-search">Embeddings and vector search</a>: the first search</li>
 <li><a href="#hybrid-search">Chunking, hybrid search and reranking</a>: finding the right text</li>
 <li><a href="#access-freshness">Permissions and freshness</a>: rights inside the search, and what happens when they change</li>
+<li><a href="#rag-metrics">RAG metrics</a>: how each part is measured</li>
 </ul>
 <p><strong>Good to know, not required:</strong> <a href="#multi-agent">Multi-agent systems</a>, <a href="#advanced-rag">Advanced RAG and its alternatives</a>, <a href="#hallucination">Hallucination and uncertainty</a>, <a href="#embedding-training">Training embedding models</a>, <a href="#evaluation">Evaluation</a>.</p>
 <!--/pre-->
@@ -747,47 +748,81 @@ The answer uses it correctly                    722      34 lost: model
                                                = 85% of 850
 The other 150 have no answer.  "I could not find this"   138     12 invented answers  &lt;- the most dangerous number</code></pre>
 <p>Now you know what to do next. 94 questions are lost <em>before</em> the model, and 34 in the model. Without this table, most teams change the model first, because that is easy.</p>
+<p>The numbers, and where each one can be measured (how they are calculated: <a href="#rag-metrics">RAG metrics</a>):</p>
 <table class="stack">
 <thead>
 <tr>
 <th>Step</th>
 <th>Number</th>
 <th>Target</th>
+<th>Needs a right answer?</th>
+<th>In production?</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Retrieval</td>
-<td>Recall@20: is the right text in the first 20?</td>
+<td>Search</td>
+<td><strong>Recall@20</strong>: is the right text in the first 20?</td>
 <td>0.90</td>
+<td>Yes</td>
+<td>-</td>
 </tr>
 <tr>
-<td>Retrieval</td>
-<td>nDCG@10: is it near the top?</td>
+<td>Search</td>
+<td><strong>nDCG@10</strong>: is it near the top?</td>
 <td>0.75</td>
+<td>Yes</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Search</td>
+<td><strong><button type="button" class="tm" data-n="context precision" data-x="Are the useful chunks at the top of the list? From 0 to 1.">Context precision</button></strong>: are the 6 chunks useful, and the best on top?</td>
+<td>0.60</td>
+<td>Yes</td>
+<td>Without a reference: context relevance</td>
 </tr>
 <tr>
 <td>Answer</td>
-<td>Claims that are supported by the sources (faithfulness)</td>
+<td><strong><button type="button" class="tm" data-n="faithfulness" data-x="The share of claims in the answer that the found chunks support. It does not say that the chunks are right.">Faithfulness</button></strong>: claims that are supported by the chunks</td>
 <td>0.95</td>
+<td>No</td>
+<td>On 3%</td>
 </tr>
 <tr>
 <td>Answer</td>
-<td>Sources that really support their sentence</td>
-<td>0.90</td>
+<td><strong>Citation precision / recall</strong>: does the source say it, has each claim one?</td>
+<td>0.90 / 0.85</td>
+<td>No</td>
+<td>On 3%</td>
 </tr>
 <tr>
 <td>Answer</td>
-<td>Correct, compared with the short right answer</td>
+<td><strong>Correctness</strong>: compared with the short right answer</td>
 <td>0.85</td>
+<td>Yes</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Silence</td>
+<td><strong>"I could not find this" at the right moment</strong> (F1)</td>
+<td>0.85</td>
+<td>Yes</td>
+<td>The share, by topic</td>
 </tr>
 <tr>
 <td>Agent</td>
-<td>Tasks solved, and at most 4 steps in the typical run</td>
+<td>Tasks solved, at most 4 steps in the typical run, under 3% tool errors</td>
 <td>0.80</td>
+<td>Yes</td>
+<td>Steps, errors, cost</td>
 </tr>
 </tbody>
 </table>
+<p><strong>Silence, calculated:</strong> of the 150 questions without an answer, it said no to 138. Of the 850 with an answer, it said no to 22 by mistake. So its "no" is right in 138 of 160 cases (86%), and it finds 138 of 150 (92%). F1 = 0.89.</p>
+<pre data-lang="text" data-file="Three alarms, three different repairs"><code>Faithfulness 0.96 -&gt; 0.89, context relevance equal          the model adds things        -&gt; prompt or model version
+Faithfulness equal, "not found" 8% -&gt; 19%                   texts are missing            -&gt; import of one source
+All three equal, correctness in the nightly test falls      the DOCUMENTS are wrong      -&gt; old version came back</code></pre>
+<p>The third line is the reason for the golden set. In production, nobody would have seen it: the answers are perfectly faithful, to an old policy.</p>
 <p><strong>Before a release:</strong> each change of prompt, model, chunk size or search runs through the golden set. If it gets worse, it does not go live. Then it runs quietly beside the old one, then for 5% of the users.</p>
 <p><strong>In production:</strong> a second model checks a sample of the answers. It comes from another model family, because models like their own style, and it is compared with 100 answers judged by people.</p>
 <table class="stack">

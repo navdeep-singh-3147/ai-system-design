@@ -16,7 +16,7 @@ meta: 45-minute design round
 - [Latency and cost](#latency-cost): the time budget of 1.5 seconds
 - [Smaller and faster models](#smaller-faster): small models for the easy steps
 
-**Good to know, not required:** [Hallucination and uncertainty](#hallucination), [Advanced RAG and its alternatives](#advanced-rag), [Safety and prompt injection](#agent-safety).
+**Good to know, not required:** [RAG metrics](#rag-metrics), [Hallucination and uncertainty](#hallucination), [Advanced RAG and its alternatives](#advanced-rag), [Safety and prompt injection](#agent-safety).
 
 <!--/pre-->
 
@@ -425,6 +425,8 @@ For the last line, the first reason was cost. The better reason is that in an em
 | Fresh | 100 questions each day whose answer changed yesterday | 90% |
 | Time | First words, p95 | 3 s |
 | Asked again within one minute | From the traffic | Under 12% |
+
+Behind "supported sentences" stand two numbers from [RAG metrics](#rag-metrics): **citation precision** (does the page really say this?) and **citation recall** (has each claim a source?). For a public search engine, both must be shown separately: a wrong source damages the owner of the page, and a missing one damages the user. And because nobody has a right answer for a new question, these run in production without a reference, on 1% of the traffic.
 
 The "fresh" test makes itself. Every night, a program looks for facts that changed, such as results, prices and new office holders, and writes the questions for the next day. A fixed test set cannot test freshness, because it gets old itself.
 

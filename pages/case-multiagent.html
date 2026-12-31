@@ -16,6 +16,7 @@
 <li><a href="#multi-agent">Multi-agent systems</a>: when a team helps, briefs and results</li>
 <li><a href="#agent-state">Saving state and recovery</a>: saved steps, and no write twice</li>
 <li><a href="#agent-safety">Safety and prompt injection</a>: the email from a stranger</li>
+<li><a href="#agent-metrics">Agent metrics</a>: the parts, the way and the end state</li>
 </ul>
 <p><strong>Good to know, not required:</strong> <a href="#agent-loop">Tools and the agent loop</a>, <a href="#agent-patterns">Agent patterns</a>, <a href="#agent-memory">Context and memory</a>, <a href="#limits-tenancy">Rate limits and many customers</a>, <a href="#evaluation">Evaluation</a>.</p>
 <p>Rights, tools and approvals for many agents are <a href="#case-agents">design 8</a>.</p>
@@ -599,6 +600,55 @@ Without it: 200 runs need 26 million tokens in the first minute. Most calls are 
   lead (plan)                               8 s
   verifier                                  5 s   passed</code></pre>
 <p>When a plan is wrong, look for the first wrong <em>fact</em> and not for the last wrong sentence. And if you want to be faster, only the supplier worker matters. Making stock twice as fast saves nothing.</p>
+<p><strong>The parts, measured alone</strong> (how: <a href="#agent-metrics">Agent metrics</a>):</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Part</th>
+<th>Number</th>
+<th>Now</th>
+<th>Reaction</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lead</td>
+<td>Briefs with all six fields</td>
+<td>94%</td>
+<td>Under 90%: change its instruction</td>
+</tr>
+<tr>
+<td>Workers</td>
+<td>Right facts, with a fixed brief and saved data</td>
+<td>95 / 97 / 60%</td>
+<td>The supplier worker first</td>
+</tr>
+<tr>
+<td>On the way</td>
+<td>Facts of the workers that are right in the plan</td>
+<td>57 of 60</td>
+<td>Each lost fact is read</td>
+</tr>
+<tr>
+<td>Verifier</td>
+<td>Finds planted mistakes / refuses good plans</td>
+<td>82% / 6%</td>
+<td>Both numbers, or it can cheat</td>
+</tr>
+<tr>
+<td>Complete</td>
+<td>Right end state / right in all 5 tries</td>
+<td>90% / 80%</td>
+<td>The release rule</td>
+</tr>
+<tr>
+<td>Price</td>
+<td>For each solved incident, with the planner's time</td>
+<td>$0.26 + 1.1 minutes</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
 <table class="stack">
 <thead>
 <tr>

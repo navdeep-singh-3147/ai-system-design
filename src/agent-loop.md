@@ -171,6 +171,8 @@ Y: Checking is useful. But a check by code or by a test is better than an opinio
 N: The candidate accepted two good reasons, working at the same time and a fresh view, and refused the rest.
 @end
 
+**And how do you measure it?** By the final state in the system, by the calls, and by repeating each task. All numbers are on [Agent metrics](#agent-metrics).
+
 ## Limits that every agent needs {must}
 An agent without limits can run forever. One strange task then costs more than a thousand normal ones.
 

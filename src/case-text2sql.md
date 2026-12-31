@@ -22,7 +22,7 @@ OTIF means *on time in full*: the full ordered quantity arrived on or before the
 - [Tools and the agent loop](#agent-loop): the agent for "why" questions
 - [Evaluation](#evaluation): comparing results and not the text of the SQL
 
-**Good to know, not required:** [Prompting and in-context learning](#prompting), [Permissions and freshness](#access-freshness), [Hallucination and uncertainty](#hallucination).
+**Good to know, not required:** [Agent metrics](#agent-metrics), [Prompting and in-context learning](#prompting), [Permissions and freshness](#access-freshness), [Hallucination and uncertainty](#hallucination).
 
 <!--/pre-->
 
@@ -588,6 +588,22 @@ Every claim from the rows?    "due to a truck shortage" is invented
 | Says "not sure" | 80 | 72 | 8 | 72 − 24 = **48** |
 
 With 100 questions, 80 and 84% can be chance: the uncertainty is about 8 points. So compare the same questions one by one.
+
+### The numbers for the report
+| Number | How | Now | Target |
+|---|---|---|---|
+| **Execution accuracy** | Same result rows as the checked SQL | 78% | - |
+| **Test-suite accuracy** | The same on 5 small databases with strange rows: two orders for a customer, an inactive one, an order without a delivery | 72% | It shows how much was luck: 6 points |
+| **All needed tables found** | Strict: 2 of 3 is a miss | 93% | 97% |
+| **Extra tables** | Picked and not needed | 1.4 for each question | Under 2. They cost only tokens |
+| **Coverage** | Share that gets an answer | 80% | 80% |
+| **Selective accuracy** | Right, among the given answers | 90% | 90% |
+| **Right "no" and right questions back** | On the 10 to 15% that must not be answered | 84% | 90% |
+| **Explanation supported** | Claims in the two sentences that the rows prove | 96% | 99% |
+
+For the agent that answers "why", add three numbers from [Agent metrics](#agent-metrics): claims with a query behind them (must be 100%, code checks it), calls for each investigation (typically 7, at most 12), and the share of investigations in which an analyst finds the same main cause.
+
+**In production, without checked SQL:** the share of queries that analysts change by hand, the distance from the certified total, and how often the same question is asked again in other words.
 
 ### Rolling it out
 | Phase | Build | Go on when |

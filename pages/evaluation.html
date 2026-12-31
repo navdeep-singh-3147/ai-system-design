@@ -220,6 +220,56 @@ Kappa = (88 - 65.6) / (100 - 65.6)                                    = 0.65</co
 <p>0 means "as good as luck", 1 means "always the same". Over 0.6 is usable, over 0.8 is very good. Two people who judge texts often reach only 0.6 to 0.7. <strong>A judge cannot agree with people more than people agree with each other.</strong></p>
 <h3>Improve the judge like a prompt</h3>
 <p>If the judge misses 8 of 40 bad answers, read these 8. Typical: "the answer is right, but the user asked about <em>cash</em> orders". Then add a question to the judge: "Does the answer fit to the case of the user (cash, card, country)?" After three rounds, it usually misses 2 or 3 of 40. Keep the 200 judged answers forever. They are the test for the test.</p>
+<h2>Which number for what?</h2>
+<div class="lvl must">Must know</div>
+<p>"Quality: 86%" is not a metric. Choose the numbers by what your system does, and by whether you have a right answer to compare with.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>You test</th>
+<th>With a right answer (before the release)</th>
+<th>Without one (also in production)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>A fixed result</strong>: class, field, number</td>
+<td>Exact match, precision, <button type="button" class="tm" data-n="recall" data-x="Of everything that should be found, the share that is found.">recall</button>, F1</td>
+<td>Is the form right? How sure is it?</td>
+</tr>
+<tr>
+<td><strong>Search</strong></td>
+<td>Recall@k, <button type="button" class="tm" data-n="nDCG" data-x="A number for the order of search results, from 0 to 1. A right result at the top counts more than one further down.">nDCG</button>, <button type="button" class="tm" data-n="context recall" data-x="Of the facts that the right answer needs, the share that is in the chunks that were found. Needs a right answer.">context recall</button></td>
+<td>Context relevance, best <button type="button" class="tm" data-n="reranker" data-x="A model that reads the question and one text together and says how well the text answers it.">reranker</button> score</td>
+</tr>
+<tr>
+<td><strong>Answer from documents</strong></td>
+<td>Correctness, abstention</td>
+<td><strong><button type="button" class="tm" data-n="faithfulness" data-x="The share of claims in the answer that the found chunks support. It does not say that the chunks are right.">Faithfulness</button>, answer relevance</strong>, citations</td>
+</tr>
+<tr>
+<td><strong>Free text</strong>: summary, email</td>
+<td>Important points covered</td>
+<td>A judge with yes-or-no questions</td>
+</tr>
+<tr>
+<td><strong>Agent</strong></td>
+<td>Final state, tool choice, arguments, <button type="button" class="tm" data-n="pass^k" data-x="The share of tasks that work in ALL k tries, and not only in one.">pass^k</button></td>
+<td>Forbidden actions, circles, intervention rate</td>
+</tr>
+<tr>
+<td><strong>SQL</strong></td>
+<td>Same result rows (execution accuracy)</td>
+<td>Runs, plausible, fits to a certified total</td>
+</tr>
+</tbody>
+</table>
+<p>The two large groups have their own pages, with every number calculated by hand:</p>
+<ul>
+<li><a href="#rag-metrics">RAG metrics</a>: context recall and precision, faithfulness, answer relevance, noise, citations, "I do not know".</li>
+<li><a href="#agent-metrics">Agent metrics</a>: task success, tools and arguments, trajectory, reliability, recovery, teams of agents, price for each solved task.</li>
+</ul>
+<p><strong>Three rules for every metric.</strong> It must lead to a decision: "if it falls under X, we do Y". It needs a partner that stops cheating: accuracy with coverage, solved with "came back", catch rate with false alarms. And safety numbers stand alone, with a limit of zero, and never in an average.</p>
 <h2>Part 3: is B better, or was it chance?</h2>
 <div class="lvl must">Must know</div>
 <p>Version A has 80% right, and version B 83%, with 200 questions. Release?</p>

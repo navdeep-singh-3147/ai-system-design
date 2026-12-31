@@ -13,7 +13,7 @@
 <li><a href="#latency-cost">Latency and cost</a>: the time budget of 1.5 seconds</li>
 <li><a href="#smaller-faster">Smaller and faster models</a>: small models for the easy steps</li>
 </ul>
-<p><strong>Good to know, not required:</strong> <a href="#hallucination">Hallucination and uncertainty</a>, <a href="#advanced-rag">Advanced RAG and its alternatives</a>, <a href="#agent-safety">Safety and prompt injection</a>.</p>
+<p><strong>Good to know, not required:</strong> <a href="#rag-metrics">RAG metrics</a>, <a href="#hallucination">Hallucination and uncertainty</a>, <a href="#advanced-rag">Advanced RAG and its alternatives</a>, <a href="#agent-safety">Safety and prompt injection</a>.</p>
 <!--/pre-->
 
 <div id="lvUI"></div>
@@ -691,6 +691,7 @@ And: all get the same facts at the same time. With 1,700 own answers, people wou
 </tr>
 </tbody>
 </table>
+<p>Behind "supported sentences" stand two numbers from <a href="#rag-metrics">RAG metrics</a>: <strong>citation precision</strong> (does the page really say this?) and <strong>citation <button type="button" class="tm" data-n="recall" data-x="Of everything that should be found, the share that is found.">recall</button></strong> (has each claim a source?). For a public search engine, both must be shown separately: a wrong source damages the owner of the page, and a missing one damages the user. And because nobody has a right answer for a new question, these run in production without a reference, on 1% of the traffic.</p>
 <p>The "fresh" test makes itself. Every night, a program looks for facts that changed, such as results, prices and new office holders, and writes the questions for the next day. A fixed test set cannot test freshness, because it gets old itself.</p>
 <h3>Rolling it out</h3>
 <p>Start with questions of the kind "fixed" and "changes seldom", where mistakes are rare. For health, money and law, show at first only sources and no answer. News comes last. And keep the normal list of links below the answer all the time: the user always has a way out.</p>

@@ -76,6 +76,8 @@ Call B     first token 7.1 s,  60 tokens, end 8.4 s        bad: the user saw not
 
 The first three are the same as in other services. The fourth is special, and it is the difficult one.
 
+**Which judges can run in production?** Only those that need no right answer: *faithfulness*, *context relevance* and *answer relevance* for a search assistant, and for an agent *forbidden actions*, *repeated calls*, *claimed but not done* and *intervention rate*. The last four are plain code, so they can run on 100% of the traffic. What each one means is on [RAG metrics](#rag-metrics) and [Agent metrics](#agent-metrics).
+
 ### An alarm that is right
 A bad alarm is worse than none, because people learn to ignore it. Three rules:
 

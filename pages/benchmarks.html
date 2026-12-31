@@ -70,6 +70,7 @@
 Answer A     "You can get your money back during the first week."      almost no shared words, right
 Answer B     "The refund is not possible within 7 days."               all 7 words of the reference are there, WRONG</code></pre>
 <p>BLEU and ROUGE prefer answer B. So today they are used for quick comparisons only, and never as the reason for a release.</p>
+<p>All metrics in this table except the last two need a <strong>reference</strong>: a right text to compare with. For search assistants and agents, there are better ones, also without a reference. They have their own pages: <a href="#rag-metrics">RAG metrics</a> and <a href="#agent-metrics">Agent metrics</a>.</p>
 <h3>BLEU and ROUGE, calculated once</h3>
 <pre data-lang="text" data-file="Reference (7 words):  &#x27;the refund is possible within 7 days&#x27;"><code>Answer B:  "the refund is not possible within 7 days"        (8 words, wrong!)
 

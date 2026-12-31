@@ -13,7 +13,7 @@
 <li><a href="#agent-memory">Context and memory</a>: choosing 50,000 tokens out of 60 million</li>
 <li><a href="#agent-safety">Safety and prompt injection</a>: code and comments from strangers</li>
 </ul>
-<p><strong>Good to know, not required:</strong> <a href="#agent-patterns">Agent patterns</a>, <a href="#reasoning">Reasoning models</a>, <a href="#latency-cost">Latency and cost</a>, <a href="#benchmarks">Benchmarks and metrics</a>.</p>
+<p><strong>Good to know, not required:</strong> <a href="#agent-metrics">Agent metrics</a>, <a href="#agent-patterns">Agent patterns</a>, <a href="#reasoning">Reasoning models</a>, <a href="#latency-cost">Latency and cost</a>, <a href="#benchmarks">Benchmarks and metrics</a>.</p>
 <p>Running code safely is <a href="#case-sandbox">design 12</a>.</p>
 <!--/pre-->
 
@@ -602,6 +602,7 @@ Finding C   "The discount is applied after the tax"
 </tbody>
 </table>
 <p><strong>Your own test set.</strong> Public tests such as SWE-bench use well-known open projects, which the models may have seen in training. So take 100 of <em>your</em> old tickets that have a finished solution. Go back to the state before it, let the agent work, and run the tests that were added later by people. Do this for each new model and each change of the instructions. 100 tasks at $1 are $100.</p>
+<p><strong>For the agent, four numbers together</strong> (see <a href="#agent-metrics">Agent metrics</a>): new tests pass, <em>old tests stay green</em>, the size of the change compared with the human solution (3 times larger is a warning), and right in all 3 tries. In our 100 tickets: 61% in one try, 47% in all three. The second number decides if a developer dares to go for lunch while it works.</p>
 <h3>Rolling it out</h3>
 <p>Completion first, for all: small risk, and people see the use at once. Then the review, as comments that nobody must follow. Then the agent, for tasks with good tests: small repairs, updates of packages, missing tests. Large new features come last.</p>
 <h2>15. Your turn: review this design</h2>

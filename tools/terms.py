@@ -1,5 +1,9 @@
 # Only terms that are specific to LLM serving or cluster scheduling. No general engineering words.
 T=[
+(r'[Cc]ontext recall','context recall','Of the facts that the right answer needs, the share that is in the chunks that were found. Needs a right answer.'),
+(r'[Cc]ontext precision','context precision','Are the useful chunks at the top of the list? From 0 to 1.'),
+(r'[Ff]aithfulness','faithfulness','The share of claims in the answer that the found chunks support. It does not say that the chunks are right.'),
+(r'pass\^(?:k|5)','pass^k','The share of tasks that work in ALL k tries, and not only in one.'),
 (r'nDCG(?:@\d+)?','nDCG','A number for the order of search results, from 0 to 1. A right result at the top counts more than one further down.'),
 (r'fan-out','fan-out','A join that repeats rows. One order with three deliveries appears three times, so its value is added up three times.'),
 (r'dry run','dry run','The system checks an action and estimates its cost, without really doing it.'),

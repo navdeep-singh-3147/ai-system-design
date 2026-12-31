@@ -98,6 +98,7 @@ Call B     first token 7.1 s,  60 tokens, end 8.4 s        bad: the user saw not
 </tbody>
 </table>
 <p>The first three are the same as in other services. The fourth is special, and it is the difficult one.</p>
+<p><strong>Which judges can run in production?</strong> Only those that need no right answer: <em><button type="button" class="tm" data-n="faithfulness" data-x="The share of claims in the answer that the found chunks support. It does not say that the chunks are right.">faithfulness</button></em>, <em>context relevance</em> and <em>answer relevance</em> for a search assistant, and for an agent <em>forbidden actions</em>, <em>repeated calls</em>, <em>claimed but not done</em> and <em>intervention rate</em>. The last four are plain code, so they can run on 100% of the traffic. What each one means is on <a href="#rag-metrics">RAG metrics</a> and <a href="#agent-metrics">Agent metrics</a>.</p>
 <h3>An alarm that is right</h3>
 <p>A bad alarm is worse than none, because people learn to ignore it. Three rules:</p>
 <ol class="walk">

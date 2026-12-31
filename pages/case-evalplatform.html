@@ -10,6 +10,8 @@
 <p><strong>Must read before this design:</strong></p>
 <ul>
 <li><a href="#evaluation">Evaluation</a>: the base of the whole case</li>
+<li><a href="#rag-metrics">RAG metrics</a>: the ready metrics for search assistants</li>
+<li><a href="#agent-metrics">Agent metrics</a>: the ready metrics for agents</li>
 </ul>
 <p><strong>Good to know, not required:</strong> <a href="#benchmarks">Benchmarks and metrics</a>, <a href="#llmops">Releasing and operating</a>, <a href="#ml-basics">Machine learning basics for AI interviews</a>.</p>
 <!--/pre-->
@@ -272,6 +274,63 @@ Next check      1 April, or when the model changes</code></pre>
 <li><strong>A new judge is a new number.</strong> Old results are judged again with the new version before anybody compares.</li>
 <li><strong>People stay in the loop.</strong> Each week, 50 answers go to people, most of them where two judges disagree.</li>
 </ul>
+<h3>The library that every team gets</h3>
+<p>200 teams must not invent 200 versions of "<button type="button" class="tm" data-n="faithfulness" data-x="The share of claims in the answer that the found chunks support. It does not say that the chunks are right.">faithfulness</button>". So the platform has ready metrics, each with a card, a version and a test:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Family</th>
+<th>Metrics</th>
+<th>Needs a right answer?</th>
+<th>Runs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Form</td>
+<td>JSON valid, language, length, forbidden words</td>
+<td>No</td>
+<td>Each commit, 100% live</td>
+</tr>
+<tr>
+<td>Search</td>
+<td><button type="button" class="tm" data-n="recall" data-x="Of everything that should be found, the share that is found.">Recall</button>@k, <button type="button" class="tm" data-n="nDCG" data-x="A number for the order of search results, from 0 to 1. A right result at the top counts more than one further down.">nDCG</button>, <button type="button" class="tm" data-n="context recall" data-x="Of the facts that the right answer needs, the share that is in the chunks that were found. Needs a right answer.">context recall</button></td>
+<td>Yes</td>
+<td>Release</td>
+</tr>
+<tr>
+<td></td>
+<td>Context relevance</td>
+<td>No</td>
+<td>2% live</td>
+</tr>
+<tr>
+<td>Answer</td>
+<td>Faithfulness, answer relevance, citations</td>
+<td>No</td>
+<td>Release, 2% live</td>
+</tr>
+<tr>
+<td></td>
+<td>Correctness, "no" at the right moment</td>
+<td>Yes</td>
+<td>Release</td>
+</tr>
+<tr>
+<td>Agent</td>
+<td>End state, tools, arguments, <button type="button" class="tm" data-n="pass^k" data-x="The share of tasks that work in ALL k tries, and not only in one.">pass^k</button></td>
+<td>Yes</td>
+<td>Release</td>
+</tr>
+<tr>
+<td></td>
+<td>Forbidden actions, circles, claimed but not done</td>
+<td>No</td>
+<td>100% live</td>
+</tr>
+</tbody>
+</table>
+<p>What they mean is on <a href="#rag-metrics">RAG metrics</a> and <a href="#agent-metrics">Agent metrics</a>. Two rules: a team may add its own judges, but it may not change the formula of a common one, or nobody can compare. And a metric without a reaction ("if under X, then Y") cannot be put into a gate.</p>
 <h3>How a judge gets its card</h3>
 <ol class="walk">
 <li><strong>Collect 200 answers</strong> from real runs, at least 40 of them bad. Bad ones are rare, so search for them: old complaints, weak versions.</li>

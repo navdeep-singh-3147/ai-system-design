@@ -30,6 +30,8 @@ Answer B     "The refund is not possible within 7 days."               all 7 wor
 ```
 BLEU and ROUGE prefer answer B. So today they are used for quick comparisons only, and never as the reason for a release.
 
+All metrics in this table except the last two need a **reference**: a right text to compare with. For search assistants and agents, there are better ones, also without a reference. They have their own pages: [RAG metrics](#rag-metrics) and [Agent metrics](#agent-metrics).
+
 ### BLEU and ROUGE, calculated once
 ```text file="Reference (7 words):  'the refund is possible within 7 days'"
 Answer B:  "the refund is not possible within 7 days"        (8 words, wrong!)

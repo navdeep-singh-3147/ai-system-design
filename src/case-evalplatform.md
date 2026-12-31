@@ -13,6 +13,8 @@ meta: 45-minute design round
 **Must read before this design:**
 
 - [Evaluation](#evaluation): the base of the whole case
+- [RAG metrics](#rag-metrics): the ready metrics for search assistants
+- [Agent metrics](#agent-metrics): the ready metrics for agents
 
 **Good to know, not required:** [Benchmarks and metrics](#benchmarks), [Releasing and operating](#llmops), [Machine learning basics for AI interviews](#ml-basics).
 
@@ -246,6 +248,21 @@ Three rules keep judges honest:
 - **One question for each judge.** "Is it good?" is five questions. If one number falls, you must know which one.
 - **A new judge is a new number.** Old results are judged again with the new version before anybody compares.
 - **People stay in the loop.** Each week, 50 answers go to people, most of them where two judges disagree.
+
+### The library that every team gets
+200 teams must not invent 200 versions of "faithfulness". So the platform has ready metrics, each with a card, a version and a test:
+
+| Family | Metrics | Needs a right answer? | Runs |
+|---|---|---|---|
+| Form | JSON valid, language, length, forbidden words | No | Each commit, 100% live |
+| Search | Recall@k, nDCG, context recall | Yes | Release |
+| | Context relevance | No | 2% live |
+| Answer | Faithfulness, answer relevance, citations | No | Release, 2% live |
+| | Correctness, "no" at the right moment | Yes | Release |
+| Agent | End state, tools, arguments, pass^k | Yes | Release |
+| | Forbidden actions, circles, claimed but not done | No | 100% live |
+
+What they mean is on [RAG metrics](#rag-metrics) and [Agent metrics](#agent-metrics). Two rules: a team may add its own judges, but it may not change the formula of a common one, or nobody can compare. And a metric without a reaction ("if under X, then Y") cannot be put into a gate.
 
 ### How a judge gets its card
 @steps

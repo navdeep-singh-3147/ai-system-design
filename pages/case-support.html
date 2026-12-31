@@ -13,7 +13,7 @@
 <li><a href="#hybrid-search">Chunking, hybrid search and reranking</a>: questions about products and rules</li>
 <li><a href="#agent-safety">Safety and prompt injection</a>: customers who try to trick it</li>
 </ul>
-<p><strong>Good to know, not required:</strong> <a href="#hallucination">Hallucination and uncertainty</a>, <a href="#agent-state">Saving state and recovery</a>, <a href="#evaluation">Evaluation</a>.</p>
+<p><strong>Good to know, not required:</strong> <a href="#agent-metrics">Agent metrics</a>, <a href="#hallucination">Hallucination and uncertainty</a>, <a href="#agent-state">Saving state and recovery</a>, <a href="#evaluation">Evaluation</a>.</p>
 <p>The platform under it is <a href="#case-agents">design 8</a>.</p>
 <!--/pre-->
 
@@ -369,6 +369,45 @@ The customer needs advice: "which one is better?"  29        -&gt; a new tool: c
 The model was wrong                                24        -&gt; tests, instructions</code></pre>
 <p>Only 24 of 200 were a problem of the model. Two people needed two days for this table, and it decided the work of the next three months. Reading 200 chats is the best investment in such a project, and it is almost never done.</p>
 <div class="live"><h4>The interviewer pushes on the metric</h4><div class="tn i"><b>Interviewer</b><p>"Not back in 7 days" can also mean: the customer is angry and never comes back.</p></div><div class="tn y"><b>You</b><p>Yes, that is the hole in the number. So I look at a second one: do they still <em>buy</em> after three months? I compare customers whose chat was solved by the agent with those whose chat was solved by a person, for the same kind of question. If the agent's group buys 3% less, "solved" was not the truth.</p></div><div class="tn i"><b>Interviewer</b><p>People choose themselves if they talk to a person. The groups are not the same.</p></div><div class="tn y"><b>You</b><p>Correct. So for 5% of the chats, chance decides: agent first, or person first. That costs some money, and it is the only honest comparison.</p></div><div class="tn n"><b>What just happened</b><p>The candidate names the weakness of the own metric, and then the weakness of the comparison, and repairs both.</p></div></div>
+<h3>The numbers, and their partners</h3>
+<p>Each number for a support agent can be cheated. So each one has a partner that is read beside it:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Number</th>
+<th>Can be cheated by</th>
+<th>Partner</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Solved without a person</td>
+<td>Making the way to a person hard to find</td>
+<td>No contact on <em>any</em> channel for 7 days</td>
+</tr>
+<tr>
+<td>Chats given to a person</td>
+<td>Keeping difficult ones</td>
+<td>Of those who needed a person, how many got one?</td>
+</tr>
+<tr>
+<td>Short chats</td>
+<td>Ending early</td>
+<td>Right end state in the system</td>
+</tr>
+<tr>
+<td>Answers that are supported (<a href="#rag-metrics">faithfulness</a>)</td>
+<td>Saying little</td>
+<td>Was the question answered?</td>
+</tr>
+<tr>
+<td>Refunds that are right (amount, order)</td>
+<td>Refusing</td>
+<td>Refused by mistake</td>
+</tr>
+</tbody>
+</table>
+<p>For the actions, use the <a href="#agent-metrics">agent metrics</a>: the end state is checked by code, the arguments of <code>refund</code> are checked separately from all others, and each test chat is played five times.</p>
 <h2>12. Deep dive: testing with customers who do not exist</h2>
 <div class="lvl must">Must know<span>about 3 min to say</span></div>
 <p>Before a change goes live, 400 conversations are played. The customer is a model with a role.</p>

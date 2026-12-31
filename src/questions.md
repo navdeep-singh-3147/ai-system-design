@@ -369,6 +369,22 @@ The higher levels are not longer lists of tricks. They are about measuring, choo
 **Weak answer:** "We tried some prompts, and it felt better." [More](#evaluation)
 @end
 
+@q Which metrics do you use for a RAG system?
+**Answer.** "I separate three parts. For the search: context recall, is everything there that the right answer needs, and nDCG or context precision, is it on top. For the model: faithfulness, is each claim supported by the chunks, and answer relevance. For the result: correctness against a reference, and whether it says 'I do not know' at the right moment. The order matters: if recall is 0.6, I do not touch the prompt, because the model cannot use what it never got. Faithfulness and relevance need no reference, so I also run them on some percent of the real traffic."
+
+**Next question:** "Faithfulness is 0.97, and users complain about wrong answers." It is faithful to the chunks, and the chunks are wrong: not found, or an old document. Context recall shows the first, a reference the second.
+
+**Weak answer:** "Accuracy, and we also look at BLEU." [More](#rag-metrics)
+@end
+
+@q Which metrics do you use for an agent?
+**Answer.** "First the result: I compare the state of the system before and after. Is the order cancelled, is there exactly one refund of 540, and did nothing else change? Then reliability: each task five times, and how often are all five right. Then the way, to explain failures: right tools, right arguments, mainly in calls that write, circles, and recovery after an error. Forbidden actions stand alone with a limit of zero. And cost for each *solved* task, because a cheap agent that fails half of the time is expensive when people repair the rest."
+
+**Next question:** "Tool accuracy is 96%, task success is 70%. Where do you look?" At the arguments and at the last steps. It chooses the right tools and fills them badly, or it stops too early. I look for the first wrong step in 20 failed runs.
+
+**Weak answer:** "We read the final answers." An agent can write "refunded" without a refund. [More](#agent-metrics)
+@end
+
 @q You let a model judge the answers of a model. Is that not a circle?
 **Answer.** "It would be, without people. I take 200 answers that people have judged, and compare. The important number is not '88% agree', because if 80% of the answers are good, a judge that always says 'good' has 80%. I ask: of the 40 bad ones, how many does it find? Then I give it clear yes-or-no questions and not a scale from 1 to 10. I know its habits: it likes the first answer, long answers and its own style. So I change the order and use another model family."
 

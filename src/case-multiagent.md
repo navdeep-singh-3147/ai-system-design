@@ -19,6 +19,7 @@ One incident runs through this whole page. It is invented:
 - [Multi-agent systems](#multi-agent): when a team helps, briefs and results
 - [Saving state and recovery](#agent-state): saved steps, and no write twice
 - [Safety and prompt injection](#agent-safety): the email from a stranger
+- [Agent metrics](#agent-metrics): the parts, the way and the end state
 
 **Good to know, not required:** [Tools and the agent loop](#agent-loop), [Agent patterns](#agent-patterns), [Context and memory](#agent-memory), [Rate limits and many customers](#limits-tenancy), [Evaluation](#evaluation).
 
@@ -442,6 +443,17 @@ run INC-88213                              44 s   130,000 tokens   $0.23
   verifier                                  5 s   passed
 ```
 When a plan is wrong, look for the first wrong *fact* and not for the last wrong sentence. And if you want to be faster, only the supplier worker matters. Making stock twice as fast saves nothing.
+
+**The parts, measured alone** (how: [Agent metrics](#agent-metrics)):
+
+| Part | Number | Now | Reaction |
+|---|---|---|---|
+| Lead | Briefs with all six fields | 94% | Under 90%: change its instruction |
+| Workers | Right facts, with a fixed brief and saved data | 95 / 97 / 60% | The supplier worker first |
+| On the way | Facts of the workers that are right in the plan | 57 of 60 | Each lost fact is read |
+| Verifier | Finds planted mistakes / refuses good plans | 82% / 6% | Both numbers, or it can cheat |
+| Complete | Right end state / right in all 5 tries | 90% / 80% | The release rule |
+| Price | For each solved incident, with the planner's time | $0.26 + 1.1 minutes | - |
 
 | Before a release | Rule |
 |---|---|

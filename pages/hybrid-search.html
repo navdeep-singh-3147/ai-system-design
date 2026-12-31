@@ -269,6 +269,7 @@ Recall@10   3 of 4 found                                        = 0.75     was i
 MRR         1 / place of the first right one = 1 / 1            = 1.00     how far must I read?
 nDCG@10     (1.00 + 0.50 + 0.36) / (1.00 + 0.63 + 0.50 + 0.43)  = 0.72     are the good ones on top?</code></pre>
 <p>In <strong>nDCG</strong>, a right chunk in place 1 counts 1.00, in place 3 only 0.50, in place 6 only 0.36. The sum is divided by the best possible order. So with the same recall, a better order gives a higher number. This is what a reranker improves.</p>
+<p>Precision, MAP, graded relevance and the metrics for the <em>answer</em> (<button type="button" class="tm" data-n="faithfulness" data-x="The share of claims in the answer that the found chunks support. It does not say that the chunks are right.">faithfulness</button>, <button type="button" class="tm" data-n="context recall" data-x="Of the facts that the right answer needs, the share that is in the chunks that were found. Needs a right answer.">context recall</button>) are calculated on <a href="#rag-metrics">RAG metrics</a>.</p>
 <h3>Find the broken step</h3>
 <pre data-lang="text" data-file="100 wrong answers, sorted by their cause (invented)"><code>18    the document is not in the index               -&gt; fix the import
 31    in the index, but not in the top 50            -&gt; chunks, keyword search, better question

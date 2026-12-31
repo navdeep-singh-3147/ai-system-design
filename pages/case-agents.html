@@ -13,7 +13,7 @@
 <li><a href="#agent-state">Saving state and recovery</a>: restarts, and no payment twice</li>
 <li><a href="#agent-safety">Safety and prompt injection</a>: the gate for all tools</li>
 </ul>
-<p><strong>Good to know, not required:</strong> <a href="#multi-agent">Multi-agent systems</a>, <a href="#agent-patterns">Agent patterns</a>, <a href="#observability">Observability</a>, <a href="#limits-tenancy">Rate limits and many customers</a>.</p>
+<p><strong>Good to know, not required:</strong> <a href="#agent-metrics">Agent metrics</a>, <a href="#multi-agent">Multi-agent systems</a>, <a href="#agent-patterns">Agent patterns</a>, <a href="#observability">Observability</a>, <a href="#limits-tenancy">Rate limits and many customers</a>.</p>
 <!--/pre-->
 
 <div id="lvUI"></div>
@@ -581,6 +581,50 @@ Cost           $118, 2.8 cents each. Three tasks over $1  [show]
 Questions      610, of which 604 "yes"  -&gt; proposal: limit 2,000 -&gt; 3,000 rupees
 Taken back     11 refunds  [show]</code></pre>
 <p>The proposal in the third line comes from the platform itself. Rules that are never reviewed become wrong in both directions.</p>
+<h3>Numbers that the platform gives to each team for free</h3>
+<p>The gateway sees every call, so it can calculate most <a href="#agent-metrics">agent metrics</a> without any work from the team:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Number</th>
+<th>From</th>
+<th>Alarm</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tool errors, and how often the agent recovers</td>
+<td>Calls after an error</td>
+<td>Recovery under 50%: read the error text of this tool</td>
+</tr>
+<tr>
+<td>Same call three times</td>
+<td>Calls</td>
+<td>More than 1% of the tasks</td>
+</tr>
+<tr>
+<td>Steps against the usual number</td>
+<td>Trace</td>
+<td>Twice the usual number for the slowest 5%</td>
+</tr>
+<tr>
+<td>Claimed, but not done</td>
+<td>Last message against the calls</td>
+<td>Any case with money</td>
+</tr>
+<tr>
+<td>Refused by the gate</td>
+<td>Rules</td>
+<td>A jump: wrong instruction or an attack</td>
+</tr>
+<tr>
+<td>Cost for each <em>solved</em> task</td>
+<td>Trace + end state</td>
+<td>+30% in a week</td>
+</tr>
+</tbody>
+</table>
+<p>Two numbers need the team: the <strong>right end state</strong> (a small function that checks it) and <strong><button type="button" class="tm" data-n="pass^k" data-x="The share of tasks that work in ALL k tries, and not only in one.">pass^5</button></strong> on their 50 test tasks. An agent gets rights for writing only when both exist. So the metrics are not a report. They are the key to the next level of trust.</p>
 <h3>Rolling out the platform</h3>
 <p>Do not begin with 300 teams. Begin with two: one with a harmless agent that only reads, and one with money. The first shows if the platform is easy, the second if it is safe. Then every new agent must use the gateway. The old ones get six months, and after that their keys stop working. Without this last step, the old, unsafe ways stay forever.</p>
 <h2>15. Your turn: review this design</h2>

@@ -20,6 +20,8 @@ lead: The terms that are special to LLM serving and GPU scheduling, each in one 
 | **classifier-free guidance** | The drawing network runs with and without the text, and the difference is made stronger. |
 | **compaction** | The old part of a long context is replaced by a short summary. |
 | **constrained decoding** | Before each token, only tokens that fit the required format are allowed. The form is then always correct. |
+| **context precision** | Are the useful chunks at the top of the list? From 0 to 1. |
+| **context recall** | Of the facts that the right answer needs, the share that is in the chunks that were found. Needs a right answer. |
 | **continuous batching** | The batch is decided again after every token. A finished request leaves at once and a waiting one takes its place. |
 | **contrastive learning** | Training that pulls right pairs together and pushes wrong pairs apart. |
 | **copy-on-write** | Two requests share a memory page until one of them changes it. Only then is the page copied. |
@@ -32,6 +34,7 @@ lead: The terms that are special to LLM serving and GPU scheduling, each in one 
 | **dry run** | The system checks an action and estimates its cost, without really doing it. |
 | **embedding** | A list of numbers that stands for the meaning of a text. Similar meanings have similar numbers. |
 | **epoch** | Not a training epoch. Here it is a number that rises with each start of a job, so an old copy can be recognized. |
+| **faithfulness** | The share of claims in the answer that the found chunks support. It does not say that the chunks are right. |
 | **fan-out** | A join that repeats rows. One order with three deliveries appears three times, so its value is added up three times. |
 | **fencing token** | A rising number that is sent with each write. The storage rejects writes with an older number. |
 | **fragmentation** | Free GPUs that cannot be used, because they are scattered over many servers. |
@@ -63,6 +66,7 @@ lead: The terms that are special to LLM serving and GPU scheduling, each in one 
 | **OCR** | A program that finds the letters in a picture of a page. |
 | **on-policy distillation** | A small model writes, and a strong model says for each token how likely it would have been. |
 | **PagedAttention** | The KV cache is stored in small pages, given out as the text grows. This avoids reserved but unused memory. |
+| **pass^k** | The share of tasks that work in ALL k tries, and not only in one. |
 | **perplexity** | e to the power of the loss. The model hesitates between about this many equally good words. |
 | **pipeline parallelism** | The layers are divided between servers: the first ones on one server, the rest on the next. |
 | **PPO** | A reinforcement learning method in which a separate judge gives points to new answers. |

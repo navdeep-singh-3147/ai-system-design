@@ -19,6 +19,7 @@ Often it is asked in a shorter form:
 - [Embeddings and vector search](#vector-search): the first search
 - [Chunking, hybrid search and reranking](#hybrid-search): finding the right text
 - [Permissions and freshness](#access-freshness): rights inside the search, and what happens when they change
+- [RAG metrics](#rag-metrics): how each part is measured
 
 **Good to know, not required:** [Multi-agent systems](#multi-agent), [Advanced RAG and its alternatives](#advanced-rag), [Hallucination and uncertainty](#hallucination), [Training embedding models](#embedding-training), [Evaluation](#evaluation).
 
@@ -547,14 +548,27 @@ The other 150 have no answer.  "I could not find this"   138     12 invented ans
 ```
 Now you know what to do next. 94 questions are lost *before* the model, and 34 in the model. Without this table, most teams change the model first, because that is easy.
 
-| Step | Number | Target |
-|---|---|---|
-| Retrieval | Recall@20: is the right text in the first 20? | 0.90 |
-| Retrieval | nDCG@10: is it near the top? | 0.75 |
-| Answer | Claims that are supported by the sources (faithfulness) | 0.95 |
-| Answer | Sources that really support their sentence | 0.90 |
-| Answer | Correct, compared with the short right answer | 0.85 |
-| Agent | Tasks solved, and at most 4 steps in the typical run | 0.80 |
+The numbers, and where each one can be measured (how they are calculated: [RAG metrics](#rag-metrics)):
+
+| Step | Number | Target | Needs a right answer? | In production? |
+|---|---|---|---|---|
+| Search | **Recall@20**: is the right text in the first 20? | 0.90 | Yes | - |
+| Search | **nDCG@10**: is it near the top? | 0.75 | Yes | - |
+| Search | **Context precision**: are the 6 chunks useful, and the best on top? | 0.60 | Yes | Without a reference: context relevance |
+| Answer | **Faithfulness**: claims that are supported by the chunks | 0.95 | No | On 3% |
+| Answer | **Citation precision / recall**: does the source say it, has each claim one? | 0.90 / 0.85 | No | On 3% |
+| Answer | **Correctness**: compared with the short right answer | 0.85 | Yes | - |
+| Silence | **"I could not find this" at the right moment** (F1) | 0.85 | Yes | The share, by topic |
+| Agent | Tasks solved, at most 4 steps in the typical run, under 3% tool errors | 0.80 | Yes | Steps, errors, cost |
+
+**Silence, calculated:** of the 150 questions without an answer, it said no to 138. Of the 850 with an answer, it said no to 22 by mistake. So its "no" is right in 138 of 160 cases (86%), and it finds 138 of 150 (92%). F1 = 0.89.
+
+```text file="Three alarms, three different repairs"
+Faithfulness 0.96 -> 0.89, context relevance equal          the model adds things        -> prompt or model version
+Faithfulness equal, "not found" 8% -> 19%                   texts are missing            -> import of one source
+All three equal, correctness in the nightly test falls      the DOCUMENTS are wrong      -> old version came back
+```
+The third line is the reason for the golden set. In production, nobody would have seen it: the answers are perfectly faithful, to an old policy.
 
 **Before a release:** each change of prompt, model, chunk size or search runs through the golden set. If it gets worse, it does not go live. Then it runs quietly beside the old one, then for 5% of the users.
 

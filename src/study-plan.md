@@ -69,7 +69,7 @@ lead: Ten weeks for the design round, then three weeks for models, training and 
 ## Week 7: quality, systems and training
 | Day | Read | Then do this |
 |---|---|---|
-| 43 | [Evaluation](#evaluation) | Write ten test cases with must and must not |
+| 43 | [Evaluation](#evaluation), [RAG metrics](#rag-metrics), [Agent metrics](#agent-metrics) | Write ten test cases with must and must not. Calculate all metrics for one answer by hand |
 | 44 | [Observability](#observability) | Draw the trace of one request in a system you know |
 | 45 | [Queues, retries and failures](#queues-failures) | Explain why a healthy service does not recover |
 | 46 | [Rate limits and many customers](#limits-tenancy) | Calculate the bucket example with other numbers |

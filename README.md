@@ -15,7 +15,7 @@ Interview-depth system designs for GenAI. All concept pages and all twenty-one d
 | Serving | KV cache and batching, Prompt caching, Models across many GPUs, Streaming, Smaller and faster models |
 | Retrieval | Embeddings and vector search, Chunking and hybrid search and reranking, Permissions and freshness, Training embedding models, Advanced RAG |
 | Agents | Tools and the agent loop, Context and memory, Saving state and recovery, Agent patterns, Multi-agent systems |
-| Quality | Evaluation, Safety and prompt injection, Observability, Benchmarks and metrics |
+| Quality | Evaluation, RAG metrics, Agent metrics, Safety and prompt injection, Observability, Benchmarks and metrics |
 | Systems | Queues and retries and failures, Rate limits and many customers, Releasing and operating |
 | Images | Vision-language models, Image generation |
 | Safety and research | Alignment and red teaming, Looking inside a model |

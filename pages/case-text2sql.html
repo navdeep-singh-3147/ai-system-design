@@ -18,7 +18,7 @@
 <li><a href="#agent-loop">Tools and the agent loop</a>: the agent for "why" questions</li>
 <li><a href="#evaluation">Evaluation</a>: comparing results and not the text of the SQL</li>
 </ul>
-<p><strong>Good to know, not required:</strong> <a href="#prompting">Prompting and in-context learning</a>, <a href="#access-freshness">Permissions and freshness</a>, <a href="#hallucination">Hallucination and uncertainty</a>.</p>
+<p><strong>Good to know, not required:</strong> <a href="#agent-metrics">Agent metrics</a>, <a href="#prompting">Prompting and in-context learning</a>, <a href="#access-freshness">Permissions and freshness</a>, <a href="#hallucination">Hallucination and uncertainty</a>.</p>
 <!--/pre-->
 
 <div id="lvUI"></div>
@@ -838,6 +838,69 @@ Every claim from the rows?    "due to a truck shortage" is invented</code></pre>
 </tbody>
 </table>
 <p>With 100 questions, 80 and 84% can be chance: the uncertainty is about 8 points. So compare the same questions one by one.</p>
+<h3>The numbers for the report</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Number</th>
+<th>How</th>
+<th>Now</th>
+<th>Target</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Execution accuracy</strong></td>
+<td>Same result rows as the checked SQL</td>
+<td>78%</td>
+<td>-</td>
+</tr>
+<tr>
+<td><strong>Test-suite accuracy</strong></td>
+<td>The same on 5 small databases with strange rows: two orders for a customer, an inactive one, an order without a delivery</td>
+<td>72%</td>
+<td>It shows how much was luck: 6 points</td>
+</tr>
+<tr>
+<td><strong>All needed tables found</strong></td>
+<td>Strict: 2 of 3 is a miss</td>
+<td>93%</td>
+<td>97%</td>
+</tr>
+<tr>
+<td><strong>Extra tables</strong></td>
+<td>Picked and not needed</td>
+<td>1.4 for each question</td>
+<td>Under 2. They cost only tokens</td>
+</tr>
+<tr>
+<td><strong>Coverage</strong></td>
+<td>Share that gets an answer</td>
+<td>80%</td>
+<td>80%</td>
+</tr>
+<tr>
+<td><strong>Selective accuracy</strong></td>
+<td>Right, among the given answers</td>
+<td>90%</td>
+<td>90%</td>
+</tr>
+<tr>
+<td><strong>Right "no" and right questions back</strong></td>
+<td>On the 10 to 15% that must not be answered</td>
+<td>84%</td>
+<td>90%</td>
+</tr>
+<tr>
+<td><strong>Explanation supported</strong></td>
+<td>Claims in the two sentences that the rows prove</td>
+<td>96%</td>
+<td>99%</td>
+</tr>
+</tbody>
+</table>
+<p>For the agent that answers "why", add three numbers from <a href="#agent-metrics">Agent metrics</a>: claims with a query behind them (must be 100%, code checks it), calls for each investigation (typically 7, at most 12), and the share of investigations in which an analyst finds the same main cause.</p>
+<p><strong>In production, without checked SQL:</strong> the share of queries that analysts change by hand, the distance from the certified total, and how often the same question is asked again in other words.</p>
 <h3>Rolling it out</h3>
 <table class="stack">
 <thead>

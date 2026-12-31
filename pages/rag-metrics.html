@@ -1,0 +1,508 @@
+<header class="ph"><div class="eb">Concepts: quality</div><h1>RAG metrics</h1><p class="lead">Context recall, context precision, faithfulness, answer relevance and the others. What each one measures, which ones need a right answer to compare with, how to calculate them by hand, and which part to repair when one of them falls.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>Your assistant answers from documents, and an answer is wrong. "The quality is 81%" does not help you. Was the right text not found? Was it found and drowned in bad ones? Did the model add something? Or was the document itself old? Each of these has its own number. Interviewers ask: "Which metrics do you use for RAG, and what do you do if <button type="button" class="tm" data-n="faithfulness" data-x="The share of claims in the answer that the found chunks support. It does not say that the chunks are right.">faithfulness</button> is high and users are still unhappy?"</p>
+<p>How to build a test set, and how to know if a difference is real, is on <a href="#evaluation">Evaluation</a>. For agents, see <a href="#agent-metrics">Agent metrics</a>.</p>
+<div id="lvUI"></div>
+
+<h2>The map: four things, and the lines between them</h2>
+<div class="lvl must">Must know</div>
+<p>Every RAG metric compares two of four things: the <strong>question</strong>, the <strong>context</strong> (the chunks that were found), the <strong>answer</strong>, and the <strong>reference</strong> (the right answer, written by a person).</p>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 685 55" style="width:685px" role="img" aria-label="What is compared with what? Click a box."><defs><marker id="mkragmetrics1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M98.1 27.5H152.7" marker-end="url(#mkragmetrics1)"/><path class="ed" d="M303.1 27.5H352.1" marker-end="url(#mkragmetrics1)"/><path class="ed" d="M456.9 27.5H517.1" marker-end="url(#mkragmetrics1)"/><g class="nd n-bx" data-t="Question" data-d="The only thing that you always have." data-w="Everything is judged by whether it helps this question."><rect x="2.0" y="2.0" width="94.1" height="51" rx="9"/><text class="nt" x="49.1" y="24.0" text-anchor="middle">Question</text><text class="ns" x="49.1" y="39.0" text-anchor="middle">from the user</text></g><g class="nd n-b" data-t="Context" data-d="Context against the question: is it about the topic? Context against the reference: is everything there that the right answer needs?" data-w="Judges the SEARCH." data-o="Look only at the answer." data-x="You repair the model although the search is broken."><rect x="155.7" y="2.0" width="145.4" height="51" rx="9"/><text class="nt" x="228.4" y="24.0" text-anchor="middle">Context</text><text class="ns" x="228.4" y="39.0" text-anchor="middle">chunks that were found</text></g><g class="nd n-a" data-t="Answer" data-d="Answer against the context: is each claim supported? Answer against the question: does it answer what was asked?" data-w="Judges the MODEL." data-o="One number for everything." data-x="You do not know what to repair."><rect x="355.1" y="2.0" width="99.8" height="51" rx="9"/><text class="nt" x="405.0" y="24.0" text-anchor="middle">Answer</text><text class="ns" x="405.0" y="39.0" text-anchor="middle">from the model</text></g><g class="nd n-t" data-t="Reference" data-d="Answer against the reference: is it really right? Only this comparison finds a document that is itself wrong." data-w="Judges the RESULT." data-o="Leave it out, because it is work." data-x="Faithful and wrong answers look perfect."><rect x="520.1" y="2.0" width="162.5" height="51" rx="9"/><text class="nt" x="601.4" y="24.0" text-anchor="middle">Reference</text><text class="ns" x="601.4" y="39.0" text-anchor="middle">right answer, by a person</text></g><text class="el" x="125.4" y="21.5" text-anchor="middle">search</text><text class="el" x="327.6" y="21.5" text-anchor="middle">model</text><text class="el" x="487.0" y="21.5" text-anchor="middle">compare</text></svg></div><figcaption>What is compared with what? Click a box.</figcaption></figure>
+<table class="stack">
+<thead>
+<tr>
+<th></th>
+<th>Metric</th>
+<th>Compares</th>
+<th>Needs a reference?</th>
+<th>Judges</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Search</td>
+<td><strong><button type="button" class="tm" data-n="context recall" data-x="Of the facts that the right answer needs, the share that is in the chunks that were found. Needs a right answer.">Context recall</button></strong></td>
+<td>Reference ↔ context</td>
+<td><strong>Yes</strong></td>
+<td>Is everything there that the right answer needs?</td>
+</tr>
+<tr>
+<td></td>
+<td><strong><button type="button" class="tm" data-n="context precision" data-x="Are the useful chunks at the top of the list? From 0 to 1.">Context precision</button></strong></td>
+<td>Context ↔ reference or question</td>
+<td>Both forms exist</td>
+<td>Are the useful chunks at the top?</td>
+</tr>
+<tr>
+<td></td>
+<td><strong>Context relevance</strong></td>
+<td>Context ↔ question</td>
+<td>No</td>
+<td>How much of it is about the topic?</td>
+</tr>
+<tr>
+<td>Model</td>
+<td><strong>Faithfulness</strong> (groundedness)</td>
+<td>Answer ↔ context</td>
+<td>No</td>
+<td>Is each claim supported?</td>
+</tr>
+<tr>
+<td></td>
+<td><strong>Answer relevance</strong></td>
+<td>Answer ↔ question</td>
+<td>No</td>
+<td>Does it answer what was asked?</td>
+</tr>
+<tr>
+<td></td>
+<td><strong>Citation precision and <button type="button" class="tm" data-n="recall" data-x="Of everything that should be found, the share that is found.">recall</button></strong></td>
+<td>Sources ↔ claims</td>
+<td>No</td>
+<td>Do the sources say it? Has each claim one?</td>
+</tr>
+<tr>
+<td></td>
+<td><strong>Noise sensitivity</strong></td>
+<td>Answer ↔ reference and context</td>
+<td><strong>Yes</strong></td>
+<td>Do bad chunks lead it astray?</td>
+</tr>
+<tr>
+<td>Result</td>
+<td><strong>Answer correctness</strong></td>
+<td>Answer ↔ reference</td>
+<td><strong>Yes</strong></td>
+<td>Is it right?</td>
+</tr>
+<tr>
+<td></td>
+<td><strong>Abstention</strong></td>
+<td>Answer ↔ "has an answer?"</td>
+<td><strong>Yes</strong></td>
+<td>Does it say no at the right moment?</td>
+</tr>
+</tbody>
+</table>
+<h3>With and without a reference</h3>
+<p>This difference decides <em>where</em> you can use a metric.</p>
+<table class="stack">
+<thead>
+<tr>
+<th></th>
+<th>With reference</th>
+<th>Without reference (reference-free)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Needs</td>
+<td>A right answer or the right chunks, checked by a person</td>
+<td>Only question, context and answer</td>
+</tr>
+<tr>
+<td>Price</td>
+<td>10 to 20 minutes of an expert for each case</td>
+<td>A model call</td>
+</tr>
+<tr>
+<td>Where</td>
+<td>Before a release, on the <button type="button" class="tm" data-n="golden set" data-x="Real questions with right answers that people have checked. Each change is tested against it.">golden set</button></td>
+<td><strong>In production,</strong> on real questions that nobody has answered before</td>
+</tr>
+<tr>
+<td>Finds</td>
+<td>Wrong documents, missing facts</td>
+<td>Invented claims, off-topic answers, bad chunks</td>
+</tr>
+<tr>
+<td>Blind for</td>
+<td>Questions that are not in your set</td>
+<td><strong>An answer that is faithful to a wrong document</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The three numbers without a reference are often called the <strong>RAG triad</strong>: context relevance, groundedness, answer relevance. If all three are high, the answer is about the question, and it stands in the sources. It is <em>not</em> proven that it is true.</p>
+<h2>One question, all metrics by hand</h2>
+<div class="lvl must">Must know</div>
+<p>Lena asks: "How long is parental leave in Germany, and when must I tell my employer?" This is what the system did. The example is invented.</p>
+<pre data-lang="text" data-file="The reference, divided into claims (by an expert)"><code>R1   up to 36 months for each child
+R2   tell the employer in writing, 7 weeks before
+R3   working part-time during the leave is possible</code></pre>
+<pre data-lang="text" data-file="The five chunks that were found, in this order"><code>1   Policy v4, German addendum     "up to 36 months for each child"                 useful (R1)
+2   Office Berlin                  "how to book a meeting room"                     useless
+3   HR FAQ, Elternzeit             "written notice, 7 weeks before"                 useful (R2)
+4   Policy v3, REPLACED            "notice: 8 weeks before"                         old, wrong
+5   Policy France                  "parental leave in France"                       useless</code></pre>
+<pre data-lang="text" data-file="The answer, divided into claims (by a small model)"><code>A1   "You can take up to 36 months for each child [1]."
+A2   "Tell your employer 8 weeks before [4]."
+A3   "The time also counts for your pension."</code></pre>
+<h3>The search</h3>
+<p><strong>Context recall: is everything there?</strong> Take each claim of the reference and look for it in the chunks. R1 is in chunk 1, R2 in chunk 3, R3 nowhere.</p>
+<blockquote>
+<p>context recall = supported claims of the reference / all claims of the reference = 2 / 3 = <strong>0.67</strong></p>
+</blockquote>
+<p>So even a perfect model could not have mentioned part-time work. This is the ceiling for everything after it.</p>
+<p><strong>Context precision: are the good ones on top?</strong> For each <em>useful</em> chunk, look how many of the chunks up to there are useful, and take the average:</p>
+<blockquote>
+<p>chunk 1: 1 of 1 = 1.00. Chunk 3: 2 of 3 = 0.67. Average = <strong>0.83</strong></p>
+</blockquote>
+<p>If the same two chunks stood at places 4 and 5, it would be (1/4 + 2/5) / 2 = 0.33. The same chunks, another order. So this metric judges the <em><button type="button" class="tm" data-n="reranker" data-x="A model that reads the question and one text together and says how well the text answers it.">reranker</button></em>.</p>
+<p><strong>Context relevance:</strong> 2 of 5 chunks are about the question in a useful way = <strong>0.40</strong>. It needs no reference, so it can run in production. A low value means that you pay for noise.</p>
+<h3>The model</h3>
+<p><strong>Faithfulness: does each claim stand in the context?</strong> A1 yes (chunk 1). A2 <strong>yes</strong> (chunk 4 says 8 weeks). A3 no.</p>
+<blockquote>
+<p>faithfulness = supported claims / all claims of the answer = 2 / 3 = <strong>0.67</strong></p>
+</blockquote>
+<p>Look at A2. It is <em>wrong</em>, and it counts as faithful, because an old document says it. Faithfulness judges the honesty of the model and not the truth.</p>
+<p><strong>Answer relevance:</strong> the answer is about length and notice, exactly what was asked: high, about <strong>0.9</strong>. A common way to measure it: a model writes three questions that this answer would fit to, and their embeddings are compared with the real question. A side topic (A3, the pension) and evasive answers ("it depends on many things") pull the value down. It says nothing about truth.</p>
+<p><strong>Citation precision:</strong> 2 sources are given, and both really say it = <strong>1.00</strong>. <strong>Citation recall:</strong> 2 of 3 claims have a source = <strong>0.67</strong>.</p>
+<h3>The result</h3>
+<p><strong>Answer correctness.</strong> Compare the claims of the answer with those of the reference:</p>
+<pre data-lang="text" data-file="Right, wrong, missing"><code>Right      (in both)                      A1 = R1                              1
+Wrong      (in the answer, not right)     A2, A3                               2
+Missing    (in the reference, not said)   R2, R3                               2
+
+precision = 1 / (1 + 2) = 0.33     recall = 1 / (1 + 2) = 0.33     F1 = 0.33</code></pre>
+<p><strong>Noise sensitivity:</strong> 1 of 3 claims (A2) is wrong <em>because</em> of a bad chunk = <strong>0.33</strong>. Here low is good. It shows that the old policy did real damage.</p>
+<h3>Read the whole picture</h3>
+<pre data-lang="text" data-file="One answer, nine numbers"><code>Context recall      0.67     part-time was not found                 -&gt; search, chunks
+Context precision   0.83     fine
+Context relevance   0.40     three of five chunks are ballast        -&gt; stop earlier, better reranker
+Faithfulness        0.67     A3 was invented                         -&gt; check of the claims
+Answer relevance    0.90     fine
+Citations           1.00 / 0.67     A3 has no source                 -&gt; refuse claims without a source
+Noise sensitivity   0.33     the OLD policy won                      -&gt; hide replaced versions
+Correctness (F1)    0.33     the user got a wrong date               &lt;- what Lena feels</code></pre>
+<p>With "correctness 0.33" alone, you would try a larger model. The other numbers show three different repairs, and none of them is a larger model.</p>
+<div class="live"><h4>The interviewer starts with the classic question</h4><div class="tn i"><b>Interviewer</b><p>Faithfulness is 0.97, and users say that the answers are wrong. How can that be?</p></div><div class="tn y"><b>You</b><p>Faithfulness only compares the answer with the chunks. So the chunks are wrong or incomplete. I look at context recall: if it is low, the right text is not found, and the model honestly answers from the wrong one. If it is high, the documents themselves are old, or they disagree.</p></div><div class="tn i"><b>Interviewer</b><p>How do you find out which one?</p></div><div class="tn y"><b>You</b><p>With the reference. I take 50 of these cases, and an expert writes the right answer with its document. Is the document in the index? Was it found? Was an older version found too? After an hour I have a table.</p></div><div class="tn i"><b>Interviewer</b><p>And the opposite: correctness 0.9, but faithfulness only 0.6?</p></div><div class="tn y"><b>You</b><p>Then the model answers from its own knowledge. It is right by luck, for well-known facts. For our internal rules, it will invent. I would treat this as a serious problem, although the users are happy today.</p></div><div class="tn n"><b>What just happened</b><p>The two numbers disagree in both directions, and each direction has its own meaning. This is the most frequent RAG question of all.</p></div></div>
+<h2>Metrics for the search alone</h2>
+<div class="lvl must">Must know</div>
+<p>If you know the right chunks for each question, you need no model as a judge. These metrics are exact, free and take seconds. So use them first.</p>
+<p>The search returned ten chunks. Four chunks in the whole collection belong to the answer, and they were found at places 1, 3 and 6.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Metric</th>
+<th>Question</th>
+<th>Calculation</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Hit rate@5</strong></td>
+<td>Is at least one right chunk in the first 5?</td>
+<td>yes</td>
+<td>1</td>
+</tr>
+<tr>
+<td><strong>Precision@5</strong></td>
+<td>How many of the first 5 are right?</td>
+<td>2 / 5</td>
+<td>0.40</td>
+</tr>
+<tr>
+<td><strong>Recall@5</strong></td>
+<td>How many of all right ones are in the first 5?</td>
+<td>2 / 4</td>
+<td>0.50</td>
+</tr>
+<tr>
+<td><strong>Recall@10</strong></td>
+<td>The same for 10</td>
+<td>3 / 4</td>
+<td>0.75</td>
+</tr>
+<tr>
+<td><strong>MRR</strong></td>
+<td>Where is the first right one?</td>
+<td>1 / 1</td>
+<td>1.00</td>
+</tr>
+<tr>
+<td><strong>MAP</strong></td>
+<td>Are all of them near the top?</td>
+<td>(1/1 + 2/3 + 3/6) / 4</td>
+<td>0.54</td>
+</tr>
+<tr>
+<td><strong><button type="button" class="tm" data-n="nDCG" data-x="A number for the order of search results, from 0 to 1. A right result at the top counts more than one further down.">nDCG@10</button></strong></td>
+<td>The same, with a softer curve, also with grades</td>
+<td>see below</td>
+<td>0.72</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="python" data-file="search_metrics.py"><code>from math import log2
+
+def search_metrics(found, right, k):
+    hits = [1 if c in right else 0 for c in found[:k]]
+    first = next((i for i, h in enumerate(hits, 1) if h), None)
+    ap = sum(sum(hits[:i]) / i for i, h in enumerate(hits, 1) if h) / len(right)
+    dcg = sum(h / log2(i + 1) for i, h in enumerate(hits, 1))
+    best = sum(1 / log2(i + 1) for i in range(1, min(len(right), k) + 1))
+    return {"hit": int(any(hits)), "precision": sum(hits) / k, "recall": sum(hits) / len(right),
+            "mrr": 1 / first if first else 0, "map": round(ap, 2), "ndcg": round(dcg / best, 2)}
+
+found = ["a", "x", "b", "y", "z", "c", "u", "v", "w", "t"]      # what the search returned
+right = {"a", "b", "c", "d"}                                    # "d" was never found
+print(5, search_metrics(found, right, 5))
+print(10, search_metrics(found, right, 10))</code></pre><pre data-lang="text" data-file="Output"><code>5 {'hit': 1, 'precision': 0.4, 'recall': 0.5, 'mrr': 1.0, 'map': 0.42, 'ndcg': 0.59}
+10 {'hit': 1, 'precision': 0.3, 'recall': 0.75, 'mrr': 1.0, 'map': 0.54, 'ndcg': 0.72}</code></pre>
+<p><strong>Which one do you use when?</strong></p>
+<table class="stack">
+<thead>
+<tr>
+<th>Situation</th>
+<th>Metric</th>
+<th>Because</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>First search, before the reranker</td>
+<td><strong>Recall@50</strong></td>
+<td>It may bring ballast, but it must not lose anything</td>
+</tr>
+<tr>
+<td>After the reranker</td>
+<td><strong>nDCG@10</strong>, or context precision</td>
+<td>Now the order counts</td>
+</tr>
+<tr>
+<td>One right document for each question (FAQ)</td>
+<td><strong>MRR</strong> or hit rate</td>
+<td>There is only one to find</td>
+</tr>
+<tr>
+<td>Answers from several places</td>
+<td><strong>Recall@k</strong>, strict: <em>all</em> needed chunks</td>
+<td>Two of three are not enough</td>
+</tr>
+</tbody>
+</table>
+<p><strong>With grades.</strong> In real life, a chunk is not only right or wrong. An expert gives 3 (answers it), 2 (helps), 1 (a little) or 0. nDCG can use this: a chunk with 3 in place 5 hurts more than a chunk with 1. For the example with the grades 3, 2 and 1 at the same places, and a missing one with 2, the value is 0.77.</p>
+<p><strong>Where do the right chunks come from?</strong> From people for 200 questions. For more: take a chunk, let a model write a question for it, and this chunk is the right one. Careful: other chunks may answer it too, and then a good search is punished. So let people look at the "wrong" results at the top. 10 to 20% of them are often right, and must be added.</p>
+<h2>When must it say "I do not know"?</h2>
+<div class="lvl must">Must know</div>
+<p>A RAG system needs a metric for silence. Take 1,000 questions, of which 150 have no answer in the documents:</p>
+<pre data-lang="text" data-file="Did it say no at the right moment? (invented)"><code>                              It answered        It said "I could not find this"
+Has an answer (850)               828                       22        too careful
+Has no answer (150)                12                      138        right
+
+When it says no, is it right?          138 / 160 = 86%        precision of the "no"
+How many of the needed "no" did it say? 138 / 150 = 92%        recall of the "no"
+F1                                                 89%</code></pre>
+<p>The 12 are the dangerous ones: invented answers. The 22 are annoying. How much each one costs depends on the topic, see <a href="#hallucination">Hallucination</a>.</p>
+<p>Two more numbers belong together: <strong>coverage</strong> (how many questions get an answer at all) and <strong>selective accuracy</strong> (how many of the <em>given</em> answers are right). A system that answers only the ten easiest questions has 100% selective accuracy, and it helps nobody. Always report both.</p>
+<h2>Which part do I repair?</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Recall of the context</th>
+<th>Faithfulness</th>
+<th>Correctness</th>
+<th>What happened</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>High</td>
+<td>High</td>
+<td>High</td>
+<td>Good</td>
+<td>Look at time and price</td>
+</tr>
+<tr>
+<td><strong>Low</strong></td>
+<td>High</td>
+<td>Low</td>
+<td>Honest answer from the wrong text</td>
+<td>Search: chunks, keyword search, question repair</td>
+</tr>
+<tr>
+<td>High</td>
+<td><strong>Low</strong></td>
+<td>Low</td>
+<td>The right text was there, and the model added or mixed something</td>
+<td>Prompt, fewer chunks, check of the claims, better model</td>
+</tr>
+<tr>
+<td>High</td>
+<td>High</td>
+<td><strong>Low</strong></td>
+<td>The <em>documents</em> are wrong, old, or disagree</td>
+<td>Owners, versions, dates</td>
+</tr>
+<tr>
+<td>Low</td>
+<td>Low</td>
+<td><strong>High</strong></td>
+<td>The model knows it from its training</td>
+<td>Dangerous. Test questions that only your documents can answer</td>
+</tr>
+<tr>
+<td>Low</td>
+<td>High, and it says "not found"</td>
+<td>-</td>
+<td>It works as it should</td>
+<td>Is the document missing in the company?</td>
+</tr>
+</tbody>
+</table>
+<p>Go from left to right. If context recall is 0.6, every hour on the prompt is wasted: the model cannot use what it never got.</p>
+<h2>How is it really calculated?</h2>
+<div class="lvl must">Must know</div>
+<p>Most of these metrics need a model as a judge. Know what happens inside, because the interviewer will ask how far you trust the number.</p>
+<ol class="walk">
+<li><strong>Divide the answer into claims.</strong> "Refunds take 5 to 7 days after we receive the parcel" has two: the time, and when it begins. A small model does this.</li>
+<li><strong>Ask for each claim:</strong> "Can this be concluded from these chunks? yes / no / contradicted." Give all chunks and one claim.</li>
+<li><strong>Count.</strong> Supported / all.</li>
+<li><strong>Average over the test set,</strong> and also look at the share of answers with <em>at least one</em> unsupported claim. A user feels this second number.</li>
+</ol>
+<pre data-lang="text" data-file="Why the average alone is too friendly (example)"><code>100 answers with 8 claims each. 95% of the claims are supported.
+If the 40 bad claims are spread over 34 answers, 34% of the users get at least one invented claim</code></pre>
+<h3>Four things that make these numbers unreliable</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Problem</th>
+<th>Example</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The judge changes its mind</td>
+<td>The same answer: 0.80, then 0.90</td>
+<td>Fix the model and version, temperature 0, run three times for small sets</td>
+</tr>
+<tr>
+<td>Few claims, large steps</td>
+<td>An answer with 2 claims can only be 0, 0.5 or 1</td>
+<td>Look at the set and never at a single answer</td>
+</tr>
+<tr>
+<td>Empty is perfect</td>
+<td>"I cannot help" has no claims. Faithfulness 1.0?</td>
+<td>Count "no answer" separately, before the average</td>
+</tr>
+<tr>
+<td>The tools differ</td>
+<td>The same name, another formula</td>
+<td>Compare numbers only within one tool and one version</td>
+</tr>
+</tbody>
+</table>
+<p>And before you believe the judge: 200 claims, judged by two people. How many unsupported ones does it find? See <a href="#evaluation">Evaluation</a>.</p>
+<pre data-lang="text" data-file="What does it cost? 500 test cases, a small model as the judge"><code>Divide into claims              500 calls
+Check 6 claims each           3,000 calls  x 3,500 tokens (the chunks)       &lt;- nearly everything
+Relevance, correctness        1,000 calls
+Together about 13 million tokens = some dollars. Cheap enough for each release, too much for each commit
+Trick: check all 6 claims in ONE call: 500 calls and not 3,000. Test if the judge stays as good</code></pre>
+<div class="live"><h4>The interviewer pushes on production</h4><div class="tn i"><b>Interviewer</b><p>In production you have no references. What do you measure?</p></div><div class="tn y"><b>You</b><p>The triad on a sample of 2 to 5%: context relevance, faithfulness, answer relevance. Free signals for all: best reranker score, share of "I could not find this", share of claims with a source, and if people ask again within two minutes.</p></div><div class="tn i"><b>Interviewer</b><p>Faithfulness falls from 0.96 to 0.90 on Tuesday. What do you do?</p></div><div class="tn y"><b>You</b><p>First, is it real? With 300 judged answers of 6 claims each, 6 points are not chance. Then by source: is it one group of documents? Then the other two numbers. If context relevance fell too, the search changed, and the model fills the gaps. If only faithfulness fell, I look at prompt and model.</p></div><div class="tn i"><b>Interviewer</b><p>And how do you find mistakes that these three cannot see?</p></div><div class="tn y"><b>You</b><p>The faithful but wrong ones? With the golden set each night, and with people: 50 answers a week for an expert. Plus one trick: I compare the date of the used document with the newest version. That needs no judge and finds the old-policy problem at once.</p></div><div class="tn n"><b>What just happened</b><p>Without a reference in production, with a reference each night, people for the rest, and a simple rule for a known hole. That is a complete system.</p></div></div>
+<h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: 0.98 and a lawsuit</h4><p>An insurance assistant shows faithfulness 0.98 on the dashboard for months. Then a customer sues. He was told that water damage is covered for 30 days. The rule had been 14 days since spring. The answer was perfectly faithful, to the old brochure. Nobody measured correctness, because "the experts have no time for references".</p></div>
+<p>They now have 150 references for the questions about money and deadlines only. That took two experts four days. The number "correctness" was 0.83 on the first day, and all 17 points came from old documents.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>All metrics rise, users are not happier</td>
+<td>The test questions are too easy, or written by a model</td>
+<td>Real questions</td>
+</tr>
+<tr>
+<td>Context precision falls after you raised k</td>
+<td>More chunks, more ballast</td>
+<td>That is normal. Look at recall and correctness together</td>
+</tr>
+<tr>
+<td>Faithfulness rises, correctness falls</td>
+<td>It became more careful and leaves things out</td>
+<td>Look at the <em>recall</em> of the correctness</td>
+</tr>
+<tr>
+<td>Answer relevance is low for right answers</td>
+<td>Short answers: "Yes, 7 days"</td>
+<td>Known weakness. Use a judge with a clear question</td>
+</tr>
+<tr>
+<td>Numbers jump between two runs</td>
+<td>Judge without a fixed version</td>
+<td>Fix it, repeat</td>
+</tr>
+</tbody>
+</table>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>First metric</td>
+<td>Recall@50 with known chunks</td>
+<td>Exact, free, and it is the ceiling</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Core set before a release</td>
+<td>Context recall, faithfulness, correctness, abstention</td>
+<td>Search, model, result, silence</td>
+<td>Many sources: citations too</td>
+</tr>
+<tr>
+<td>In production</td>
+<td>Triad on 2 to 5%, plus free signals</td>
+<td>No reference exists</td>
+<td>-</td>
+</tr>
+<tr>
+<td>References</td>
+<td>150 to 300, first for money, law and health</td>
+<td>Only they find wrong documents</td>
+<td>The rules change</td>
+</tr>
+<tr>
+<td>Targets</td>
+<td>Recall@20 0.90, faithfulness 0.95, citation precision 0.90, "no" F1 0.85</td>
+<td>A start for a company assistant</td>
+<td>The price of a mistake</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"I separate search, model and result. For the search: context recall tells me if everything needed was found, and context precision or nDCG if it is on top. For the model: faithfulness, is each claim supported by the chunks, and answer relevance. For the result: correctness against a reference, and if it says 'I do not know' at the right moment. The triad needs no reference, so I use it in production. Its blind spot is an answer that is faithful to a wrong document, and only references find that. If a number falls, I start with the search, because the model cannot use what it never got."</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Es et al., "Ragas: Automated Evaluation of Retrieval Augmented Generation", 2023. The authors proposed to measure faithfulness, answer relevance and context relevance without a reference: an answer is divided into statements, and a model checks each one against the context. They compared with people's choices on questions about Wikipedia pages. Faithfulness fitted best, context relevance was the hardest. What it means for you: trust the three numbers to a different degree. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2309.15217">Paper</a></li>
+<li>Ragas documentation, list of metrics. It has context precision and recall, noise sensitivity, faithfulness and response relevancy, and separate groups for agents, SQL and text comparison. What it means for you: the names on this page are the ones that people use, but read the formula of your version. <a target="_blank" rel="noopener" href="https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/">List</a></li>
+<li>Järvelin and Kekäläinen, "Cumulated gain-based evaluation of IR techniques", 2002. The origin of nDCG: useful documents count, and they count less the further down they stand. What it means for you: search has been measured for decades. You do not need to invent anything for this part. <a target="_blank" rel="noopener" href="https://dl.acm.org/doi/10.1145/582415.582418">Paper</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<details class="qa"><summary><span>&quot;Faithfulness is 0.98, so our answers are right.&quot;</span></summary><div><p>They are supported by <em>your documents</em>. If a document is old, the answer is faithful and wrong. Only a reference shows this.</p></div></details>
+<details class="qa"><summary><span>&quot;We raised k from 5 to 20, and context recall rose from 0.7 to 0.9. Great.&quot;</span></summary><div><p>Perhaps. Context precision fell, the prompt is four times longer, and the model may be distracted. Look at correctness and price before you are happy.</p></div></details>
+<details class="qa"><summary><span>&quot;Our answer relevance is 0.93, so users get what they need.&quot;</span></summary><div><p>It only says that the answer is <em>about</em> the question. "Parental leave in Germany is 12 months" would be very relevant, and wrong.</p></div></details>
+<details class="qa"><summary><span>&quot;Average faithfulness is 0.95. So 95% of the answers are fine.&quot;</span></summary><div><p>0.95 of the <em>claims</em>. With eight claims for each answer, a third of the answers can contain an invented one.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>The reference has 5 claims. 4 are in the chunks. The answer has 4 claims: 3 are supported by the chunks and right, 1 is in no chunk and wrong. Calculate context recall, faithfulness and correctness.</span></summary><div><p>Context recall 4 / 5 = 0.80. Faithfulness 3 / 4 = 0.75. Correctness: right 3, wrong 1, missing 2. Precision 0.75, recall 0.60, F1 = 0.67.</p></div></details>
+<details class="qa"><summary><span>Useful chunks stand at places 2 and 3 of 5. What is the context precision?</span></summary><div><p>Place 2: 1 of 2 = 0.50. Place 3: 2 of 3 = 0.67. Average 0.58. If they stood at 1 and 2, it would be 1.00.</p></div></details>
+<details class="qa"><summary><span>You have no references and one week. What do you do?</span></summary><div><p>Day 1: known chunks for 100 real questions, so that you have recall and nDCG. Day 2: the triad on 300 answers from the log. Days 3 to 5: references only for the 60 questions where a mistake is expensive. That covers all three parts.</p></div></details></section>

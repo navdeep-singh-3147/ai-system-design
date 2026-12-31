@@ -15,7 +15,7 @@ meta: 45-minute design round
 - [Multi-agent systems](#multi-agent): a lead, workers that read, and what they send each other
 - [Context and memory](#agent-memory): 400,000 tokens become one table
 
-**Good to know, not required:** [Tools and the agent loop](#agent-loop), [Agent patterns](#agent-patterns), [Saving state and recovery](#agent-state), [Hallucination and uncertainty](#hallucination), [Advanced RAG and its alternatives](#advanced-rag).
+**Good to know, not required:** [RAG metrics](#rag-metrics), [Tools and the agent loop](#agent-loop), [Agent patterns](#agent-patterns), [Saving state and recovery](#agent-state), [Hallucination and uncertainty](#hallucination), [Advanced RAG and its alternatives](#advanced-rag).
 
 The fast version of this product is [design 10](#case-search).
 
@@ -450,6 +450,8 @@ Found by workers                             980      110 lost while reading
 In the table, but not in the report          -60
 In the report                                920      74%
 ```
+In the words of [RAG metrics](#rag-metrics): the 74% are the *recall* of the report. It needs a partner, or long reports win: the **precision**, which is the share of claims that are supported by their source (96%) and that an expert calls useful (81%). For the way of the agent, the team watches searches without a new fact (18%) and pages that two workers read (4%).
+
 This small table tells the team where to work. Here, the plan loses the most. A better writing model would have gained at most 5 points.
 
 ### Rolling it out

@@ -213,6 +213,8 @@ nDCG@10     (1.00 + 0.50 + 0.36) / (1.00 + 0.63 + 0.50 + 0.43)  = 0.72     are t
 ```
 In **nDCG**, a right chunk in place 1 counts 1.00, in place 3 only 0.50, in place 6 only 0.36. The sum is divided by the best possible order. So with the same recall, a better order gives a higher number. This is what a reranker improves.
 
+Precision, MAP, graded relevance and the metrics for the *answer* (faithfulness, context recall) are calculated on [RAG metrics](#rag-metrics).
+
 ### Find the broken step
 ```text file="100 wrong answers, sorted by their cause (invented)"
 18    the document is not in the index               -> fix the import
