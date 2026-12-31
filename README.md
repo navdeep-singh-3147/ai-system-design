@@ -1,6 +1,6 @@
 # GenAI System Design
 
-Interview-depth system designs for GenAI. All concept pages and all twenty designs are ready. Each one is worked through the way a 45-minute interview runs, and the concepts behind it are explained separately, in simple English.
+Interview-depth system designs for GenAI. All concept pages and all twenty-one designs are ready. Each one is worked through the way a 45-minute interview runs, and the concepts behind it are explained separately, in simple English.
 
 **Read it here: https://navdeep-singh-3147.github.io/ai-system-design/**
 
@@ -42,6 +42,7 @@ Interview-depth system designs for GenAI. All concept pages and all twenty desig
 | 18 | Large-scale LLM training |
 | 19 | Research agent with citations |
 | 20 | Text-to-SQL |
+| 21 | Multi-agent system |
 
 For the other rounds: a question bank by level, ML coding from scratch, debugging a training run, and a page on projects, behaviour and roles. There is also a method for the 45 minutes, a study plan, systems coding practice and a list of technical terms.
 

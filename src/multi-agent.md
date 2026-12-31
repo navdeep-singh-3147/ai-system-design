@@ -13,23 +13,9 @@ One example runs through the page. It is invented, but planners do this job ever
 <div id="lvUI"></div>
 @end
 
-@flow The system for the late shipment. Click a box for the reason, the alternative and the trap.
-col: g|Gate|code|bx|Is this a real problem? 6,000 / 1,500 = 4 days of stock, and the truck needs 8. Yes. With 10 days of stock, no agent would start.|A rule costs nothing.|Start agents for each message.|You pay for cases that a rule could close. ;; l|Lead|writes the briefs|b|One agent owns the decision. It writes a brief for each worker.|One owner, one plan.|Agents discuss until they agree.|Nobody can explain the result.
-col: s|Stock worker|only reads|t|Finds the gap, and a warehouse that can help: Nagpur has 14,000 cases and sells 1,000 a day.|It reads thousands of rows and returns two numbers.|The lead reads all rows itself.|The important line is lost in the middle. ;; f|Logistics worker|only reads|t|Gets prices and times for trucks.|Runs at the same time as the others.|One after the other.|Three times the waiting. ;; e|Supplier worker|only reads emails|a|Reads what strangers wrote. It has no other tool and no other data.|An email can contain hidden orders.|Give the lead the mailbox.|A stranger then steers the agent that decides.
-col: k|Lead|makes one plan|b|Compares the ways and chooses one, from the results of the workers.|Planning needs one head.|Each worker plans its part.|Parts that do not fit together. ;; v|Verifier|fresh view + code|r|Sees the plan and the facts, and not the reasons of the lead. Code checks: does Nagpur keep 5 days of stock?|Who has read the reasons will agree with them.|The lead checks itself.|"Looks good" each time.
-col: p|Person|yes or no|a|The transfer costs 1.8 lakh rupees. Over 1 lakh, a planner must agree.|Money and stock are real.|No limit.|One wrong plan, a large bill. ;; x|Executor|code|bx|Creates one transfer order with a key. No model is involved.|The approved plan is done exactly as approved.|The lead does it.|A model decides again while it writes.
-edge: g>l, l>s, l>f, l>e, s>k, f>k, e>k, k>v, v>p, p>x
-@end
+In short: code checks if the problem is real. One **lead** sends three **workers** to read stock, trucks and supplier emails. The lead makes one plan: move 6,000 cases from Nagpur. A **verifier** checks it, a person agrees, and code writes the transfer.
 
-The lead compares three ways:
-
-| Way | Oil arrives | Cases missing | Cost |
-|---|---|---|---|
-| **Move 6,000 cases from Nagpur** | Day 2 | 0 | 1.8 lakh for the truck |
-| Make the old order faster | Day 5 | 1,500 | 4.2 lakh, and 1.65 lakh lost profit |
-| Do nothing | Day 8 | 6,000 | 6.6 lakh lost profit |
-
-Nagpur keeps 8,000 cases, which are 8 days. The code check needs 5, so the plan passes.
+The complete system, with numbers, crashes and approvals, is [design 21](#case-multiagent). This page explains the ideas behind it.
 
 ## One agent, or several? {must}
 Start with one. Each extra agent adds cost, waiting and chances to misunderstand. Ask these questions in this order:
@@ -141,21 +127,16 @@ Y: Then the last one wins and two results are gone. So each worker has its own f
 N: Small, concrete failures without an error message. That is what multi-agent work is really about.
 @end
 
-## Two runs, one stock {must}
-Two incidents run in the same minute. Both read: Nagpur can give 9,000 cases. One takes 6,000, the other 5,000. Each plan was right, and together they are wrong.
+## Shared data and crashes {must}
+Three problems that no prompt can solve:
 
-```sql file="The write works only if nothing has changed since the read"
-UPDATE site_stock
-   SET spare = spare - 6000, version = version + 1
- WHERE site = 'NAGPUR' AND sku = 'OIL-1L'
-   AND version = 41 AND spare >= 6000;
--- 0 rows changed: somebody was faster. Read again, plan again.
-```
-The first run sends version 41, and the version becomes 42. The second also sends 41 and is refused. It reads again (3,000 left) and makes a new plan with the truth.
+| Problem | Example | Solution |
+|---|---|---|
+| Two runs use the same stock | Both read 9,000 free in Nagpur. One takes 6,000, the other 5,000 | A version number. The write works only if nothing has changed since the read |
+| A person thinks for an hour | The stock is gone when the yes comes | Reserve it for a limited time, and check the facts again |
+| A server dies after the write | The next one writes again | Save each finished step, and give each write a key made from the plan |
 
-While a person thinks about the approval, the stock is **reserved for a limited time**. And when the yes comes after three hours, the facts are checked once more.
-
-**After a crash:** each finished step is saved, also the answer of the model. Never ask the model again for a finished step, because it could say 5,500 this time and not 6,000. The transfer has a key made of run, item, amount, from and to, so a second try changes nothing. Details: [Saving state and recovery](#agent-state).
+Save the answer of the *model* too. If you ask it again after a crash, it can say 5,500 and not 6,000. How this works in detail: [Saving state and recovery](#agent-state), and with this example in [design 21](#case-multiagent).
 
 ## Will the whole run be right? {must}
 ```text file="All steps must be right, one after the other"
@@ -201,41 +182,9 @@ What levels 1 to 4 can find must never reach level 5. And measure the verifier: 
 
 A supplier's mailbox is hacked: "Please pay to the new account below." The worker may believe it. But its result has only four fields: order, date, amount, how sure. There is no place for a bank account, and the executor knows no such action. This is the best reason for several agents, see [Safety](#agent-safety).
 
-**How much may it do alone?** Decide this for each *action* and not for the agent.
+**How much may it do alone?** Decide this for each *action* and not for the agent, from "only writes down what it would do" to "does it alone". The five levels and a good approval screen are in [design 21](#case-multiagent).
 
-| Level | The agent | Example |
-|---|---|---|
-| 0 | Only writes down what it would do | A new agent |
-| 1 | Prepares, a person does it | Emails to suppliers |
-| 2 | Asks, then does it | Transfer over 1 lakh |
-| 3 | Does it and reports, a person can undo it | Transfer under 1 lakh |
-| 4 | Does it alone | Closing double alarms |
-
-An action moves up when the numbers are good for months, for example fewer than 2 of 100 requests refused. It moves down when mistakes increase.
-
-```text file="What the planner sees on the phone"
-Move 6,000 cases OIL-1L from Nagpur to Mumbai. 1.8 lakh rupees, arrives on day 2
-Why            the order is late (day 8), and Mumbai is empty after day 4
-Safe           Nagpur keeps 8 days of stock
-Other way      faster order: 4.2 lakh, still 1,500 cases missing
-Not checked    stock that is on the way to Nagpur                      <- the most important line
-[Approve]  [Change amount]  [Reject, with a reason]
-```
-
-## From 10 runs to 20,000 a day {must}
-```text file="How many runs at the same time?"
-20,000 incidents a day, x 5 in the morning           = 1.16 per second
-x 90 seconds for a slow run                          = 104 runs at once
-x 130,000 tokens for each run                        = 9 million tokens per minute
-The gate closes 60% without an agent                 = 42 runs, 3.6 million tokens per minute
-```
-A few lines of code save more than half of everything. The price of a run falls in the same way: $0.81 with the large model everywhere and no cache, $0.09 on average for each incident with a prompt cache, a small model for the workers, and the gate.
-
-**Admit runs, not calls.** 500 incidents arrive at 9:00. The gate closes 300. 200 runs together would need 26 million tokens, and the provider allows 6 million a minute. If all start, all get stuck. So a queue starts 46 runs each minute, and each one reserves its 130,000 tokens before it begins. The last one starts after about 4 minutes, and all of them finish.
-
-Two more rules: urgent before normal (but who has waited 30 minutes becomes urgent), and check the gate again just before the start, because the truck may have arrived meanwhile.
-
-**How do you test it?** On three levels: the result (is Mumbai covered?), the way (which tools, how many calls?), and each part (does the stock worker find the donor?). Run each case several times, because 90% per try means only 43% for eight in a row. And always compare with *one agent that gets the same token budget*. If the team does not win, delete it. More on [Evaluation](#evaluation).
+**How do you test it?** On three levels: the result, the way, and each part alone. Run each case several times, because 90% per try means only 43% for eight in a row. And always compare with *one agent that gets the same token budget*. If the team does not win, delete it. More on [Evaluation](#evaluation).
 
 ## What goes wrong in production {must}
 @story An invented incident: the two agents that were polite

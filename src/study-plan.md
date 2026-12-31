@@ -97,10 +97,11 @@ One design each day. Do the live interview first, with the blue answers covered.
 | 62 | [Design 14, harmful content](#case-moderation) | Do the calculation with "rare" for 0.01% harm |
 | 63 | Nothing new | Two of these six with a timer |
 | 64 | [Design 20, text-to-SQL](#case-text2sql) | Define one number of your company, with all its rules |
-| 65 | [Design 19, research agent](#case-research) | Write a good task for a helper |
+| 65 | [Design 19, research agent](#case-research) | Write a good brief for a worker |
 | 66 | [Design 17, post-training](#case-posttraining) | Explain why the order is examples, comparisons, tasks |
 | 67 | [Design 18, large-scale training](#case-training) | Calculate the best time between saves for a failure every hour |
-| 68 to 70 | Nothing new | One full round each day, on a design that somebody else chooses |
+| 68 | [Design 21, multi-agent system](#case-multiagent) | Write the six fields of a brief for a task from your work |
+| 69 to 70 | Nothing new | One full round each day, on a design that somebody else chooses |
 
 ## Weeks 11 to 13: models from inside, and the other rounds
 Do this part *first* if you apply for a research or ML role. For an applied role, the days with a star are enough.
@@ -117,7 +118,7 @@ Do this part *first* if you apply for a research or ML role. For an applied role
 | 78 * | [Reasoning models](#reasoning) | When does a vote help, and when does it harm? |
 | 79 * | [Prompting](#prompting), [Hallucination](#hallucination) | Sort 20 real mistakes of a prompt by cause |
 | 80 | [Training embedding models](#embedding-training) | Find five hard negatives in your own search |
-| 81 * | [Advanced RAG](#advanced-rag), [Agent patterns](#agent-patterns), [Multi-agent systems](#multi-agent) | Say "no" to a graph and to five agents, with reasons. Draw the late shipment |
+| 81 * | [Advanced RAG](#advanced-rag), [Agent patterns](#agent-patterns), [Multi-agent systems](#multi-agent) | Say "no" to a graph and to five agents, with reasons. Give three good reasons for a second agent |
 | 82 * | [Benchmarks](#benchmarks), [Releasing and operating](#llmops) | Take a public table apart with the four questions |
 | 83 | [Vision-language models](#vision), [Image generation](#diffusion) | Calculate tokens and GPUs for one product |
 | 84 | [Alignment](#alignment), [Looking inside a model](#interpretability) | Explain "there" and "used" |
@@ -134,7 +135,7 @@ If you have an interview soon, start with the designs for your kind of company.
 | AI lab, infrastructure | 1, 4, 6, 11, 18 |
 | AI lab, product or research | 3, 5, 9, 12, 17 |
 | Large tech company | 1, 2, 3, 10, 14 |
-| Company that builds with LLMs | 2, 8, 15, 16, 20 |
+| Company that builds with LLMs | 2, 8, 15, 16, 20, 21 |
 
 ## Short plan: ten days
 | Day | Read |
