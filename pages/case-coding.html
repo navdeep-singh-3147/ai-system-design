@@ -7,36 +7,14 @@
 <p><strong>What it really tests.</strong> Do you see that these are three products with different time limits? Do you know how to find the right 3,000 tokens in a repository with 5 million lines? And how do you let an agent run code without risk?</p>
 <!--pre-->
 
-<h3>Before you start: what you need to know</h3>
-<p>You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.</p>
-<table class="stack">
-<thead>
-<tr>
-<th>Topic</th>
-<th>What you must know</th>
-<th>Used here for</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><a href="#agent-loop">Tools and the agent loop</a></td>
-<td>An agent is a model in a loop: it chooses a tool, a program runs it, the result comes back. With 95% per step, 20 steps work only in 36% of the cases, so it needs checks and limits.</td>
-<td>The agent that changes code</td>
-</tr>
-<tr>
-<td><a href="#agent-memory">Context and memory</a></td>
-<td>The model remembers nothing between calls. You choose each time what it sees: clear old results, write summaries, keep important facts outside.</td>
-<td>Choosing 50,000 tokens out of 60 million</td>
-</tr>
-<tr>
-<td><a href="#agent-safety">Safety and prompt injection</a></td>
-<td>Text from outside can contain orders for the model (<strong><button type="button" class="tm" data-n="prompt injection" data-x="A text that the model reads, such as a web page or an email, contains hidden instructions, and the model follows them.">prompt injection</button></strong>). No filter stops this surely, so code must limit what the model can do after reading it.</td>
-<td>Code and comments from strangers</td>
-</tr>
-</tbody>
-</table>
+<p><strong>Must read before this case:</strong></p>
+<ul>
+<li><a href="#agent-loop">Tools and the agent loop</a>: the agent that changes code</li>
+<li><a href="#agent-memory">Context and memory</a>: choosing 50,000 tokens out of 60 million</li>
+<li><a href="#agent-safety">Safety and prompt injection</a>: code and comments from strangers</li>
+</ul>
+<p><strong>Good to know, not required:</strong> <a href="#agent-patterns">Agent patterns</a>, <a href="#reasoning">Reasoning models</a>, <a href="#latency-cost">Latency and cost</a>, <a href="#benchmarks">Benchmarks and metrics</a>.</p>
 <p>Running code safely is <a href="#case-sandbox">case 12</a>.</p>
-<p><strong>Helpful for deeper questions, not required:</strong> <a href="#agent-patterns">Agent patterns</a>, <a href="#reasoning">Reasoning models</a>, <a href="#latency-cost">Latency and cost</a>, <a href="#benchmarks">Benchmarks and metrics</a>.</p>
 <!--/pre-->
 
 <div id="lvUI"></div>

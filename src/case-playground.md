@@ -10,17 +10,14 @@ meta: 45-minute design round
 
 <!--pre-->
 
-### Before you start: what you need to know
-You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+**Must read before this case:**
 
-| Topic | What you must know | Used here for |
-|---|---|---|
-| [Streaming](#streaming) | Tokens go to the user one by one over an open connection. Give each a number and keep them for some minutes, so that a user can come back and continue. | Three answers at the same time |
-| [Evaluation](#evaluation) | Test with real cases, compare two versions case by case, and look at each group. A model can be the judge, if you have tested the judge against people. | Comparing two versions of a prompt |
+- [Streaming](#streaming): three answers at the same time
+- [Context and memory](#agent-memory): what the model really gets to see
 
-The word *case* below means a test input.
+**Good to know, not required:** [Evaluation](#evaluation), [Prompting and in-context learning](#prompting), [How LLMs generate text](#llm-basics), [Releasing and operating](#llmops).
 
-**Helpful for deeper questions, not required:** [Prompting and in-context learning](#prompting), [How LLMs generate text](#llm-basics), [Releasing and operating](#llmops).
+The word *case* below means a test input, as on the page [Evaluation](#evaluation).
 
 <!--/pre-->
 

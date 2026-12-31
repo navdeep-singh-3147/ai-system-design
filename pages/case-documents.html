@@ -7,31 +7,13 @@
 <p><strong>What it really tests.</strong> Can you build a pipeline that runs through the night without losing a page? And above all: how do you know which results are wrong, when nobody looks at 2 million pages?</p>
 <!--pre-->
 
-<h3>Before you start: what you need to know</h3>
-<p>You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.</p>
-<table class="stack">
-<thead>
-<tr>
-<th>Topic</th>
-<th>What you must know</th>
-<th>Used here for</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><a href="#queues-failures">Queues, retries and failures</a></td>
-<td>A queue takes a short peak, but not too much work for hours. Try again only a few times, with a random pause, and only if doing it twice is harmless.</td>
-<td>Two million pages, and nothing lost</td>
-</tr>
-<tr>
-<td><a href="#evaluation">Evaluation</a></td>
-<td>Test with real cases, compare two versions case by case, and look at each group. A model can be the judge, if you have tested the judge against people.</td>
-<td>Finding the 1% that are wrong</td>
-</tr>
-</tbody>
-</table>
+<p><strong>Must read before this case:</strong></p>
+<ul>
+<li><a href="#queues-failures">Queues, retries and failures</a>: two million pages, and nothing lost</li>
+<li><a href="#evaluation">Evaluation</a>: finding the 1% that are wrong</li>
+</ul>
+<p><strong>Good to know, not required:</strong> <a href="#vision">Vision-language models</a>, <a href="#hallucination">Hallucination and uncertainty</a>, <a href="#ml-basics">Machine learning basics for AI interviews</a>.</p>
 <p>How a model reads a page is explained in <a href="#case-multimodal">case 13</a>.</p>
-<p><strong>Helpful for deeper questions, not required:</strong> <a href="#vision">Vision-language models</a>, <a href="#hallucination">Hallucination and uncertainty</a>, <a href="#ml-basics">Machine learning basics for AI interviews</a>.</p>
 <!--/pre-->
 
 <div id="lvUI"></div>

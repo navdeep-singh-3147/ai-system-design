@@ -10,14 +10,11 @@ meta: 45-minute design round, mostly at AI labs
 
 <!--pre-->
 
-### Before you start: what you need to know
-You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+**Must read before this case:**
 
-| Topic | What you must know | Used here for |
-|---|---|---|
-| [Training across many GPUs](#training-scale) | Many copies of a model read different text and exchange what they learned after each step. All wait for the slowest. Something breaks every few hours, so the state is saved all the time. | Copies, exchange, saves: used for one design |
+- [Training across many GPUs](#training-scale): copies, exchange, saves: used for one design
 
-**Helpful for deeper questions, not required:** [How a network learns](#how-learn), [Pretraining, data and scaling laws](#pretraining), [Models across many GPUs](#multi-gpu), [Debugging a training run](#ml-debugging).
+**Good to know, not required:** [How a network learns](#how-learn), [Pretraining, data and scaling laws](#pretraining), [Models across many GPUs](#multi-gpu), [Debugging a training run](#ml-debugging).
 
 <!--/pre-->
 

@@ -24,14 +24,14 @@ Not sure which role fits these rounds? The first table on [Projects, behaviour a
 
 ## Concepts and cases
 @flow How the two kinds of page work together. Click a box.
-col: q|Pick a case|start here|b|Open a design, such as the LLM inference API. Its first section has a short table with everything that you must know before.
-col: c|Something new?|open that page|t|Optional. Only if a line of the table is new to you. Each concept page explains how one thing works, step by step, with an example you can check.
+col: q|Pick a case|start here|b|Open a design, such as the LLM inference API. Its first section lists the pages to read before, and what each is used for.
+col: c|Read its concepts|only those it lists|t|Skip the ones that you know. Each concept page explains how one thing works, step by step, with an example you can check.
 col: k|Work the case|numbers, choices|a|The case page does not explain the concept again. It decides which option fits this design, and why.
 col: p|Answer aloud|45 minutes|r|Close the page and do the whole design from memory. The follow-up questions at the end of each case are the test.
 edge: q>c, c>k, k>p, p>q_:next case
 @end
 
-**The concept pages are optional.** If you only want the cases, begin with any of them.
+**Only interested in the cases?** Begin with any of them, and read only the pages on its list.
 
 A concept page tells you *how something works*. A case page tells you *what you would choose here*. For example:
 
@@ -48,7 +48,7 @@ Case page      LLM inference API
 The pages follow a design round, so they are about decisions and not about code.
 
 @steps
-1. **The question**, what it really tests, and what you need to know before.
+1. **The question**, what it really tests, and what to read before.
 2. **Live interview.** The interviewer asks, you answer aloud against a clock, then you compare a weak and a strong answer.
 3. **The answer in one minute**, as you would say it.
 4. **Requirements**: each target, why that number, and what it decides.

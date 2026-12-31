@@ -7,35 +7,13 @@
 <p><strong>What it really tests.</strong> Can you separate what every agent needs (running, saving, tools, rights, logs) from what is special for one team (the task and the prompt)? And above all: where exactly is a dangerous action stopped?</p>
 <!--pre-->
 
-<h3>Before you start: what you need to know</h3>
-<p>You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.</p>
-<table class="stack">
-<thead>
-<tr>
-<th>Topic</th>
-<th>What you must know</th>
-<th>Used here for</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><a href="#agent-loop">Tools and the agent loop</a></td>
-<td>An agent is a model in a loop: it chooses a tool, a program runs it, the result comes back. With 95% per step, 20 steps work only in 36% of the cases, so it needs checks and limits.</td>
-<td>What the platform runs</td>
-</tr>
-<tr>
-<td><a href="#agent-state">Saving state and recovery</a></td>
-<td>Write each step into a database, before and after it. Then another server can continue after a crash. An id for each action prevents that it happens twice.</td>
-<td>Restarts, and no payment twice</td>
-</tr>
-<tr>
-<td><a href="#agent-safety">Safety and prompt injection</a></td>
-<td>Text from outside can contain orders for the model (<strong><button type="button" class="tm" data-n="prompt injection" data-x="A text that the model reads, such as a web page or an email, contains hidden instructions, and the model follows them.">prompt injection</button></strong>). No filter stops this surely, so code must limit what the model can do after reading it.</td>
-<td>The gate for all tools</td>
-</tr>
-</tbody>
-</table>
-<p><strong>Helpful for deeper questions, not required:</strong> <a href="#agent-patterns">Agent patterns</a>, <a href="#observability">Observability</a>, <a href="#limits-tenancy">Rate limits and many customers</a>.</p>
+<p><strong>Must read before this case:</strong></p>
+<ul>
+<li><a href="#agent-loop">Tools and the agent loop</a>: what the platform runs</li>
+<li><a href="#agent-state">Saving state and recovery</a>: restarts, and no payment twice</li>
+<li><a href="#agent-safety">Safety and prompt injection</a>: the gate for all tools</li>
+</ul>
+<p><strong>Good to know, not required:</strong> <a href="#agent-patterns">Agent patterns</a>, <a href="#observability">Observability</a>, <a href="#limits-tenancy">Rate limits and many customers</a>.</p>
 <!--/pre-->
 
 <div id="lvUI"></div>

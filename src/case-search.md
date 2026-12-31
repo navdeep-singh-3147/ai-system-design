@@ -10,15 +10,13 @@ meta: 45-minute design round
 
 <!--pre-->
 
-### Before you start: what you need to know
-You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+**Must read before this case:**
 
-| Topic | What you must know | Used here for |
-|---|---|---|
-| [Chunking, hybrid search and reranking](#hybrid-search) | Cut documents at headings, search by meaning *and* by words, join both lists, then let a slower model (**reranker**) choose the best few. | Choosing the best paragraphs |
-| [Latency and cost](#latency-cost) | The time to the first word and the speed of the text have different causes. Look at **p95** (95 of 100 are faster) and not at the average. Above about 80% use, waiting explodes. | The time budget of 1.5 seconds |
+- [Chunking, hybrid search and reranking](#hybrid-search): choosing the best paragraphs
+- [Latency and cost](#latency-cost): the time budget of 1.5 seconds
+- [Smaller and faster models](#smaller-faster): small models for the easy steps
 
-**Helpful for deeper questions, not required:** [Smaller and faster models](#smaller-faster), [Hallucination and uncertainty](#hallucination), [Advanced RAG and its alternatives](#advanced-rag), [Safety and prompt injection](#agent-safety).
+**Good to know, not required:** [Hallucination and uncertainty](#hallucination), [Advanced RAG and its alternatives](#advanced-rag), [Safety and prompt injection](#agent-safety).
 
 <!--/pre-->
 

@@ -10,17 +10,14 @@ meta: 45-minute design round
 
 <!--pre-->
 
-### Before you start: what you need to know
-You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+**Must read before this case:**
 
-| Topic | What you must know | Used here for |
-|---|---|---|
-| [Rate limits and many customers](#limits-tenancy) | Limit customers by tokens. Reserve before the answer and correct after it. If many wait, take the next one from the customer who has received the least. | Limits, fair queue and bill |
-| [Queues, retries and failures](#queues-failures) | A queue takes a short peak, but not too much work for hours. Try again only a few times, with a random pause, and only if doing it twice is harmless. | Full systems and failing parts |
+- [Rate limits and many customers](#limits-tenancy): limits, fair queue and bill
+- [Queues, retries and failures](#queues-failures): full systems and failing parts
+
+**Good to know, not required:** [Latency and cost](#latency-cost), [GPU and capacity math](#capacity), [Observability](#observability).
 
 The inside of the model servers is [case 1](#case-inference).
-
-**Helpful for deeper questions, not required:** [Latency and cost](#latency-cost), [GPU and capacity math](#capacity), [Observability](#observability).
 
 <!--/pre-->
 

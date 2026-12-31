@@ -7,25 +7,11 @@
 <p><strong>What it really tests.</strong> Can you divide the work so that each part of the network does what it is good at? And do you design for failure as the normal state? The mathematics of learning is only a small part. This is a question about a large machine that must not stand still.</p>
 <!--pre-->
 
-<h3>Before you start: what you need to know</h3>
-<p>You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.</p>
-<table class="stack">
-<thead>
-<tr>
-<th>Topic</th>
-<th>What you must know</th>
-<th>Used here for</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><a href="#training-scale">Training across many GPUs</a></td>
-<td>Many copies of a model read different text and exchange what they learned after each step. All wait for the slowest. Something breaks every few hours, so the state is saved all the time.</td>
-<td>Copies, exchange, saves: used for one design</td>
-</tr>
-</tbody>
-</table>
-<p><strong>Helpful for deeper questions, not required:</strong> <a href="#how-learn">How a network learns</a>, <a href="#pretraining">Pretraining, data and scaling laws</a>, <a href="#multi-gpu">Models across many GPUs</a>, <a href="#ml-debugging">Debugging a training run</a>.</p>
+<p><strong>Must read before this case:</strong></p>
+<ul>
+<li><a href="#training-scale">Training across many GPUs</a>: copies, exchange, saves: used for one design</li>
+</ul>
+<p><strong>Good to know, not required:</strong> <a href="#how-learn">How a network learns</a>, <a href="#pretraining">Pretraining, data and scaling laws</a>, <a href="#multi-gpu">Models across many GPUs</a>, <a href="#ml-debugging">Debugging a training run</a>.</p>
 <!--/pre-->
 
 <div id="lvUI"></div>

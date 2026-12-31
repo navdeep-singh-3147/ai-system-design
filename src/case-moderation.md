@@ -10,14 +10,12 @@ meta: 45-minute design round
 
 <!--pre-->
 
-### Before you start: what you need to know
-You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+**Must read before this case:**
 
-| Topic | What you must know | Used here for |
-|---|---|---|
-| [Evaluation](#evaluation) | Test with real cases, compare two versions case by case, and look at each group. A model can be the judge, if you have tested the judge against people. | Choosing limits, testing with people |
+- [Evaluation](#evaluation): choosing limits, testing with people
+- [Safety and prompt injection](#agent-safety): checking questions and answers of our own model
 
-**Helpful for deeper questions, not required:** [Machine learning basics for AI interviews](#ml-basics), [Alignment and red teaming](#alignment), [Safety and prompt injection](#agent-safety).
+**Good to know, not required:** [Machine learning basics for AI interviews](#ml-basics), [Alignment and red teaming](#alignment).
 
 <!--/pre-->
 

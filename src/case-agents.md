@@ -10,16 +10,13 @@ meta: 45-minute design round
 
 <!--pre-->
 
-### Before you start: what you need to know
-You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+**Must read before this case:**
 
-| Topic | What you must know | Used here for |
-|---|---|---|
-| [Tools and the agent loop](#agent-loop) | An agent is a model in a loop: it chooses a tool, a program runs it, the result comes back. With 95% per step, 20 steps work only in 36% of the cases, so it needs checks and limits. | What the platform runs |
-| [Saving state and recovery](#agent-state) | Write each step into a database, before and after it. Then another server can continue after a crash. An id for each action prevents that it happens twice. | Restarts, and no payment twice |
-| [Safety and prompt injection](#agent-safety) | Text from outside can contain orders for the model (**prompt injection**). No filter stops this surely, so code must limit what the model can do after reading it. | The gate for all tools |
+- [Tools and the agent loop](#agent-loop): what the platform runs
+- [Saving state and recovery](#agent-state): restarts, and no payment twice
+- [Safety and prompt injection](#agent-safety): the gate for all tools
 
-**Helpful for deeper questions, not required:** [Agent patterns](#agent-patterns), [Observability](#observability), [Rate limits and many customers](#limits-tenancy).
+**Good to know, not required:** [Agent patterns](#agent-patterns), [Observability](#observability), [Rate limits and many customers](#limits-tenancy).
 
 <!--/pre-->
 

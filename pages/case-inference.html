@@ -11,40 +11,15 @@
 <p><strong>What it really tests.</strong> The second version contains no AI at all. It tests three things: queues, many things happening at once, and what you do when something fails. The first adds what is special about LLMs: nobody knows how long a request will take, and each one holds gigabytes of memory. Good answers solve the simple version first and then say what changes.</p>
 <!--pre-->
 
-<h3>Before you start: what you need to know</h3>
-<p>You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.</p>
-<table class="stack">
-<thead>
-<tr>
-<th>Topic</th>
-<th>What you must know</th>
-<th>Used here for</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><a href="#llm-basics">How LLMs generate text</a></td>
-<td>A model reads the whole prompt at once (<strong><button type="button" class="tm" data-n="prefill" data-x="The model reads the whole prompt in one pass, before the first output token. Limited by calculation speed.">prefill</button></strong>), then writes one token at a time (<strong><button type="button" class="tm" data-n="decode" data-x="The model writes the output, one token per step. Each step reads all the weights, so it is limited by memory speed.">decode</button></strong>). Its notes about the text so far are the <strong><button type="button" class="tm" data-n="KV cache" data-x="The stored keys and values of all earlier tokens. It saves reading them again at each step, and it grows with the text.">KV cache</button></strong>. Nobody knows before how long an answer will be.</td>
-<td>Everything in the design</td>
-</tr>
-<tr>
-<td><a href="#capacity">GPU and capacity math</a></td>
-<td>Count tokens and not requests. Our example copy of a 70B model (a <strong>replica</strong>, 4 GPUs) reads 22,600 tokens a second and writes 4,770. Plan with 70% use.</td>
-<td>The number of GPUs</td>
-</tr>
-<tr>
-<td><a href="#kv-batching">KV cache and batching</a></td>
-<td>Many users share a GPU and join or leave after each token. Two things limit how many: the memory for their KV cache, and the time that each step may take.</td>
-<td>What is in the batch</td>
-</tr>
-<tr>
-<td><a href="#prompt-caching">Prompt caching</a></td>
-<td>If two prompts have exactly the same <em>beginning</em>, that part is not calculated again. So fixed text stands first, and one changed letter at the start destroys the gain.</td>
-<td>Which replica gets a request</td>
-</tr>
-</tbody>
-</table>
-<p><strong>Helpful for deeper questions, not required:</strong> <a href="#latency-cost">Latency and cost</a>, <a href="#smaller-faster">Smaller and faster models</a>, <a href="#streaming">Streaming</a>, <a href="#multi-gpu">Models across many GPUs</a>.</p>
+<p><strong>Must read before this case:</strong></p>
+<ul>
+<li><a href="#llm-basics">How LLMs generate text</a>: everything in the design</li>
+<li><a href="#capacity">GPU and capacity math</a>: the number of GPUs</li>
+<li><a href="#kv-batching">KV cache and batching</a>: what is in the batch</li>
+<li><a href="#prompt-caching">Prompt caching</a>: which replica gets a request</li>
+<li><a href="#smaller-faster">Smaller and faster models</a>: fewer GPUs for the same traffic</li>
+</ul>
+<p><strong>Good to know, not required:</strong> <a href="#latency-cost">Latency and cost</a>, <a href="#streaming">Streaming</a>, <a href="#multi-gpu">Models across many GPUs</a>.</p>
 <!--/pre-->
 
 <div id="lvUI"></div>
@@ -311,7 +286,7 @@ A batch formed in the worker holds 80, because it collects from all 20 servers.<
 </tr>
 <tr>
 <td>The limit is a count, 100</td>
-<td>The limit is KV memory</td>
+<td>The limit is <button type="button" class="tm" data-n="KV cache" data-x="The stored keys and values of all earlier tokens. It saves reading them again at each step, and it grows with the text.">KV memory</button></td>
 </tr>
 <tr>
 <td>One result at the end</td>
@@ -413,9 +388,9 @@ Cost      662 x $2.50 (assumed)                                            -&gt;
 <li><strong>Gateway, 10 ms.</strong> The key is valid. The prompt has 2,041 tokens. The customer has 180,000 tokens left this minute. The gateway reserves 2,041 + 500, the worst case.</li>
 <li><strong>Router, 1 ms.</strong> Replica 37 already holds 1,488 tokens of this prompt and has a short queue. It is chosen.</li>
 <li><strong>Queue, 0 to 200 ms.</strong> The engine admits the request when its remaining 553 tokens and expected growth fit in KV memory.</li>
-<li><strong>Prefill, about 65 ms.</strong> 553 tokens are new. The engine reads them in two chunks, while it also writes tokens for other users. After the last chunk, the first token is ready.</li>
+<li><strong><button type="button" class="tm" data-n="prefill" data-x="The model reads the whole prompt in one pass, before the first output token. Limited by calculation speed.">Prefill</button>, about 65 ms.</strong> 553 tokens are new. The engine reads them in two chunks, while it also writes tokens for other users. After the last chunk, the first token is ready.</li>
 <li><strong>First token.</strong> The user sees text after about 150 ms, plus any time in the queue.</li>
-<li><strong>Decode, about 8 s.</strong> 211 tokens, one per step, at about 37 ms each while the replica also reads other prompts.</li>
+<li><strong><button type="button" class="tm" data-n="decode" data-x="The model writes the output, one token per step. Each step reads all the weights, so it is limited by memory speed.">Decode</button>, about 8 s.</strong> 211 tokens, one per step, at about 37 ms each while the replica also reads other prompts.</li>
 <li><strong>End.</strong> The engine frees the memory of this request, but keeps the start of the prompt in the cache. The gateway had reserved 500 output tokens and only 211 were used. So it gives 289 back to the customer's limit.</li>
 </ol>
 <pre data-lang="json" data-file="The last event of the stream"><code>{

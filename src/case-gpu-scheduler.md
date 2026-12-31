@@ -10,16 +10,12 @@ meta: 45-minute design round
 
 <!--pre-->
 
-### Before you start: what you need to know
-You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+**Must read before this case:**
 
-| Topic | What you must know | Used here for |
-|---|---|---|
-| [Models across many GPUs](#multi-gpu) | A model that is too large for one GPU is cut. GPUs that work on one model must talk after each step, so they should be near each other. If one fails, the whole group stops. | Why a job needs all its GPUs at once, and near each other |
+- [GPU and capacity math](#capacity): what the GPUs cost, and what idle ones waste
+- [Models across many GPUs](#multi-gpu): why a job needs all its GPUs at once, and near each other
 
-You need no knowledge about language models. It is a design about sharing machines.
-
-**Helpful for deeper questions, not required:** [GPU and capacity math](#capacity), [Training across many GPUs](#training-scale), [Queues, retries and failures](#queues-failures).
+**Good to know, not required:** [Training across many GPUs](#training-scale), [Queues, retries and failures](#queues-failures).
 
 <!--/pre-->
 

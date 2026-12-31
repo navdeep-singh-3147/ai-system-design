@@ -7,30 +7,12 @@
 <p><strong>What it really tests.</strong> Do you know that writing SQL is the easy part? The hard parts are finding the right 5 of 2,000 tables, knowing what "revenue" means in this company, and noticing when a query runs well and answers another question.</p>
 <!--pre-->
 
-<h3>Before you start: what you need to know</h3>
-<p>You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.</p>
-<table class="stack">
-<thead>
-<tr>
-<th>Topic</th>
-<th>What you must know</th>
-<th>Used here for</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><a href="#hybrid-search">Chunking, hybrid search and reranking</a></td>
-<td>Cut documents at headings, search by meaning <em>and</em> by words, join both lists, then let a slower model (<strong><button type="button" class="tm" data-n="reranker" data-x="A model that reads the question and one text together and says how well the text answers it.">reranker</button></strong>) choose the best few.</td>
-<td>Finding the right 8 of 2,000 tables</td>
-</tr>
-<tr>
-<td><a href="#evaluation">Evaluation</a></td>
-<td>Test with real cases, compare two versions case by case, and look at each group. A model can be the judge, if you have tested the judge against people.</td>
-<td>Comparing results and not the text of the SQL</td>
-</tr>
-</tbody>
-</table>
-<p><strong>Helpful for deeper questions, not required:</strong> <a href="#prompting">Prompting and in-context learning</a>, <a href="#access-freshness">Permissions and freshness</a>, <a href="#hallucination">Hallucination and uncertainty</a>.</p>
+<p><strong>Must read before this case:</strong></p>
+<ul>
+<li><a href="#hybrid-search">Chunking, hybrid search and reranking</a>: finding the right 8 of 2,000 tables</li>
+<li><a href="#evaluation">Evaluation</a>: comparing results and not the text of the SQL</li>
+</ul>
+<p><strong>Good to know, not required:</strong> <a href="#prompting">Prompting and in-context learning</a>, <a href="#access-freshness">Permissions and freshness</a>, <a href="#hallucination">Hallucination and uncertainty</a>.</p>
 <!--/pre-->
 
 <div id="lvUI"></div>

@@ -14,10 +14,13 @@ A smaller version asks for one machine:
 
 <!--pre-->
 
-### Before you start: what you need to know
-You need no concept page. It is a design about moving a large file, and everything else is explained here.
+**Must read before this case:**
 
-**Helpful for deeper questions, not required:** [GPU and capacity math](#capacity), [Queues, retries and failures](#queues-failures).
+- [GPU and capacity math](#capacity): sizes and speeds of GPUs and networks
+
+**Good to know, not required:** [Queues, retries and failures](#queues-failures).
+
+The rest is explained here.
 
 <!--/pre-->
 

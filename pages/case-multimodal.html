@@ -7,31 +7,13 @@
 <p><strong>What it really tests.</strong> Do you know what a picture is for a model, and what it costs? Can you decide between "read the text out" and "show the page as a picture"? And do you treat a file from a stranger as a danger?</p>
 <!--pre-->
 
-<h3>Before you start: what you need to know</h3>
-<p>You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.</p>
-<table class="stack">
-<thead>
-<tr>
-<th>Topic</th>
-<th>What you must know</th>
-<th>Used here for</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><a href="#capacity">GPU and capacity math</a></td>
-<td>Count tokens and not requests. Our example copy of a 70B model (a <strong>replica</strong>, 4 GPUs) reads 22,600 tokens a second and writes 4,770. Plan with 70% use.</td>
-<td>What a picture costs</td>
-</tr>
-<tr>
-<td><a href="#prompt-caching">Prompt caching</a></td>
-<td>If two prompts have exactly the same <em>beginning</em>, that part is not calculated again. So fixed text stands first, and one changed letter at the start destroys the gain.</td>
-<td>The second question about the same file</td>
-</tr>
-</tbody>
-</table>
+<p><strong>Must read before this case:</strong></p>
+<ul>
+<li><a href="#capacity">GPU and capacity math</a>: what a picture costs</li>
+<li><a href="#prompt-caching">Prompt caching</a>: the second question about the same file</li>
+</ul>
+<p><strong>Good to know, not required:</strong> <a href="#vision">Vision-language models</a>, <a href="#hybrid-search">Chunking, hybrid search and reranking</a>, <a href="#agent-safety">Safety and prompt injection</a>.</p>
 <p>The normal chat part is <a href="#case-chat">case 3</a>. This page is only about files and images.</p>
-<p><strong>Helpful for deeper questions, not required:</strong> <a href="#vision">Vision-language models</a>, <a href="#hybrid-search">Chunking, hybrid search and reranking</a>, <a href="#agent-safety">Safety and prompt injection</a>.</p>
 <!--/pre-->
 
 <div id="lvUI"></div>

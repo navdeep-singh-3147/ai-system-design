@@ -14,17 +14,15 @@ A second version is just as common:
 
 <!--pre-->
 
-### Before you start: what you need to know
-You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+**Must read before this case:**
 
-| Topic | What you must know | Used here for |
-|---|---|---|
-| [How LLMs generate text](#llm-basics) | A model reads the whole prompt at once (**prefill**), then writes one token at a time (**decode**). Its notes about the text so far are the **KV cache**. Nobody knows before how long an answer will be. | Everything in the design |
-| [GPU and capacity math](#capacity) | Count tokens and not requests. Our example copy of a 70B model (a **replica**, 4 GPUs) reads 22,600 tokens a second and writes 4,770. Plan with 70% use. | The number of GPUs |
-| [KV cache and batching](#kv-batching) | Many users share a GPU and join or leave after each token. Two things limit how many: the memory for their KV cache, and the time that each step may take. | What is in the batch |
-| [Prompt caching](#prompt-caching) | If two prompts have exactly the same *beginning*, that part is not calculated again. So fixed text stands first, and one changed letter at the start destroys the gain. | Which replica gets a request |
+- [How LLMs generate text](#llm-basics): everything in the design
+- [GPU and capacity math](#capacity): the number of GPUs
+- [KV cache and batching](#kv-batching): what is in the batch
+- [Prompt caching](#prompt-caching): which replica gets a request
+- [Smaller and faster models](#smaller-faster): fewer GPUs for the same traffic
 
-**Helpful for deeper questions, not required:** [Latency and cost](#latency-cost), [Smaller and faster models](#smaller-faster), [Streaming](#streaming), [Models across many GPUs](#multi-gpu).
+**Good to know, not required:** [Latency and cost](#latency-cost), [Streaming](#streaming), [Models across many GPUs](#multi-gpu).
 
 <!--/pre-->
 

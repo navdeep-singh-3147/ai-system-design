@@ -10,17 +10,14 @@ meta: 45-minute design round
 
 <!--pre-->
 
-### Before you start: what you need to know
-You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+**Must read before this case:**
 
-| Topic | What you must know | Used here for |
-|---|---|---|
-| [Queues, retries and failures](#queues-failures) | A queue takes a short peak, but not too much work for hours. Try again only a few times, with a random pause, and only if doing it twice is harmless. | Two million pages, and nothing lost |
-| [Evaluation](#evaluation) | Test with real cases, compare two versions case by case, and look at each group. A model can be the judge, if you have tested the judge against people. | Finding the 1% that are wrong |
+- [Queues, retries and failures](#queues-failures): two million pages, and nothing lost
+- [Evaluation](#evaluation): finding the 1% that are wrong
+
+**Good to know, not required:** [Vision-language models](#vision), [Hallucination and uncertainty](#hallucination), [Machine learning basics for AI interviews](#ml-basics).
 
 How a model reads a page is explained in [case 13](#case-multimodal).
-
-**Helpful for deeper questions, not required:** [Vision-language models](#vision), [Hallucination and uncertainty](#hallucination), [Machine learning basics for AI interviews](#ml-basics).
 
 <!--/pre-->
 

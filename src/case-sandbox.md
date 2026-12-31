@@ -10,16 +10,10 @@ meta: 45-minute design round
 
 <!--pre-->
 
-### Before you start: what you need to know
-You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+**Must read before this case:**
 
-| Topic | What you must know | Used here for |
-|---|---|---|
-| [Safety and prompt injection](#agent-safety) | Text from outside can contain orders for the model (**prompt injection**). No filter stops this surely, so code must limit what the model can do after reading it. | Why the code is treated like an attack |
-
-The rest is about virtual machines and limits, and is explained here.
-
-**Helpful for deeper questions, not required:** [Tools and the agent loop](#agent-loop).
+- [Safety and prompt injection](#agent-safety): why the code is treated like an attack
+- [Tools and the agent loop](#agent-loop): how a model starts code and gets the result
 
 <!--/pre-->
 

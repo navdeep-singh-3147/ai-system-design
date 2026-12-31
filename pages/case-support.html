@@ -7,36 +7,14 @@
 <p><strong>What it really tests.</strong> Do you measure the right thing? Can you decide what the agent may do alone? And do you design the moment when it gives the case to a person, which is where most of these projects fail?</p>
 <!--pre-->
 
-<h3>Before you start: what you need to know</h3>
-<p>You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.</p>
-<table class="stack">
-<thead>
-<tr>
-<th>Topic</th>
-<th>What you must know</th>
-<th>Used here for</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><a href="#agent-loop">Tools and the agent loop</a></td>
-<td>An agent is a model in a loop: it chooses a tool, a program runs it, the result comes back. With 95% per step, 20 steps work only in 36% of the cases, so it needs checks and limits.</td>
-<td>Looking up orders, starting refunds</td>
-</tr>
-<tr>
-<td><a href="#hybrid-search">Chunking, hybrid search and reranking</a></td>
-<td>Cut documents at headings, search by meaning <em>and</em> by words, join both lists, then let a slower model (<strong><button type="button" class="tm" data-n="reranker" data-x="A model that reads the question and one text together and says how well the text answers it.">reranker</button></strong>) choose the best few.</td>
-<td>Questions about products and rules</td>
-</tr>
-<tr>
-<td><a href="#agent-safety">Safety and prompt injection</a></td>
-<td>Text from outside can contain orders for the model (<strong><button type="button" class="tm" data-n="prompt injection" data-x="A text that the model reads, such as a web page or an email, contains hidden instructions, and the model follows them.">prompt injection</button></strong>). No filter stops this surely, so code must limit what the model can do after reading it.</td>
-<td>Customers who try to trick it</td>
-</tr>
-</tbody>
-</table>
+<p><strong>Must read before this case:</strong></p>
+<ul>
+<li><a href="#agent-loop">Tools and the agent loop</a>: looking up orders, starting refunds</li>
+<li><a href="#hybrid-search">Chunking, hybrid search and reranking</a>: questions about products and rules</li>
+<li><a href="#agent-safety">Safety and prompt injection</a>: customers who try to trick it</li>
+</ul>
+<p><strong>Good to know, not required:</strong> <a href="#hallucination">Hallucination and uncertainty</a>, <a href="#agent-state">Saving state and recovery</a>, <a href="#evaluation">Evaluation</a>.</p>
 <p>The platform under it is <a href="#case-agents">case 8</a>.</p>
-<p><strong>Helpful for deeper questions, not required:</strong> <a href="#hallucination">Hallucination and uncertainty</a>, <a href="#agent-state">Saving state and recovery</a>, <a href="#evaluation">Evaluation</a>.</p>
 <!--/pre-->
 
 <div id="lvUI"></div>

@@ -10,18 +10,15 @@ meta: 45-minute design round
 
 <!--pre-->
 
-### Before you start: what you need to know
-You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+**Must read before this case:**
 
-| Topic | What you must know | Used here for |
-|---|---|---|
-| [Streaming](#streaming) | Tokens go to the user one by one over an open connection. Give each a number and keep them for some minutes, so that a user can come back and continue. | Several devices, lost connections |
-| [Prompt caching](#prompt-caching) | If two prompts have exactly the same *beginning*, that part is not calculated again. So fixed text stands first, and one changed letter at the start destroys the gain. | The order of the prompt, and the cost |
-| [Context and memory](#agent-memory) | The model remembers nothing between calls. You choose each time what it sees: clear old results, write summaries, keep important facts outside. | Conversations with 300 messages |
+- [Streaming](#streaming): several devices, lost connections
+- [Prompt caching](#prompt-caching): the order of the prompt, and the cost
+- [Context and memory](#agent-memory): conversations with 300 messages
+
+**Good to know, not required:** [How LLMs generate text](#llm-basics), [GPU and capacity math](#capacity), [Releasing and operating](#llmops).
 
 The GPUs behind it are [case 1](#case-inference).
-
-**Helpful for deeper questions, not required:** [How LLMs generate text](#llm-basics), [GPU and capacity math](#capacity), [Releasing and operating](#llmops).
 
 <!--/pre-->
 

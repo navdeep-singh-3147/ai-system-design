@@ -10,18 +10,15 @@ meta: 45-minute design round
 
 <!--pre-->
 
-### Before you start: what you need to know
-You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.
+**Must read before this case:**
 
-| Topic | What you must know | Used here for |
-|---|---|---|
-| [Tools and the agent loop](#agent-loop) | An agent is a model in a loop: it chooses a tool, a program runs it, the result comes back. With 95% per step, 20 steps work only in 36% of the cases, so it needs checks and limits. | The agent that changes code |
-| [Context and memory](#agent-memory) | The model remembers nothing between calls. You choose each time what it sees: clear old results, write summaries, keep important facts outside. | Choosing 50,000 tokens out of 60 million |
-| [Safety and prompt injection](#agent-safety) | Text from outside can contain orders for the model (**prompt injection**). No filter stops this surely, so code must limit what the model can do after reading it. | Code and comments from strangers |
+- [Tools and the agent loop](#agent-loop): the agent that changes code
+- [Context and memory](#agent-memory): choosing 50,000 tokens out of 60 million
+- [Safety and prompt injection](#agent-safety): code and comments from strangers
+
+**Good to know, not required:** [Agent patterns](#agent-patterns), [Reasoning models](#reasoning), [Latency and cost](#latency-cost), [Benchmarks and metrics](#benchmarks).
 
 Running code safely is [case 12](#case-sandbox).
-
-**Helpful for deeper questions, not required:** [Agent patterns](#agent-patterns), [Reasoning models](#reasoning), [Latency and cost](#latency-cost), [Benchmarks and metrics](#benchmarks).
 
 <!--/pre-->
 

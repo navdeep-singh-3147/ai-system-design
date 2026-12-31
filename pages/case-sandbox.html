@@ -7,26 +7,11 @@
 <p><strong>What it really tests.</strong> Security with a clear head: what exactly are you afraid of, and what stops it? And the conflict in the middle: strong walls need time to build, but the user is waiting.</p>
 <!--pre-->
 
-<h3>Before you start: what you need to know</h3>
-<p>You can start here. No concept page is required. Read this table: if a line is clear to you, go on. If it is new, open its page.</p>
-<table class="stack">
-<thead>
-<tr>
-<th>Topic</th>
-<th>What you must know</th>
-<th>Used here for</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><a href="#agent-safety">Safety and prompt injection</a></td>
-<td>Text from outside can contain orders for the model (<strong><button type="button" class="tm" data-n="prompt injection" data-x="A text that the model reads, such as a web page or an email, contains hidden instructions, and the model follows them.">prompt injection</button></strong>). No filter stops this surely, so code must limit what the model can do after reading it.</td>
-<td>Why the code is treated like an attack</td>
-</tr>
-</tbody>
-</table>
-<p>The rest is about virtual machines and limits, and is explained here.</p>
-<p><strong>Helpful for deeper questions, not required:</strong> <a href="#agent-loop">Tools and the agent loop</a>.</p>
+<p><strong>Must read before this case:</strong></p>
+<ul>
+<li><a href="#agent-safety">Safety and prompt injection</a>: why the code is treated like an attack</li>
+<li><a href="#agent-loop">Tools and the agent loop</a>: how a model starts code and gets the result</li>
+</ul>
 <!--/pre-->
 
 <p>Two terms are important here:
