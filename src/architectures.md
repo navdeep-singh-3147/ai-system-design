@@ -2,12 +2,6 @@ group: Concepts: inside the model
 title: Model families
 lead: Encoder or decoder, dense or experts, attention or Mamba. What the names mean, what each design buys, and how to read the settings of a new model in two minutes.
 ---
-<!--use-->
-
-**No case requires this page.** It is for rounds with questions about models and training.
-
-<!--/use-->
-
 ## The question behind this page
 Every week a new model appears: "a 420B mixture of experts with 24B active, hybrid linear attention and latent KV". An interviewer may ask: "What does this mean for our servers?" You cannot know every model. But there are only a few building blocks, and each one saves something and costs something.
 

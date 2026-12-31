@@ -2,12 +2,6 @@ group: Concepts: serving
 title: Prompt caching
 lead: Many questions start with the same words. Read them once, keep the notes, and skip the work next time.
 ---
-<!--use-->
-
-**Used in cases [1](#case-inference), [3](#case-chat), [13](#case-multimodal).** Each of these cases has a short version of what you need, so this page is optional for them.
-
-<!--/use-->
-
 ## The question behind this page
 A support assistant sends the same 1,500-token instructions with every question. At 1,000 requests a second, the GPUs read those same instructions 1,000 times a second. Why not once?
 

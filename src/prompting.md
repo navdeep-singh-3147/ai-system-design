@@ -2,12 +2,6 @@ group: Concepts: using models
 title: Prompting and in-context learning
 lead: What a good prompt contains, why examples in it work although nothing is trained, and how to improve a prompt like an engineer and not by guessing.
 ---
-<!--use-->
-
-**No case requires this page.** It helps with deeper questions in cases [5](#case-playground), [20](#case-text2sql).
-
-<!--/use-->
-
 ## The question behind this page
 Two engineers have the same model. One gets 71% right answers and the other 93%. The difference is the prompt. In an interview you may be asked: "This prompt works in 80% of the cases. What do you do next?" The weak answer is "I would try other words". The strong one is a method.
 

@@ -2,12 +2,6 @@ group: Concepts: safety and research
 title: Looking inside a model
 lead: Probes, features, sparse autoencoders and circuits. What researchers can really see inside a model today, what they cannot, and what an engineer can use.
 ---
-<!--use-->
-
-**No case requires this page.** It is for rounds with questions about models and training.
-
-<!--/use-->
-
 ## The question behind this page
 A model refuses a loan or writes a strange answer. "Why?" We can see all its billions of numbers and still not read them. The field that tries to read them is called **interpretability**. You need the basics for AI labs. For other companies, one honest answer is enough: what works, and what does not yet.
 

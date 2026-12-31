@@ -2,12 +2,6 @@ group: Concepts: inside the model
 title: Positions and long context
 lead: How a model knows which word came first, why a model that was trained with 8,000 tokens fails at 9,000, and what "1 million tokens" really means.
 ---
-<!--use-->
-
-**No case requires this page.** It is for rounds with questions about models and training.
-
-<!--/use-->
-
 ## The question behind this page
 Attention compares tokens like a bag of words. Mix the words of a sentence, and the comparison gives the same results. But the order carries the meaning: "Refund Priya, not Arun" is not "Refund Arun, not Priya". So the model must get the position from somewhere. How this is done decides how long a text can be.
 

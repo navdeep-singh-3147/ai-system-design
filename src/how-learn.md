@@ -2,12 +2,6 @@ group: Concepts: how models learn
 title: How a network learns
 lead: Loss, gradients, optimizers, learning rates and number formats. The basics that every ML interview checks, explained with one weight that you can follow by hand.
 ---
-<!--use-->
-
-**No case requires this page.** It helps with deeper questions in case [18](#case-training).
-
-<!--/use-->
-
 ## The question behind this page
 "The loss is not going down. What do you check?" This is a real interview question, and nobody can answer it with buzzwords. You need a clear picture of what happens in one training step, and what can break in it.
 

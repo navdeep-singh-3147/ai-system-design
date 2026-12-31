@@ -31,7 +31,7 @@ col: p|Answer aloud|45 minutes|r|Close the page and do the whole design from mem
 edge: q>c, c>k, k>p, p>q_:next case
 @end
 
-**The concept pages are optional.** If you only want the cases, begin with any of them. [Which concepts does a case need?](#concept-map) shows the complete picture.
+**The concept pages are optional.** If you only want the cases, begin with any of them.
 
 A concept page tells you *how something works*. A case page tells you *what you would choose here*. For example:
 

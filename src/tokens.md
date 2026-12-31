@@ -2,12 +2,6 @@ group: Concepts: inside the model
 title: Tokenizers
 lead: Before a model reads anything, a small program cuts the text into pieces. Many strange mistakes of language models begin here, and few candidates can explain them.
 ---
-<!--use-->
-
-**No case requires this page.** It is for rounds with questions about models and training.
-
-<!--/use-->
-
 ## The question behind this page
 A strong model writes working code and explains contracts. Then somebody asks: "How many letters r are in strawberry?" and it is wrong. The same model is slower in Tamil than in English, and a price of 1,234,567 becomes a different number in the answer. These are three problems with one cause: the model never sees letters or digits. It sees tokens.
 

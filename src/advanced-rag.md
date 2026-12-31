@@ -2,12 +2,6 @@ group: Concepts: retrieval
 title: Advanced RAG and its alternatives
 lead: What to do when simple search and answer is not enough: search in several rounds, knowledge graphs, long context or training, and how to choose between them.
 ---
-<!--use-->
-
-**No case requires this page.** It helps with deeper questions in cases [2](#case-rag), [10](#case-search), [19](#case-research).
-
-<!--/use-->
-
 ## The question behind this page
 Your assistant answers "What is our travel policy?" very well. Then somebody asks: "Which of our suppliers in Pune had more than two late deliveries, and do their contracts allow a penalty?" The answer stands in no single text. Simple RAG finds five similar pieces and writes something that sounds right.
 

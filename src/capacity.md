@@ -3,12 +3,6 @@ title: GPU and capacity math
 lead: How many machines do you need? A pencil, a few simple numbers and five minutes are enough for a good answer.
 meta: 1 simulator
 ---
-<!--use-->
-
-**Used in cases [1](#case-inference), [13](#case-multimodal).** Also helpful for [3](#case-chat), [4](#case-gpu-scheduler), [6](#case-weights), [11](#case-api). Each of these cases has a short version of what you need, so this page is optional for them.
-
-<!--/use-->
-
 ## The question behind this page
 The interviewer says: "We expect 1,000 requests per second. How many GPUs?" You do not need the exact answer. You need a method. It should give an answer that you can explain, and show what the limit is.
 

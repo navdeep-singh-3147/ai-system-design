@@ -2,12 +2,6 @@ group: Concepts: serving
 title: Models across many GPUs
 lead: What to do when one machine is too small or too slow. There are four ways, and each solves a different problem.
 ---
-<!--use-->
-
-**Used in case [4](#case-gpu-scheduler).** Also helpful for [1](#case-inference), [18](#case-training). This case has a short version of what you need, so this page is optional for it.
-
-<!--/use-->
-
 ## Four ways to use more GPUs {must}
 @flow Which split solves which problem. Click a box.
 col: q|What is the problem?|start here|bx|Name the limit first: memory, speed for one user, total traffic, or long prompts hurting token speed.

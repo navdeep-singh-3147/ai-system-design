@@ -3,12 +3,6 @@ title: KV cache and batching
 lead: How one machine can serve almost a hundred people at the same time, and what happens when it runs out of space.
 meta: 1 simulator
 ---
-<!--use-->
-
-**Used in case [1](#case-inference).** This case has a short version of what you need, so this page is optional for it.
-
-<!--/use-->
-
 ## The question behind this page
 Imagine one user has a whole machine with four GPUs. The answer comes fast, about 85 tokens per second. But the machine costs $10 an hour, for one person. Nobody can pay for that. So many users must share the same machine. This page explains how that works, and where it stops working.
 

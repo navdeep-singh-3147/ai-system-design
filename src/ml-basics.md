@@ -2,12 +2,6 @@ group: Concepts: using models
 title: Machine learning basics for AI interviews
 lead: Bias and variance, metrics, trees, leakage, regularization and calibration. The questions that are still asked in GenAI interviews, with one example that runs through the whole page.
 ---
-<!--use-->
-
-**No case requires this page.** It helps with deeper questions in cases [9](#case-evalplatform), [14](#case-moderation), [16](#case-documents).
-
-<!--/use-->
-
 ## The question behind this page
 You come for a GenAI role and prepare agents and RAG. Then the interviewer asks: "Your fraud model has 99% accuracy. Is that good?" or "When would you use a tree and not an LLM?" At some labs, there is a whole round of fast oral questions about basics. If you fail here, the rest does not count.
 

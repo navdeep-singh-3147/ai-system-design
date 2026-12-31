@@ -1,9 +1,4 @@
 <header class="ph"><div class="eb">Concepts: serving</div><h1>KV cache and batching</h1><p class="lead">How one machine can serve almost a hundred people at the same time, and what happens when it runs out of space.</p><div class="meta"><span>1 simulator</span></div></header>
-<!--use-->
-
-<p><strong>Used in case <a href="#case-inference">1</a>.</strong> This case has a short version of what you need, so this page is optional for it.</p>
-<!--/use-->
-
 <h2>The question behind this page</h2>
 <p>Imagine one user has a whole machine with four GPUs. The answer comes fast, about 85 tokens per second. But the machine costs $10 an hour, for one person. Nobody can pay for that. So many users must share the same machine. This page explains how that works, and where it stops working.</p>
 <div id="lvUI"></div>

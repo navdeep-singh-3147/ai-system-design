@@ -2,12 +2,6 @@ group: Concepts: agents
 title: Tools and the agent loop
 lead: How a language model does things and not only talks: which step the model decides, which step your program decides, and why long tasks fail so often.
 ---
-<!--use-->
-
-**Used in cases [7](#case-coding), [8](#case-agents), [15](#case-support), [19](#case-research).** Also helpful for [12](#case-sandbox). Each of these cases has a short version of what you need, so this page is optional for them.
-
-<!--/use-->
-
 ## The question behind this page
 A customer writes: "Cancel my order and send the money to my wallet." A language model can only write text. It cannot cancel anything. So how does the text become an action? And who makes sure that it is the right action?
 

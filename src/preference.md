@@ -2,12 +2,6 @@ group: Concepts: how models learn
 title: RLHF, DPO and GRPO
 lead: How a model learns from opinions and results. The four methods that interviewers ask about, each with numbers, and a clear answer to "which one, when?"
 ---
-<!--use-->
-
-**No case requires this page.** It helps with deeper questions in case [17](#case-posttraining).
-
-<!--/use-->
-
 ## The question behind this page
 "Explain RLHF. Then tell me why many teams use DPO. And why did GRPO become so popular?" This row of questions is asked in most interviews for post-training, and in many others. [Fine-tuning](#fine-tuning) tells you *when* to use them. Here is *how* they work.
 

@@ -2,12 +2,6 @@ group: Concepts: agents
 title: Agent patterns
 lead: ReAct, plan and execute, reflection, teams of agents and the harness around them. What each pattern repairs, what it costs, and how to say no to a complicated one.
 ---
-<!--use-->
-
-**No case requires this page.** It helps with deeper questions in cases [7](#case-coding), [8](#case-agents), [19](#case-research).
-
-<!--/use-->
-
 ## The question behind this page
 "Which agent architectures do you know?" The weak answer is a list of names. The strong one says for each pattern: *which failure does it repair?* If you do not have this failure, you do not need the pattern.
 

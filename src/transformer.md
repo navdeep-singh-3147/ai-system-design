@@ -2,12 +2,6 @@ group: Concepts: inside the model
 title: The transformer, step by step
 lead: The most common first question in AI interviews is "explain the transformer". Here is every part, with small numbers that you can calculate by hand, and the reason why each part exists.
 ---
-<!--use-->
-
-**No case requires this page.** It is for rounds with questions about models and training.
-
-<!--/use-->
-
 ## The question behind this page
 "Explain how a transformer works" sounds easy. Most answers list words: attention, multi-head, feed-forward, normalization. Then the interviewer asks "why do you divide by the square root of d?" or "what happens if I remove the residual connection?", and the list does not help. This page gives you the reason for each part.
 

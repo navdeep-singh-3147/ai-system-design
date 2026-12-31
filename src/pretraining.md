@@ -2,12 +2,6 @@ group: Concepts: how models learn
 title: Pretraining, data and scaling laws
 lead: How a model gets its knowledge, why the data matters more than the design, and how to predict the quality of a training that costs millions before you start it.
 ---
-<!--use-->
-
-**No case requires this page.** It helps with deeper questions in case [18](#case-training).
-
-<!--/use-->
-
 ## The question behind this page
 You get 1,000 GPUs for one month. How large should the model be? How many tokens? Which texts? You have one try. This question is asked at every company that trains models, and the answer is a calculation.
 

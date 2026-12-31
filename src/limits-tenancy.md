@@ -2,12 +2,6 @@ group: Concepts: systems
 title: Rate limits and many customers
 lead: How thousands of customers share the same GPUs, how nobody can take everything, and how each one pays exactly for what they used.
 ---
-<!--use-->
-
-**Used in case [11](#case-api).** Also helpful for [8](#case-agents). This case has a short version of what you need, so this page is optional for it.
-
-<!--/use-->
-
 ## The question behind this page
 Your API has 5,000 customers. On Monday, one of them starts a program with a mistake: it sends 4,000 requests per second. How do you make sure that the other 4,999 notice nothing? And what do you tell the one with the mistake?
 

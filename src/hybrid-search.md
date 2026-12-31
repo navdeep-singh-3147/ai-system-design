@@ -2,12 +2,6 @@ group: Concepts: retrieval
 title: Chunking, hybrid search and reranking
 lead: How to cut documents into pieces, how to combine two kinds of search, and how a careful second step puts the right piece on top.
 ---
-<!--use-->
-
-**Used in cases [2](#case-rag), [10](#case-search), [15](#case-support), [20](#case-text2sql).** Also helpful for [13](#case-multimodal). Each of these cases has a short version of what you need, so this page is optional for them.
-
-<!--/use-->
-
 ## The question behind this page
 Your vector search works. But the assistant still gives wrong answers. You look at ten of them. In seven cases, the right text was in the company's documents, and the model never saw it. So the problem is not the model. How do you get the right piece in front of it?
 

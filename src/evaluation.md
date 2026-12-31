@@ -2,12 +2,6 @@ group: Concepts: quality
 title: Evaluation
 lead: How to know that version B is really better than version A, when every answer is a different text and nobody can read them all.
 ---
-<!--use-->
-
-**Used in cases [5](#case-playground), [9](#case-evalplatform), [14](#case-moderation), [16](#case-documents), [17](#case-posttraining), [20](#case-text2sql).** Also helpful for [2](#case-rag), [15](#case-support). Each of these cases has a short version of what you need, so this page is optional for them.
-
-<!--/use-->
-
 ## The question behind this page
 You change one sentence in the prompt. You try five questions, and the answers look better. So you release it. Two days later, support reports that the assistant no longer answers in Hindi. How could you have known this before?
 

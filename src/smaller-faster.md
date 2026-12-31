@@ -2,12 +2,6 @@ group: Concepts: serving
 title: Smaller and faster models
 lead: Four ways to get more out of the same GPUs: fewer bits, a smaller KV cache, guessing ahead, and forcing the format. What each one gives, and what you pay for it.
 ---
-<!--use-->
-
-**No case requires this page.** It helps with deeper questions in cases [1](#case-inference), [10](#case-search).
-
-<!--/use-->
-
 ## The question behind this page
 Your service needs 662 GPUs. The interviewer asks: "Can you do it with fewer, without a worse answer?" There are four well-known tricks. Each one helps with a different limit. If you use the wrong one, nothing gets faster, and sometimes it gets slower.
 

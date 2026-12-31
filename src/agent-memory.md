@@ -2,12 +2,6 @@ group: Concepts: agents
 title: Context and memory
 lead: What the model should see in each step, what it should forget, and how it can know something from last week.
 ---
-<!--use-->
-
-**Used in cases [3](#case-chat), [7](#case-coding), [19](#case-research).** Each of these cases has a short version of what you need, so this page is optional for them.
-
-<!--/use-->
-
 ## The question behind this page
 An agent works on a task for 40 steps. In step 3 the user said: "Do not touch the production database." In step 38 the agent wants to change exactly this database. The sentence was still in the text, 90,000 tokens above. Why was it not enough? And what should the model see in step 38?
 

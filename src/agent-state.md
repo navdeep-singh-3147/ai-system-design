@@ -2,12 +2,6 @@ group: Concepts: agents
 title: Saving state and recovery
 lead: An agent works for 20 minutes, and in step 17 the server restarts. How it continues, and why it must not pay the same invoice twice.
 ---
-<!--use-->
-
-**Used in case [8](#case-agents).** Also helpful for [15](#case-support), [19](#case-research). This case has a short version of what you need, so this page is optional for it.
-
-<!--/use-->
-
 ## The question behind this page
 An agent books a business trip: flight, hotel, taxi. It has paid for the flight. Then the server restarts. When it comes back, should it start from the beginning? Then it buys a second ticket. Should it continue? Then it must know exactly what was done. How do you build this?
 

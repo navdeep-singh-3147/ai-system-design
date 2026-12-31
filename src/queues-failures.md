@@ -2,12 +2,6 @@ group: Concepts: systems
 title: Queues, retries and failures
 lead: Why "just try again" can destroy a healthy service, when a queue helps, and how a system stays useful when a part of it is broken.
 ---
-<!--use-->
-
-**Used in cases [11](#case-api), [16](#case-documents).** Also helpful for [4](#case-gpu-scheduler), [6](#case-weights). Each of these cases has a short version of what you need, so this page is optional for them.
-
-<!--/use-->
-
 ## The question behind this page
 A service stops for ten seconds. Then it starts again, completely healthy. But ten minutes later it still does not work. Nothing is broken. What keeps it down? The answer is: its own users, who try again and again. This page explains how that happens and how to prevent it.
 

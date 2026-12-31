@@ -2,12 +2,6 @@ group: Concepts: quality
 title: Observability
 lead: A user says "the answer yesterday was wrong". How to find out within five minutes what happened, and how to notice it before the user does.
 ---
-<!--use-->
-
-**No case requires this page.** It helps with deeper questions in cases [8](#case-agents), [11](#case-api).
-
-<!--/use-->
-
 ## The question behind this page
 A normal service that is broken shows errors. A service with a language model can be broken while everything is green: fast, no errors, and the answers are wrong. What must you store and measure, so that you can see it? And how do you do this without collecting the private data of your users?
 

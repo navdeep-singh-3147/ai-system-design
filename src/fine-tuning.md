@@ -2,12 +2,6 @@ group: Concepts: how models learn
 title: Fine-tuning and reinforcement learning
 lead: When you should train a model yourself, how it learns from examples, from comparisons and from tasks that can be checked, and what it costs.
 ---
-<!--use-->
-
-**Used in case [17](#case-posttraining).** This case has a short version of what you need, so this page is optional for it.
-
-<!--/use-->
-
 ## The question behind this page
 Your assistant does not write in the style of your company, and it often forgets the format. Somebody says: "Let us fine-tune it." Is this the right idea? What would you need, how long does it take, and how do you know that it did not become worse at everything else?
 

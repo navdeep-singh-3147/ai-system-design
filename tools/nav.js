@@ -1,5 +1,5 @@
 const NAV=[
-['Start here',[['intro','Introduction'],['answer-method','How to answer in 45 minutes'],['concept-map','Which concepts does a case need?'],['study-plan','Study plan']]],
+['Start here',[['intro','Introduction'],['answer-method','How to answer in 45 minutes'],['study-plan','Study plan']]],
 ['Concepts: foundations',[['llm-basics','How LLMs generate text'],['capacity','GPU and capacity math'],['latency-cost','Latency and cost']]],
 ['Concepts: inside the model',[['tokens','Tokenizers'],['transformer','The transformer, step by step'],['positions','Positions and long context'],['architectures','Model families']]],
 ['Concepts: how models learn',[['how-learn','How a network learns'],['pretraining','Pretraining and scaling laws'],['fine-tuning','Fine-tuning and RL'],['lora','LoRA'],['preference','RLHF, DPO and GRPO'],['reasoning','Reasoning models'],['training-scale','Training across many GPUs']]],
