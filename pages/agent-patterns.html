@@ -202,6 +202,61 @@ ReAct, 3 tries + judge                     91%        22       $0.040      13 s<
 + large results are cut, with a way to read more        69%
 Better model, old harness                               61%</code></pre>
 <p><strong>Remove parts when models get better.</strong> A step such as "first write a plan, then ask yourself three questions" was perhaps a repair for an older model. With a newer one, it costs time and can make the result worse. So test each part by switching it off.</p>
+<h3>Work that lasts longer than one context {must}</h3>
+<p>Some tasks need days: move 200 files to a new library, or build a complete small app. No context is large enough, and each new session begins with an empty head. It is like a team in which a new person arrives every morning and nobody remembers yesterday. What would you give this person?</p>
+<pre data-lang="text" data-file="The files that connect the sessions"><code>goal.md          what "finished" means. Never changed by the agent
+features.json    200 entries: {"id": 41, "what": "export as PDF", "test": "tests/export.py", "passes": false}
+progress.md      last session: what was done, what failed, what is next. 20 lines, not more
+init.sh          starts the project and runs the basic tests in one command
+Git              each finished step is a commit with a clear message. A way back to every state</code></pre>
+<ol class="walk">
+<li><strong>The first session does no work.</strong> It writes the list of all features, all with "passes: false", and the start script.</li>
+<li><strong>Each later session begins the same way:</strong> read progress.md and the last commits, run init.sh, check that everything still works.</li>
+<li><strong>It takes one feature.</strong> Only one.</li>
+<li><strong>It may set "passes: true" only after the test has run.</strong> It may never change or delete a test.</li>
+<li><strong>It ends clean:</strong> commit, 20 lines of progress, no half-finished code.</li>
+</ol>
+<p>Two typical failures are stopped by this. Without the list, the agent sees a working app after some hours and says: "Finished!" With 140 open entries, it cannot. And without "only one", it starts ten things, the context fills up in the middle, and the next session finds a ruin.</p>
+<h3>Let the model write code to use its tools</h3>
+<p>Normally, each tool call goes through the model: call, read the result, next call. For 40 calls, the model reads 40 results, although it needs only one number.</p>
+<pre data-lang="python" data-file="One step and not forty: the model writes this, and it runs in a sandbox"><code>late = []
+for s in suppliers(city="Pune"):                 # 40 suppliers
+    d = deliveries(s.id, since="2026-10-01")
+    if sum(x.days_late &gt; 0 for x in d) &gt;= 3:
+        late.append((s.name, len(d)))
+print(sorted(late, key=lambda x: -x[1])[:5])      # only these five lines go back to the model</code></pre>
+<table class="stack">
+<thead>
+<tr>
+<th></th>
+<th>40 single calls</th>
+<th>One program</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Steps of the model</td>
+<td>40</td>
+<td>1 or 2</td>
+</tr>
+<tr>
+<td>Tokens that it reads</td>
+<td>About 40 × 1,500, again and again</td>
+<td>About 100</td>
+</tr>
+<tr>
+<td>Right, with 97% per step</td>
+<td>0.97^40 = 30%</td>
+<td>High. Loops do not get tired</td>
+</tr>
+<tr>
+<td>New risk</td>
+<td>-</td>
+<td>Code from a model: it needs a <a href="#case-sandbox">sandbox</a>, and the tools must check rights inside too</td>
+</tr>
+</tbody>
+</table>
+<p>So: single calls when each result changes the next decision, and a program when it is the same work many times.</p>
 <section class="xtra"><h2>Tools from other systems: MCP and agents of others</h2>
 <div class="lvl extra">Extra depth</div>
 <p><strong><button type="button" class="tm" data-n="MCP" data-x="Model Context Protocol: an open standard for connecting tools to assistants.">MCP</button></strong> (Model Context Protocol) is a common form for connecting tools: one server for your database can be used by many assistants. It solves the <em>connection</em>. It does not solve rights, good descriptions or too many tools. See <a href="#agent-loop">Tools and the agent loop</a>.</p>

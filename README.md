@@ -67,6 +67,10 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000.
 
+## Check the measured numbers
+
+Examples marked "measured" on the concept pages come from the small programs in `experiments/`. They need Python with PyTorch, scikit-learn and faiss-cpu. `tokenizers.js` needs Node with `gpt-tokenizer`.
+
 ## Change a page
 
 Edit the file in `src/`, then rebuild:

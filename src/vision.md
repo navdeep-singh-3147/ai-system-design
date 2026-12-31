@@ -96,6 +96,38 @@ This is the idea of LLaVA, and it made it possible for small teams to build such
 | Quality for text and charts | Limited by the eyes | Better |
 | You can do it yourself | Yes | No |
 
+### Classify a picture without training, with numbers
+CLIP can sort pictures into classes that it was never trained for. The classes are written as sentences:
+
+```text file="Photo of a parcel with a torn corner. Similarity to four sentences"
+"a photo of a parcel in good condition"            0.241
+"a photo of a damaged parcel"                      0.268
+"a photo of a torn cardboard box"                  0.287         <- a better sentence, better similarity
+"a photo of a dog"                                 0.112
+
+Divided by 0.01 and softmax over the first two:    good 6%, damaged 94%
+```
+Three practical points. The differences are tiny (0.241 and 0.268), so only the *comparison* counts and never a fixed limit. The sentence matters: "a photo of a ..." is better than one word, because the training texts were captions. And several sentences for the same class, with an average of their vectors, bring some points more for free.
+
+This is a good start on day one, without any label. With 200 labeled pictures, a small classifier on the same CLIP numbers is usually clearly better. It trains in seconds.
+
+### Which pictures of a video?
+One hour at one picture per second is almost a million tokens. Most of it is the same scene. A practical way:
+
+@steps
+1. **Find cuts.** Compare neighboring pictures with CLIP vectors. A large jump means a new scene. An hour has perhaps 400 scenes.
+2. **One picture for each scene,** more if something moves a lot.
+3. **Use the sound.** Speech to text costs little and answers half of the questions.
+4. **Search first.** For "When does she show the invoice?", find the 10 best scenes by text and vectors, and look only at these in full size.
+@end
+
+```text file="One hour of video, one question"
+Everything, 1 picture per second     3,600 x 256 = 920,000 tokens
+Scenes only                            400 x 256 = 102,000
+Search, then 10 scenes in full size     10 x 2,650 = 26,500
+```
+The weak point: a thing that is visible for only one second between two cuts. If such moments matter (safety cameras), use a small detector on *every* picture and the large model only for the hits.
+
 ## Size and cost of a picture {must}
 Old models had one fixed size. Today most cut a large picture into several parts or accept any size. The rule for the number of tokens is simple:
 

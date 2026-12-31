@@ -96,12 +96,12 @@ Step 4   model    "Your order is cancelled, and 540 rupees are in your wallet."<
 
         for call in reply.tool_calls:                        # may be several at once
             seen[call.key()] += 1
-            if call.name not in tools:            result = error(f"No tool {call.name}. Available: {names(tools)}")
-            elif not valid(call.args):            result = error(explain(call))
-            elif not allowed(user, call):         result = error("Not allowed for this user")
-            elif seen[call.key()] &gt; 2:            result = error("Same call for the third time. Try another way or stop")
-            elif needs_yes(call):                 return pause(messages, call)
-            else:                                 result = tools[call.name].run(call.args, user=user, id=f"{task.id}-{step}")
+            if call.name not in tools:       result = error("No such tool. Available: ...")
+            elif not valid(call.args):       result = error(explain(call))
+            elif not allowed(user, call):    result = error("Not allowed for this user")
+            elif seen[call.key()] &gt; 2:       result = error("Same call again. Try another way")
+            elif needs_yes(call):            return pause(messages, call)
+            else:                            result = execute(call, user, id=f"{task.id}-{step}")
             messages.append(shorten(result, max_tokens=2000))
     return finish(messages, reason="steps")</code></pre>
 <p>Read it with the eyes of an interviewer. The model appears in <em>one</em> line. All others are normal code, and there are nine decisions in it: limits, saving, finding the end, known tool, valid fields, rights, repetition, a yes, and the size of the result. If somebody asks "what does a framework do for you?", these lines are the answer.</p>

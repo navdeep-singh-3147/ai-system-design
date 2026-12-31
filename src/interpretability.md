@@ -95,6 +95,24 @@ Simple comparison: chance of the first token  72%
 ```
 Without the last two lines, "76%" sounds great. With them, you see that the probe is only 4 points better than a number that you get for free. **Always compare a look inside with a simple look from outside.** This is the most frequent weakness of such projects.
 
+### A patching result, and how to read it
+The question: *where* does the model store the city of the Eiffel Tower on the way through? Copy the inner numbers of run A (Eiffel Tower) into run B (Colosseum), one place at a time, and look how often B now says "Paris":
+
+```text file="'The Colosseum is in the city of'  -  share of 'Paris' after copying one place (typical picture)"
+                        "The"    "Colos"   "seum"    "is"    "in"   "the"   "city"   "of"
+Block  2                  0%       31%       44%      0%      0%     0%       0%      0%
+Block  8                  0%        6%       89%      0%      0%     0%       0%      0%
+Block 16                  0%        0%       71%      1%      0%     0%       2%     12%
+Block 22                  0%        0%        8%      0%      0%     0%       3%     85%
+Block 30                  0%        0%        0%      0%      0%     0%       0%     99%
+```
+Read it from top to bottom, like a map. In the early blocks, the information is at the *name*. Near block 8, everything is collected at its **last part** ("seum"). Between block 16 and 22, it moves to the last word of the sentence, where the answer will be written. So there are two events: *looking up* the fact at the name, and *carrying* it to the end. The first is done by feed-forward parts, the second by attention.
+
+**Two mistakes that make such a map worthless:** if both sentences do not have the same number of tokens, you copy to the wrong place. And if you replace numbers by zeros and not by numbers of another real run, you break the model in a way that never happens in real life. Then *every* place looks important.
+
+### From the map to a use
+Such maps are not only for papers. A team saw that its assistant named the wrong *company* in long contracts. Patching showed that the right name was found in the middle blocks, and that it was lost on the way to the end when a second company name stood near the question. The repair needed no training: the prompt now repeats "Our client is X" directly before the question.
+
 ## Unmixing: sparse autoencoders {must}
 @flow How an SAE makes readable directions. Click a box.
 col: a|Inner numbers|4,096, mixed|bx|Taken from one place in the model, for millions of tokens.

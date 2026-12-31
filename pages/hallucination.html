@@ -99,6 +99,18 @@ result                               "Judge William Harris", in 1987, with a per
 Invents      1928 / 1934 / 1931 / in the 1950s / 1934                           four meanings   -&gt; do not</code></pre>
 <p>This is called <strong><button type="button" class="tm" data-n="semantic entropy" data-x="Ask several times and count how many different meanings come back. Many meanings: the model is unsure.">semantic entropy</button></strong>: count the meanings and not the words. It costs five answers, so use it where a mistake is expensive.</p>
 <p><strong>Its limit:</strong> if the model has learned something <em>wrong</em>, it says it five times in the same way. Agreement shows confidence and not truth.</p>
+<h3>Teach a model to say "I do not know"</h3>
+<p>The behavior can be trained, and the method is simple enough for an interview:</p>
+<ol class="walk">
+<li><strong>Find out what this model knows.</strong> Ask 10,000 questions with known answers, ten times each.</li>
+<li><strong>Sort them.</strong> 9 or 10 times right: it knows. 0 to 2 times: it does not. The middle is unclear.</li>
+<li><strong>Write the training answers accordingly.</strong> For the known ones: the answer. For the unknown ones: "I am not sure. You can check it at ...". The <em>same kind</em> of questions must be in both groups, or it learns "all questions about sport → I do not know".</li>
+<li><strong>Train</strong> with a mix, and test with other questions.</li>
+</ol>
+<pre data-lang="text" data-file="Before and after (example)"><code>                         Right      "I do not know"      Wrong
+Before                    62%              3%              35%
+After                     59%             29%              12%</code></pre>
+<p>It lost 3 points of right answers, and 23 points of wrong ones became honest ones. With +1, 0 and −2 points, that is a change from −8 to +35. The important detail is step 1: the examples must come from <em>this</em> model. If you take them from another one, you teach it to deny things that it knows, or to state things that it does not.</p>
 <h3>Calibration</h3>
 <p>A model is <strong><button type="button" class="tm" data-n="calibrated" data-x="&quot;80% sure&quot; is right in 80% of the cases.">calibrated</button></strong> if "80% sure" is right in 80% of the cases.</p>
 <pre data-lang="text" data-file="1,000 answers, sorted by what the model said"><code>It said         Number      Right in reality
@@ -179,6 +191,16 @@ Shown      "Refunds take 5 to 7 days after we receive the parcel [1]. For cash o
 </tbody>
 </table>
 <p>The last line surprises many. If you fine-tune with facts that are new to the model, it learns the <em>behavior</em> "answer with confidence although I do not know it". Use training for behavior, and search for facts.</p>
+<h2>Where does the mistake come from in a search assistant?</h2>
+<div class="lvl must">Must know</div>
+<p>"The answer is wrong" has four different places, and only one of them is a hallucination in the strict sense:</p>
+<pre data-lang="text" data-file="100 wrong answers of an assistant with search, looked at one by one (example)"><code>38   the right text was not among the sources          search      -&gt; chunks, keyword search, reranker
+21   the source itself was old or wrong                content     -&gt; owner of the document, dates
+17   two rules were mixed                              reading     -&gt; fewer sources, clear borders between them
+14   the source was right, the answer adds something   invented    -&gt; check each claim
+10   the question was misunderstood                    question    -&gt; ask back</code></pre>
+<p>So a better model would help with perhaps 30 of 100. And there is a typical pair: 38 + 14. If the right text is missing, the model often does not say "not found". It takes the most similar text and fills the rest. That means: <strong>bad search causes hallucinations.</strong> Teams that see only the last step blame the model.</p>
+<p>A quick test shows which side is the problem. Take 50 wrong answers, put the <em>right</em> text into the prompt by hand, and ask again. If 40 are right now, repair the search.</p>
 <h2>What goes wrong in production</h2>
 <div class="lvl must">Must know</div>
 <div class="story"><h4>An invented incident: the medicine that was not in the list</h4><p>A hospital assistant answers from a list of medicines. A nurse asks for the dose of a product with a spelling mistake: "Metoprolin". There is no such entry. The search returns the nearest one, "Metoprolol". The model answers with its dose and writes the name as the nurse did. Each step was "helpful".</p></div>

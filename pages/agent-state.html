@@ -150,6 +150,28 @@ After the restart   the model reads the same text and chooses flight 6E-201. Now
 <pre data-lang="text" data-file="Right: the model&#x27;s decision is also in the list"><code> 4  model decided      book_flight(AI-804)        &lt;- stored before anything is done
 After the restart, the worker does not ask the model again. It continues with the stored decision</code></pre>
 <p>So every answer of the model is written down <em>before</em> it is used. This also saves money, because long model calls are not repeated.</p>
+<h3>The complete table, and one crash in it</h3>
+<pre data-lang="sql" data-file="Two tables are enough for thousands of tasks a day"><code>CREATE TABLE task (
+  id bigint PRIMARY KEY, goal text, status text,         -- queued, running, waiting, done, failed
+  version text,                                          -- prompt + program of this task
+  owner_number int DEFAULT 0, owned_until timestamptz,   -- who works on it
+  spent_tokens int DEFAULT 0 );
+CREATE TABLE step (
+  task_id bigint, nr int, kind text,                     -- model, tool, person
+  planned jsonb, result jsonb, finished_at timestamptz,
+  PRIMARY KEY (task_id, nr) );                           -- the same step cannot be written twice</code></pre>
+<pre data-lang="sql" data-file="Take a task: one statement, safe for 100 workers at once"><code>UPDATE task SET status = 'running', owner_number = owner_number + 1, owned_until = now() + interval '60 s'
+WHERE id = (SELECT id FROM task
+            WHERE status = 'queued' OR (status = 'running' AND owned_until &lt; now())
+            ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED)
+RETURNING id, owner_number;</code></pre>
+<p>The words <code>SKIP LOCKED</code> do the magic: if another worker is just taking this row, do not wait, take the next one. And the condition <code>owned_until &lt; now()</code> brings back the tasks of dead workers without any extra program.</p>
+<p>Now the crash of the airline ticket, in these tables:</p>
+<pre data-lang="text" data-file="After the restart"><code>step 4   kind=model   planned: book_flight(AI-804)     finished    -&gt; the decision is known. Do not ask the model
+step 5   kind=tool    planned: id = t-51-5             NOT finished -&gt; it is unclear if it happened
+new worker: owner_number 8.   Sends book_flight again with id t-51-5
+airline:   "t-51-5 exists: ticket 098-2231"            -&gt; write the result, step 5 is finished
+step 6   goes on normally</code></pre>
 <h2>Waiting for a person, for hours</h2>
 <div class="lvl must">Must know</div>
 <p>"The flight costs 18,000 rupees. Your limit is 15,000. Shall I ask your manager?" The manager answers tomorrow.</p>
@@ -255,6 +277,42 @@ After the restart, the worker does not ask the model again. It continues with th
 </tbody>
 </table>
 <p>In the interview, name one, but explain the list, the two lines and the ids. The interviewer wants to see that you understand what these systems do.</p>
+<h2>How long may what live?</h2>
+<div class="lvl must">Must know</div>
+<p>A task leaves traces, and each one needs an end. Teams think about this too late:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What</th>
+<th>Keep</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Steps of a finished task</td>
+<td>30 days complete, then only the numbers</td>
+<td>To find mistakes. After that, it is only cost and private data</td>
+</tr>
+<tr>
+<td>A task that waits for a person</td>
+<td>Until its deadline, then the action from <code>if_expired</code></td>
+<td>Otherwise 4,000 open questions wait for ever</td>
+</tr>
+<tr>
+<td>Ids of writes that were done</td>
+<td>Longer than any possible repetition: 7 days or more</td>
+<td>If you delete an id after an hour, a late repetition books again</td>
+</tr>
+<tr>
+<td>The <button type="button" class="tm" data-n="sandbox" data-x="A small, closed computer that lives for one task, so that code cannot do harm outside.">sandbox</button> of a task</td>
+<td>Until the end, at most a day</td>
+<td>Costs money each minute</td>
+</tr>
+</tbody>
+</table>
+<p>The third row is a real trap. Payment systems often keep an id for only 24 hours. If your task waits for a person over the weekend and then repeats a payment with the same id, the system has forgotten it. So after a long pause, look first and then act.</p>
+<div class="live"><h4>The interviewer goes for the details</h4><div class="tn i"><b>Interviewer</b><p>How large is this? One million tasks a day with 20 steps?</p></div><div class="tn y"><b>You</b><p>20 million rows a day, about 2 KB each: 40 GB a day. That is possible for a normal database if I cut the table by day and delete whole days. Large results go into files, and the row has only the address.</p></div><div class="tn i"><b>Interviewer</b><p>Each step writes twice. 40 million writes a day. Too many?</p></div><div class="tn y"><b>You</b><p>460 a second on average, perhaps 2,000 at the peak. One good server does that. If not, I divide the tasks over several databases by their id. A task never needs data of another task, so this is easy.</p></div><div class="tn i"><b>Interviewer</b><p>Then why do people buy a workflow system?</p></div><div class="tn y"><b>You</b><p>Not for the amount. For the things that I have not written yet: waiting for three days, repeating with pauses, versions, a screen for each task. If I need three of these four, I buy.</p></div><div class="tn n"><b>What just happened</b><p>Numbers for the size, a clean way to divide, and an honest reason for buying.</p></div></div>
 <h2>What goes wrong in production</h2>
 <div class="lvl must">Must know</div>
 <div class="story"><h4>An invented incident: the update at noon</h4><p>An agent pays supplier invoices. At 12:00, a new version is released, and all workers restart. 60 tasks are between "planned" and "finished". The new workers see "planned" and pay. For 41 invoices, the first payment had already gone out. The id was created with a random number, so the bank saw two different payments. Suppliers get 41 invoices paid twice.</p></div>

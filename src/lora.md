@@ -179,6 +179,34 @@ batch: 16            # with accumulation if the memory is small
 ```
 Change one thing at a time, in this order: the data, the learning rate, the rounds, the rank. In most teams, the first one brings more than all others together.
 
+## A project from start to end, with numbers {must}
+The goal: the assistant of an insurance company writes answers in a fixed form, and today it needs 5,200 tokens of rules in each prompt.
+
+| Step | What was done | Result |
+|---|---|---|
+| 1. Baseline | The long prompt on 300 test cases | 91% in the right form, $0.0031 per answer |
+| 2. Data | 1,200 real questions. The model with the *long* prompt writes answers, code checks the form, an expert corrects 180 | 1,140 good examples. 6 days, most of it the expert |
+| 3. First training | Rank 16, 2 rounds, prompt with only 300 tokens. 40 minutes on one GPU | 94%, $0.0009 per answer |
+| 4. Read mistakes | 11 of 18 mistakes: claims with *two* damages. Only 9 examples had this | 60 more examples of this kind |
+| 5. Second training | The same settings | 97% |
+| 6. Other abilities | 200 general questions, 100 in Hindi, 80 safety cases | General −0.5, Hindi **−6 points** |
+| 7. Repair | 150 Hindi examples mixed in | Form 97%, Hindi −1 |
+| 8. Release | 5% of the users, a week | Fine |
+
+Look at three things. The training was the cheapest part: under three GPU-hours in total. The largest gain (94 → 97%) came from *reading 18 mistakes* and not from a setting. And step 6 found a damage that no form test would have shown.
+
+The trick in step 2 has a name: **prompt distillation**. The model with a long, good prompt is the teacher of the same model with a short one. You pay for the long prompt once and not in each request.
+
+@live The interviewer looks for weak points
+I: The rules change next month. A new form.
+Y: Then this addition is old. With the long prompt, it would have been one line. So I ask before I start: how often do the rules change? Once a year: train. Every week: prompt, with a cache. With a cache, the long prompt costs only a tenth, so the saving is smaller than it looks.
+I: Calculate it.
+Y: 5,200 tokens with 90% off are like 520. So the price falls from $0.0031 to perhaps $0.0012 without any training. The addition saves $0.0003 more. With 100,000 answers a day, that is $30 a day. That alone does not pay for the expert.
+I: So why did you train?
+Y: For the 97% against 91%. The money was a nice addition. If quality were equal, I would stay with the prompt.
+N: The candidate calculated their own project down, and said openly what remains. Few people do this, and interviewers remember it.
+@end
+
 ## What goes wrong in production {must}
 @story An invented incident: the addition on the wrong base
 A team trains an addition for "model-3.1". Six weeks later, the platform team updates the base to "model-3.2". Both have the same shape, so everything loads without an error. The answers become slowly worse: strange words, wrong format. Nobody connects it with the update for ten days.

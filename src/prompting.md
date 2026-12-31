@@ -85,6 +85,38 @@ Y: Newer and larger models follow the examples more, also when they are wrong. A
 N: The candidate knew the study, and also its limit. "One paper says" is a start and not an end.
 @end
 
+### Five prompts that fail, and the repair
+| The prompt | What happens | Better |
+|---|---|---|
+| "Do not mention prices" | It mentions them more often. The word is now in its head | "If somebody asks for prices, answer: 'Please see the price page'" |
+| "Answer shortly and in detail" | Changes from case to case | "Two sentences. Then a list with the exact steps" |
+| "Extract all important data" | Each time other fields | "Extract: date, amount, supplier. Missing: null" |
+| "Is this contract okay?" | "Yes, it looks fine" | "List the clauses that are worse for the buyer than our standard below" |
+| "Translate, but keep technical words" | It guesses what is technical | A list of 30 words that stay |
+
+All five have the same reason: the author had a decision in the head and did not write it down. A good test: give the prompt to a colleague with ten cases. If *they* ask a question, the model needed the answer too.
+
+### A small chain, with the real texts
+A contract with 40 pages. One prompt found 60% of the risks. Three steps found 90%:
+
+```text file="Step 1, for each clause alone (cheap model, 84 calls at the same time)"
+"Clause: {clause}
+ Is it about money, time, liability or ending the contract? If yes: which, and copy the exact sentence.
+ If no: write NONE."                                         -> 23 clauses remain, with quotes
+
+Code: does each quote stand in the contract, letter by letter?     -> 2 were not exact. These two again
+```
+```text file="Step 2, for each of the 23 (stronger model)"
+"Our standard: {rule for this topic}
+ The clause: {quote}
+ Is it worse for us, equal, or better? Give the difference in one sentence with both numbers."   -> 6 are worse
+```
+```text file="Step 3, one call"
+"Write a letter to the sales manager about these 6 points: {list}. The most expensive first. At most 200 words.
+ Do not add other points."
+```
+Why is it so much better? In one large prompt, the model reads 40 pages and *hopes* to notice everything. In step 1, it reads half a page with one simple question. And each step has its own test cases: if a risk is missing at the end, you see at once if step 1 or step 2 lost it.
+
 ## Prompts for models that think {extra}
 Reasoning models need another style. The old advice often hurts.
 

@@ -129,6 +129,21 @@ Another text about "price of shipping":
 <pre data-lang="text" data-file="67 million texts, 8 bits for each number"><code>1,024 numbers     69 GB        full quality
   256 numbers     17 GB        a little worse. Search with these, then compare the best 200 with the full ones</code></pre>
 <p>With a normal model, cutting destroys the vector. So check if your model was trained for it.</p>
+<h3>One training step, calculated</h3>
+<pre data-lang="text" data-file="Batch of 3 pairs, similarity divided by 0.05. Numbers in the table are similarities"><code>                         text 1      text 2      text 3         share of the right one     loss
+question 1 (text 1)       0.80        0.70        0.20               88%                    0.13
+question 2 (text 2)       0.75        0.72        0.10               35%                    1.04       &lt;- wrong text is nearer
+question 3 (text 3)       0.15        0.20        0.60              100%                    0.00
+                                                                  average                   0.39</code></pre>
+<p>How to read it: question 2 is nearer to text 1 (0.75) than to its own text (0.72). So nearly all of the learning in this step comes from this one line: text 2 is pulled, text 1 is pushed away from question 2. Question 3 is already perfect and teaches nothing. <strong>The loss finds the difficult pairs by itself</strong>, but only if they are in the batch.</p>
+<p>Usually both directions are calculated: also "which question belongs to text 1?". It costs nothing extra, because the table is the same, read by columns.</p>
+<h3>Find hard negatives, and throw out the wrong ones</h3>
+<pre data-lang="text" data-file="For the question &#x27;COD refund kitne din mein&#x27;. The present search returns:"><code>place 1   "Cash orders: refund by bank transfer in 7 days"          the right one
+place 2   "Card orders: refund in 5 to 7 days"                      reranker 0.41     -&gt; good hard negative
+place 3   "Refund for cash orders: voucher or bank transfer"        reranker 0.87     -&gt; also right! throw it out
+place 4   "Refund rules for sellers"                                reranker 0.22     -&gt; good hard negative
+place 40  "How to change my address"                                                  -&gt; too easy, not worth it</code></pre>
+<p>A rule that works: take places 2 to 30, and only those to which the reranker gives less than half of the points of the right text. In a typical company collection, 10 to 20% of the first 30 places are second right answers. If they stay in, the model learns to push right texts away, and the result gets <em>worse</em> than without hard negatives. This is the most frequent reason why "hard negatives did not help us".</p>
 </section><section class="xtra"><h2>Train the reranker too</h2>
 <div class="lvl extra">Extra depth</div>
 <p>Often this brings more than training the embedding model, and you need <em>no</em> new index.</p>

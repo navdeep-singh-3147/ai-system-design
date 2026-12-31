@@ -120,6 +120,22 @@ Y: Then something changed outside: the provider updated the model, or the users 
 N: Real or chance, mix or quality, inside or outside. Three questions in a good order.
 @end
 
+### A dashboard with eight numbers
+More than eight, and nobody looks. These are enough for most assistants:
+
+| Number | Green | Look at it when |
+|---|---|---|
+| Problems solved without a person | 62% | Under 58% for a day |
+| Supported answers (judge, 5%) | 95% | Under 92% |
+| Asked again within 2 minutes | 9% | Over 13% |
+| "I do not know" | 8% | Under 4% or over 14%. **Both** sides are bad |
+| First word, p95 | 1.6 s | Over 2.5 s |
+| Errors and cut answers | 0.4% | Over 1% |
+| Cost per solved problem | $0.031 | Over $0.045 |
+| Fixed questions right | 20 of 20 | Under 18 |
+
+Look at the seventh line. "Cost per answer" would reward an assistant that gives short, useless answers. "Cost per *solved problem*" cannot be cheated so easily.
+
 ## From an alarm to the cause {must}
 At 14:20 there is an alarm: "Supported answers fell from 96% to 71%".
 
@@ -177,6 +193,28 @@ Prompts are the most private data that you have. People write about their health
 {"text": "I am [NAME], [PHONE], and I need sick leave for an operation", "removed": 2}
 ```
 Look at the second line. The name is gone, but it still says something about health. That is why the other rules are needed too.
+
+### What an agent trace shows, and how to read it
+```text file="Task t-882: 'Find out why the export fails'. 34 steps, $1.90, usual: 12 steps, $0.40"
+step  1- 4   read files, run the export            error: "permission denied: /data/out"
+step  5      thought: "The user has no rights. I try with sudo"
+step  6- 9   sudo ... refused, 4 times with small changes                         <- circle no. 1
+step 10-13   looks for another way, finds config.yaml
+step 14      tool result: 21,000 tokens (complete log)                            <- the context doubles here
+step 15-31   edits config, runs, same error. 5 rounds                             <- circle no. 2
+step 32      thought: "The folder does not exist. The error text was wrong"
+step 33-34   creates the folder, export works
+```
+Read such a trace with four questions:
+
+@steps
+1. **Where was the first wrong idea?** Step 5. The message said "permission", and the real reason was a missing folder.
+2. **Why was it not corrected?** The tool gave the same text each time. A better message would be: "Folder /data/out does not exist".
+3. **What made it expensive?** From step 14, each step read 21,000 tokens more. 20 steps × 21,000 = 420,000 tokens: most of the $1.90.
+4. **What would have stopped it?** The rule "same error for the third time: write down three other possible reasons".
+@end
+
+So one trace gave three repairs: an error text, a limit for the log tool, and a rule. That is why reading five traces a week is worth more than another chart.
 
 ## Watching agents {extra}
 One agent task can have 60 steps. Three extra numbers help:

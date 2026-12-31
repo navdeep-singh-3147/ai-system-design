@@ -123,6 +123,37 @@ After the restart, the worker does not ask the model again. It continues with th
 ```
 So every answer of the model is written down *before* it is used. This also saves money, because long model calls are not repeated.
 
+### The complete table, and one crash in it
+```sql file="Two tables are enough for thousands of tasks a day"
+CREATE TABLE task (
+  id bigint PRIMARY KEY, goal text, status text,         -- queued, running, waiting, done, failed
+  version text,                                          -- prompt + program of this task
+  owner_number int DEFAULT 0, owned_until timestamptz,   -- who works on it
+  spent_tokens int DEFAULT 0 );
+CREATE TABLE step (
+  task_id bigint, nr int, kind text,                     -- model, tool, person
+  planned jsonb, result jsonb, finished_at timestamptz,
+  PRIMARY KEY (task_id, nr) );                           -- the same step cannot be written twice
+```
+```sql file="Take a task: one statement, safe for 100 workers at once"
+UPDATE task SET status = 'running', owner_number = owner_number + 1, owned_until = now() + interval '60 s'
+WHERE id = (SELECT id FROM task
+            WHERE status = 'queued' OR (status = 'running' AND owned_until < now())
+            ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED)
+RETURNING id, owner_number;
+```
+The words `SKIP LOCKED` do the magic: if another worker is just taking this row, do not wait, take the next one. And the condition `owned_until < now()` brings back the tasks of dead workers without any extra program.
+
+Now the crash of the airline ticket, in these tables:
+
+```text file="After the restart"
+step 4   kind=model   planned: book_flight(AI-804)     finished    -> the decision is known. Do not ask the model
+step 5   kind=tool    planned: id = t-51-5             NOT finished -> it is unclear if it happened
+new worker: owner_number 8.   Sends book_flight again with id t-51-5
+airline:   "t-51-5 exists: ticket 098-2231"            -> write the result, step 5 is finished
+step 6   goes on normally
+```
+
 ## Waiting for a person, for hours {must}
 "The flight costs 18,000 rupees. Your limit is 15,000. Shall I ask your manager?" The manager answers tomorrow.
 
@@ -188,6 +219,28 @@ On Monday, tasks are running that take three days. On Tuesday, you release a new
 | The saving function of an agent framework | A quick start | Check what it really promises after a crash between two steps |
 
 In the interview, name one, but explain the list, the two lines and the ids. The interviewer wants to see that you understand what these systems do.
+
+## How long may what live? {must}
+A task leaves traces, and each one needs an end. Teams think about this too late:
+
+| What | Keep | Why |
+|---|---|---|
+| Steps of a finished task | 30 days complete, then only the numbers | To find mistakes. After that, it is only cost and private data |
+| A task that waits for a person | Until its deadline, then the action from `if_expired` | Otherwise 4,000 open questions wait for ever |
+| Ids of writes that were done | Longer than any possible repetition: 7 days or more | If you delete an id after an hour, a late repetition books again |
+| The sandbox of a task | Until the end, at most a day | Costs money each minute |
+
+The third row is a real trap. Payment systems often keep an id for only 24 hours. If your task waits for a person over the weekend and then repeats a payment with the same id, the system has forgotten it. So after a long pause, look first and then act.
+
+@live The interviewer goes for the details
+I: How large is this? One million tasks a day with 20 steps?
+Y: 20 million rows a day, about 2 KB each: 40 GB a day. That is possible for a normal database if I cut the table by day and delete whole days. Large results go into files, and the row has only the address.
+I: Each step writes twice. 40 million writes a day. Too many?
+Y: 460 a second on average, perhaps 2,000 at the peak. One good server does that. If not, I divide the tasks over several databases by their id. A task never needs data of another task, so this is easy.
+I: Then why do people buy a workflow system?
+Y: Not for the amount. For the things that I have not written yet: waiting for three days, repeating with pauses, versions, a screen for each task. If I need three of these four, I buy.
+N: Numbers for the size, a clean way to divide, and an honest reason for buying.
+@end
 
 ## What goes wrong in production {must}
 @story An invented incident: the update at noon

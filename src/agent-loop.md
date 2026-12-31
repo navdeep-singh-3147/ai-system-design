@@ -102,12 +102,12 @@ def run(task, user, tools, limits):
 
         for call in reply.tool_calls:                        # may be several at once
             seen[call.key()] += 1
-            if call.name not in tools:            result = error(f"No tool {call.name}. Available: {names(tools)}")
-            elif not valid(call.args):            result = error(explain(call))
-            elif not allowed(user, call):         result = error("Not allowed for this user")
-            elif seen[call.key()] > 2:            result = error("Same call for the third time. Try another way or stop")
-            elif needs_yes(call):                 return pause(messages, call)
-            else:                                 result = tools[call.name].run(call.args, user=user, id=f"{task.id}-{step}")
+            if call.name not in tools:       result = error("No such tool. Available: ...")
+            elif not valid(call.args):       result = error(explain(call))
+            elif not allowed(user, call):    result = error("Not allowed for this user")
+            elif seen[call.key()] > 2:       result = error("Same call again. Try another way")
+            elif needs_yes(call):            return pause(messages, call)
+            else:                            result = execute(call, user, id=f"{task.id}-{step}")
             messages.append(shorten(result, max_tokens=2000))
     return finish(messages, reason="steps")
 ```

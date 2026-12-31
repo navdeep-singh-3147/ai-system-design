@@ -83,6 +83,23 @@ This is called **semantic entropy**: count the meanings and not the words. It co
 
 **Its limit:** if the model has learned something *wrong*, it says it five times in the same way. Agreement shows confidence and not truth.
 
+### Teach a model to say "I do not know"
+The behavior can be trained, and the method is simple enough for an interview:
+
+@steps
+1. **Find out what this model knows.** Ask 10,000 questions with known answers, ten times each.
+2. **Sort them.** 9 or 10 times right: it knows. 0 to 2 times: it does not. The middle is unclear.
+3. **Write the training answers accordingly.** For the known ones: the answer. For the unknown ones: "I am not sure. You can check it at ...". The *same kind* of questions must be in both groups, or it learns "all questions about sport → I do not know".
+4. **Train** with a mix, and test with other questions.
+@end
+
+```text file="Before and after (example)"
+                         Right      "I do not know"      Wrong
+Before                    62%              3%              35%
+After                     59%             29%              12%
+```
+It lost 3 points of right answers, and 23 points of wrong ones became honest ones. With +1, 0 and −2 points, that is a change from −8 to +35. The important detail is step 1: the examples must come from *this* model. If you take them from another one, you teach it to deny things that it knows, or to state things that it does not.
+
 ### Calibration
 A model is **calibrated** if "80% sure" is right in 80% of the cases.
 
@@ -181,6 +198,20 @@ N: "3 divided by n" is a small formula with great effect: it shows what a promis
 | Training with your facts | Can make it worse: the model learns to state things that it did not know before |
 
 The last line surprises many. If you fine-tune with facts that are new to the model, it learns the *behavior* "answer with confidence although I do not know it". Use training for behavior, and search for facts.
+
+## Where does the mistake come from in a search assistant? {must}
+"The answer is wrong" has four different places, and only one of them is a hallucination in the strict sense:
+
+```text file="100 wrong answers of an assistant with search, looked at one by one (example)"
+38   the right text was not among the sources          search      -> chunks, keyword search, reranker
+21   the source itself was old or wrong                content     -> owner of the document, dates
+17   two rules were mixed                              reading     -> fewer sources, clear borders between them
+14   the source was right, the answer adds something   invented    -> check each claim
+10   the question was misunderstood                    question    -> ask back
+```
+So a better model would help with perhaps 30 of 100. And there is a typical pair: 38 + 14. If the right text is missing, the model often does not say "not found". It takes the most similar text and fills the rest. That means: **bad search causes hallucinations.** Teams that see only the last step blame the model.
+
+A quick test shows which side is the problem. Take 50 wrong answers, put the *right* text into the prompt by hand, and ask again. If 40 are right now, repair the search.
 
 ## What goes wrong in production {must}
 @story An invented incident: the medicine that was not in the list

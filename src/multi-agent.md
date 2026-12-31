@@ -127,6 +127,29 @@ Y: Then the last one wins and two results are gone. So each worker has its own f
 N: Small, concrete failures without an error message. That is what multi-agent work is really about.
 @end
 
+### A brief that failed, and three repairs
+The first version of our system sent this to the logistics worker: "Find transport for the late order." Here is what came back in real tests, and how the brief changed:
+
+| Test | What the worker did | What was missing | New line in the brief |
+|---|---|---|---|
+| 1 | Prices for the *original* route from the supplier | The why | "Mumbai is empty after day 4. We look for stock from other sites" |
+| 2 | Prices for air freight, 9 lakh | A decision that was already made | "No air freight. It was ruled out: too expensive" |
+| 3 | 40 offers, 11,000 tokens | The output | "The 3 best: arrival, price, provider. Everything else in the file" |
+| 4 | Searched for 5 minutes for a provider that does not answer | The end | "At most 8 calls. If a provider does not answer in 20 s, leave it out and say so" |
+
+Each line stands for a real mistake. That is how good briefs are made: not by imagination, but by reading what the worker did with the last one. Keep the four tests. When somebody makes the brief "shorter and nicer" next month, they will fail.
+
+### How many workers?
+Tie the number to the work and write it into the instruction of the lead, with a hard maximum in code:
+
+```text file="A scale for the lead"
+One fact                      no worker. Do it yourself, at most 10 calls
+Two to four separate parts    one worker for each part
+A long list (50 suppliers)    one worker for each 10 to 15 entries, at most 6 workers
+Never                         a worker that starts workers
+```
+Anthropic reported that early versions of its system started 50 workers for a simple question. More is also slower: if each worker is slow in 5 of 100 cases, one of three is slow in 14%, and one of ten in 40%, and the lead waits for the slowest one.
+
 ## Shared data and crashes {must}
 Three problems that no prompt can solve:
 

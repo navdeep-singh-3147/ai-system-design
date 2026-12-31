@@ -152,6 +152,46 @@ Better model, old harness                               61%
 ```
 **Remove parts when models get better.** A step such as "first write a plan, then ask yourself three questions" was perhaps a repair for an older model. With a newer one, it costs time and can make the result worse. So test each part by switching it off.
 
+### Work that lasts longer than one context {must}
+Some tasks need days: move 200 files to a new library, or build a complete small app. No context is large enough, and each new session begins with an empty head. It is like a team in which a new person arrives every morning and nobody remembers yesterday. What would you give this person?
+
+```text file="The files that connect the sessions"
+goal.md          what "finished" means. Never changed by the agent
+features.json    200 entries: {"id": 41, "what": "export as PDF", "test": "tests/export.py", "passes": false}
+progress.md      last session: what was done, what failed, what is next. 20 lines, not more
+init.sh          starts the project and runs the basic tests in one command
+Git              each finished step is a commit with a clear message. A way back to every state
+```
+@steps
+1. **The first session does no work.** It writes the list of all features, all with "passes: false", and the start script.
+2. **Each later session begins the same way:** read progress.md and the last commits, run init.sh, check that everything still works.
+3. **It takes one feature.** Only one.
+4. **It may set "passes: true" only after the test has run.** It may never change or delete a test.
+5. **It ends clean:** commit, 20 lines of progress, no half-finished code.
+@end
+
+Two typical failures are stopped by this. Without the list, the agent sees a working app after some hours and says: "Finished!" With 140 open entries, it cannot. And without "only one", it starts ten things, the context fills up in the middle, and the next session finds a ruin.
+
+### Let the model write code to use its tools
+Normally, each tool call goes through the model: call, read the result, next call. For 40 calls, the model reads 40 results, although it needs only one number.
+
+```python file="One step and not forty: the model writes this, and it runs in a sandbox"
+late = []
+for s in suppliers(city="Pune"):                 # 40 suppliers
+    d = deliveries(s.id, since="2026-10-01")
+    if sum(x.days_late > 0 for x in d) >= 3:
+        late.append((s.name, len(d)))
+print(sorted(late, key=lambda x: -x[1])[:5])      # only these five lines go back to the model
+```
+| | 40 single calls | One program |
+|---|---|---|
+| Steps of the model | 40 | 1 or 2 |
+| Tokens that it reads | About 40 × 1,500, again and again | About 100 |
+| Right, with 97% per step | 0.97^40 = 30% | High. Loops do not get tired |
+| New risk | - | Code from a model: it needs a [sandbox](#case-sandbox), and the tools must check rights inside too |
+
+So: single calls when each result changes the next decision, and a program when it is the same work many times.
+
 ## Tools from other systems: MCP and agents of others {extra}
 **MCP** (Model Context Protocol) is a common form for connecting tools: one server for your database can be used by many assistants. It solves the *connection*. It does not solve rights, good descriptions or too many tools. See [Tools and the agent loop](#agent-loop).
 

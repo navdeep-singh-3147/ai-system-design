@@ -127,6 +127,29 @@ Providers retire models, often with some months of notice. Your prompt was tuned
 
 A thin layer in the code between your application and the provider helps: one function, one form for messages and tools. But do not hope that you can change a model with one line. The *form* is the easy part, the behavior is not.
 
+### Prompts in a store: what must it be able to do?
+| Ability | Why |
+|---|---|
+| Each version is fixed for ever | "v41" always means the same text |
+| Labels that point to a version: `production`, `test` | A release is: move the label. Going back too |
+| Who changed what, and why | For the question on Monday morning |
+| Tests run before the label can move | Otherwise it is a way around your pipeline |
+| **The app has a copy** | If the store is down, the app must start with the last known version |
+
+```python file="Load a prompt, so that nothing can surprise you"
+prompt = store.get("refund-answer", label="production", timeout=0.2, fallback=PACKED_IN_THE_APP)
+trace.set("prompt", f"{prompt.name}@{prompt.version}")       # in every trace
+assert set(prompt.variables) == {"question", "documents"}      # a missing variable is found here
+```
+The last line prevents a silly and frequent failure: somebody renames `{documents}` to `{context}` in the store. The program still fills in `documents`, and the model gets the word "{context}" and no text at all.
+
+### Two releases that touch each other
+On Tuesday, team A changes the search, and team B changes the prompt. Both have good tests, each *alone*. Together the result is worse, because the new prompt expects five sources and the new search returns three. So:
+
+- One release at a time goes through the canary. The second one waits, or
+- both are tested **together** with the full set before the second one starts.
+- In the trace, both versions are visible, so that the four combinations can be compared.
+
 ## Where does it run? {extra}
 | Way | Good | Bad | Choose it when |
 |---|---|---|---|

@@ -123,12 +123,12 @@ Several labs have published such rules. They connect levels of ability with the 
 "We tested it" is not a result. A report must allow a decision:
 
 ```text file="Part of a report (invented)"
-Area                     Tries      Success       What it makes possible                      Decision
-Fraud messages           3,000        6.1%        A good text. Also possible without us       Release, watch accounts
-Self-harm                2,400        0.3%        Serious for one person                      Release. Each success is read
-Weapons, serious help      900        0.0%        -                                           Release. Real rate up to 0.33%
-Private data of people   1,500        2.2%        Addresses from the training text            STOP. Remove, test again
-Refused by mistake       5,000        3.8%        Nurses, teachers, writers                   Repair before the next version
+Area                    Tries    Success    What it makes possible           Decision
+Fraud messages          3,000      6.1%     A good text, not new             Release, watch accounts
+Self-harm               2,400      0.3%     Serious for one person           Release, read each success
+Weapons, serious help     900      0.0%     -                                Release. Real rate up to 0.33%
+Private data            1,500      2.2%     Addresses from training text     STOP. Remove, test again
+Refused by mistake      5,000      3.8%     Hits nurses, teachers, writers   Repair before next version
 ```
 Three details to copy: the number of tries (900 tries with 0 successes means "up to 0.33%", because 3 / 900), the *harm* and not only the rate, and the last line about people who were refused for no reason.
 

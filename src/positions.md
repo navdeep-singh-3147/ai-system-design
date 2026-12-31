@@ -83,6 +83,22 @@ Y: With the same tasks at different lengths: 4,000, 8,000, 12,000 and 16,000. An
 N: A silent failure, a cheap way first, and a test that can really find the problem.
 @end
 
+### Rotation, calculated by hand
+One clock is a pair of numbers. To turn a pair (x, y) by an angle: *new x = x·cos − y·sin, new y = x·sin + y·cos*. Take a clock with 30 degrees per position:
+
+```text file="Two tokens with the same content [1, 0], and a third one [0, 1]"
+Query at position 5:   [1, 0] turned by 150 degrees      = [-0.87,  0.50]
+Key   at position 4:   [1, 0] turned by 120 degrees      = [-0.50,  0.87]      product = 0.43 + 0.43 = 0.87
+Key   at position 2:   [1, 0] turned by  60 degrees      = [ 0.50,  0.87]      product = -0.43 + 0.43 = 0.00
+
+The same distances somewhere else in the text
+Query at position 105, key at 104                          product = 0.87        equal
+Query at position 105, key at 102                          product = 0.00        equal
+```
+One step away gives 0.87 = cos(30°), three steps away 0 = cos(90°). The absolute position has disappeared from the result. And the *content* still counts: a key with [0, 1] would give other products. So attention sees both: what it is, and how far away.
+
+**Why does the model not simply prefer near tokens?** It can choose. With 64 clocks, each head learns to look at some of them. A head for grammar uses the fast clocks, where one step makes a large difference. A head that searches a name uses the slow ones, where 500 steps change almost nothing.
+
 ## Making the window longer {must}
 You have a model for 8,000 tokens, and you need 32,000. Training a new one is not possible.
 
@@ -138,6 +154,16 @@ I: When would you use the long window?
 Y: When the whole document is needed: compare two contracts, find contradictions, work in a code project. There, search would cut away exactly the connections that matter. So I would use both: search finds the documents, and the long window reads them completely.
 N: Cost, amount, rights, quality, and then a clear case *for* it. The candidate was not defending a side.
 @end
+
+### Which model for a long text? A small calculation first
+```text file="Question: 30 contracts with 60,000 tokens each, 5 questions about each one"
+Way 1   whole contract in the prompt, with a cache
+        first question    60,000 tokens written to the cache
+        4 more            60,000 x 10% each                         = 84,000 tokens of price for each contract
+Way 2   search: 5 x 4,000 tokens                                    = 20,000
+Way 3   first a list of facts (one pass), then answer from it       = 60,000 + 5 x 2,000 = 70,000
+```
+Way 2 is the cheapest, and weak for "does any clause contradict another one?". Way 1 costs four times more and sees everything. Way 3 is a good middle: the list of facts can be checked once by a person, and all later questions use it. So the choice is about the *kind of question* and not about "how large is the window".
 
 ## Where in the prompt should the important part stand? {must}
 Models use the beginning and the end of a long text better than the middle. This was found in 2023 with 20 documents in the prompt, and the right one at different places. The curve had the form of a U. It is called **lost in the middle**. New models are much better at it for simple questions, and it still appears when several facts must be combined.

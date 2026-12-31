@@ -209,6 +209,63 @@ learning_rate: 2e-4
 rounds: 2            # stop when the loss on new examples rises
 batch: 16            # with accumulation if the memory is small</code></pre>
 <p>Change one thing at a time, in this order: the data, the learning rate, the rounds, the rank. In most teams, the first one brings more than all others together.</p>
+<h2>A project from start to end, with numbers</h2>
+<div class="lvl must">Must know</div>
+<p>The goal: the assistant of an insurance company writes answers in a fixed form, and today it needs 5,200 tokens of rules in each prompt.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Step</th>
+<th>What was done</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Baseline</td>
+<td>The long prompt on 300 test cases</td>
+<td>91% in the right form, $0.0031 per answer</td>
+</tr>
+<tr>
+<td>2. Data</td>
+<td>1,200 real questions. The model with the <em>long</em> prompt writes answers, code checks the form, an expert corrects 180</td>
+<td>1,140 good examples. 6 days, most of it the expert</td>
+</tr>
+<tr>
+<td>3. First training</td>
+<td>Rank 16, 2 rounds, prompt with only 300 tokens. 40 minutes on one GPU</td>
+<td>94%, $0.0009 per answer</td>
+</tr>
+<tr>
+<td>4. Read mistakes</td>
+<td>11 of 18 mistakes: claims with <em>two</em> damages. Only 9 examples had this</td>
+<td>60 more examples of this kind</td>
+</tr>
+<tr>
+<td>5. Second training</td>
+<td>The same settings</td>
+<td>97%</td>
+</tr>
+<tr>
+<td>6. Other abilities</td>
+<td>200 general questions, 100 in Hindi, 80 safety cases</td>
+<td>General −0.5, Hindi <strong>−6 points</strong></td>
+</tr>
+<tr>
+<td>7. Repair</td>
+<td>150 Hindi examples mixed in</td>
+<td>Form 97%, Hindi −1</td>
+</tr>
+<tr>
+<td>8. Release</td>
+<td>5% of the users, a week</td>
+<td>Fine</td>
+</tr>
+</tbody>
+</table>
+<p>Look at three things. The training was the cheapest part: under three GPU-hours in total. The largest gain (94 → 97%) came from <em>reading 18 mistakes</em> and not from a setting. And step 6 found a damage that no form test would have shown.</p>
+<p>The trick in step 2 has a name: <strong>prompt distillation</strong>. The model with a long, good prompt is the teacher of the same model with a short one. You pay for the long prompt once and not in each request.</p>
+<div class="live"><h4>The interviewer looks for weak points</h4><div class="tn i"><b>Interviewer</b><p>The rules change next month. A new form.</p></div><div class="tn y"><b>You</b><p>Then this addition is old. With the long prompt, it would have been one line. So I ask before I start: how often do the rules change? Once a year: train. Every week: prompt, with a cache. With a cache, the long prompt costs only a tenth, so the saving is smaller than it looks.</p></div><div class="tn i"><b>Interviewer</b><p>Calculate it.</p></div><div class="tn y"><b>You</b><p>5,200 tokens with 90% off are like 520. So the price falls from $0.0031 to perhaps $0.0012 without any training. The addition saves $0.0003 more. With 100,000 answers a day, that is $30 a day. That alone does not pay for the expert.</p></div><div class="tn i"><b>Interviewer</b><p>So why did you train?</p></div><div class="tn y"><b>You</b><p>For the 97% against 91%. The money was a nice addition. If quality were equal, I would stay with the prompt.</p></div><div class="tn n"><b>What just happened</b><p>The candidate calculated their own project down, and said openly what remains. Few people do this, and interviewers remember it.</p></div></div>
 <h2>What goes wrong in production</h2>
 <div class="lvl must">Must know</div>
 <div class="story"><h4>An invented incident: the addition on the wrong base</h4><p>A team trains an addition for "model-3.1". Six weeks later, the platform team updates the base to "model-3.2". Both have the same shape, so everything loads without an error. The answers become slowly worse: strange words, wrong format. Nobody connects it with the update for ten days.</p></div>

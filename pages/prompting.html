@@ -112,6 +112,57 @@ rain  -&gt;                 the model writes: niar</code></pre>
 </tbody>
 </table>
 <div class="live"><h4>The interviewer asks what examples teach</h4><div class="tn i"><b>Interviewer</b><p>In one study, people gave examples with <em>wrong</em> labels, and the model still worked quite well. How is that possible?</p></div><div class="tn y"><b>You</b><p>Then the examples did not teach the task. They showed three other things: what kind of text comes, which answers are possible, and in which form. The model already knew what "positive" and "negative" mean. So examples often <em>remind</em> the model of a task more than they teach it.</p></div><div class="tn i"><b>Interviewer</b><p>Then labels do not matter?</p></div><div class="tn y"><b>You</b><p>Newer and larger models follow the examples more, also when they are wrong. And for a task with <em>your own</em> rules, the labels are the only source. So I would never be careless with them.</p></div><div class="tn n"><b>What just happened</b><p>The candidate knew the study, and also its limit. "One paper says" is a start and not an end.</p></div></div>
+<h3>Five prompts that fail, and the repair</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>The prompt</th>
+<th>What happens</th>
+<th>Better</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Do not mention prices"</td>
+<td>It mentions them more often. The word is now in its head</td>
+<td>"If somebody asks for prices, answer: 'Please see the price page'"</td>
+</tr>
+<tr>
+<td>"Answer shortly and in detail"</td>
+<td>Changes from case to case</td>
+<td>"Two sentences. Then a list with the exact steps"</td>
+</tr>
+<tr>
+<td>"Extract all important data"</td>
+<td>Each time other fields</td>
+<td>"Extract: date, amount, supplier. Missing: null"</td>
+</tr>
+<tr>
+<td>"Is this contract okay?"</td>
+<td>"Yes, it looks fine"</td>
+<td>"List the clauses that are worse for the buyer than our standard below"</td>
+</tr>
+<tr>
+<td>"Translate, but keep technical words"</td>
+<td>It guesses what is technical</td>
+<td>A list of 30 words that stay</td>
+</tr>
+</tbody>
+</table>
+<p>All five have the same reason: the author had a decision in the head and did not write it down. A good test: give the prompt to a colleague with ten cases. If <em>they</em> ask a question, the model needed the answer too.</p>
+<h3>A small chain, with the real texts</h3>
+<p>A contract with 40 pages. One prompt found 60% of the risks. Three steps found 90%:</p>
+<pre data-lang="text" data-file="Step 1, for each clause alone (cheap model, 84 calls at the same time)"><code>"Clause: {clause}
+ Is it about money, time, liability or ending the contract? If yes: which, and copy the exact sentence.
+ If no: write NONE."                                         -&gt; 23 clauses remain, with quotes
+
+Code: does each quote stand in the contract, letter by letter?     -&gt; 2 were not exact. These two again</code></pre>
+<pre data-lang="text" data-file="Step 2, for each of the 23 (stronger model)"><code>"Our standard: {rule for this topic}
+ The clause: {quote}
+ Is it worse for us, equal, or better? Give the difference in one sentence with both numbers."   -&gt; 6 are worse</code></pre>
+<pre data-lang="text" data-file="Step 3, one call"><code>"Write a letter to the sales manager about these 6 points: {list}. The most expensive first. At most 200 words.
+ Do not add other points."</code></pre>
+<p>Why is it so much better? In one large prompt, the model reads 40 pages and <em>hopes</em> to notice everything. In step 1, it reads half a page with one simple question. And each step has its own test cases: if a risk is missing at the end, you see at once if step 1 or step 2 lost it.</p>
 <section class="xtra"><h2>Prompts for models that think</h2>
 <div class="lvl extra">Extra depth</div>
 <p>Reasoning models need another style. The old advice often hurts.</p>

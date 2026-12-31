@@ -30,6 +30,24 @@ Answer B     "The refund is not possible within 7 days."               all 7 wor
 ```
 BLEU and ROUGE prefer answer B. So today they are used for quick comparisons only, and never as the reason for a release.
 
+### BLEU and ROUGE, calculated once
+```text file="Reference (7 words):  'the refund is possible within 7 days'"
+Answer B:  "the refund is not possible within 7 days"        (8 words, wrong!)
+
+Single words   of my 8 words, 7 are in the reference                          7/8 = 88%
+Pairs          the-refund, refund-is, possible-within, within-7, 7-days       5/7 = 71%
+Threes         the-refund-is, possible-within-7, within-7-days                3/6 = 50%
+BLEU (up to three words)  = third root of (0.88 x 0.71 x 0.50)                = 68 points. "Very good"
+
+ROUGE-1        of the 7 words of the reference, I covered                     7/7 = 100%
+
+Answer A:  "you can get your money back during the first week"
+BLEU = 0. ROUGE-1: only "the" fits                                            1/7 = 14%
+```
+So the wrong answer gets 68 points, and the right one 0. This is not a strange exception. Every time when one small word turns the meaning ("not", "without", "up to"), word counting is blind.
+
+Where these numbers are still useful: many translations, always the same system, only to see if something *broke*. If BLEU falls from 41 to 12 over night, you do not need to ask why it matters.
+
 ## The well-known tests {must}
 | Name | What it asks | What to know about it |
 |---|---|---|
@@ -95,6 +113,14 @@ Difference     The better one wins in
 So "20 points better" means: in 100 comparisons, 53 to 47. Almost nobody would notice it.
 
 What pulls these scores in a wrong direction: people like longer answers, lists, and a friendly tone. Easy questions are over-represented. And a company can test many hidden versions and publish only the best one.
+
+### How Elo moves after one game
+```text file="Model A has 1,500, model B has 1,400"
+Expected: A wins in 1 / (1 + 10^((1400 - 1500) / 400))     = 64%
+A wins    -> A gets 16 x (1 - 0.64) = +5.8      B loses 5.8       little news
+B wins    -> B gets 16 x (1 - 0.36) = +10.2     A loses 10.2      a surprise counts more
+```
+After thousands of games, the numbers stand still. Modern arenas calculate all games at once and also give an uncertainty, for example 1,462 ± 6. If two models overlap in this range, they share a place. And there is one more trick to know: "**style control**". The effect of length, lists and bold text is calculated out. The order of the models then changes clearly. That shows how much of the normal score is style.
 
 ## Four ways in which points lie {must}
 @steps

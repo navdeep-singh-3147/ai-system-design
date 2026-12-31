@@ -123,6 +123,60 @@ Call B     first token 7.1 s,  60 tokens, end 8.4 s        bad: the user saw not
 Share of English answers to Hindi questions rises          a new prompt has only English examples
 Users who ask again: 12% -&gt; 21%, only in one department    their documents were moved</code></pre>
 <div class="live"><h4>The interviewer pushes on quality alarms</h4><div class="tn i"><b>Interviewer</b><p>The share of good answers falls from 88 to 84% on Monday. Do you wake somebody up?</p></div><div class="tn y"><b>You</b><p>Not at once. First: is it real? With 500 judged answers, 88 can easily be 85. Second: is it the mix? On Monday, maybe more people ask about taxes, and tax questions were always worse. I look at each topic alone.</p></div><div class="tn i"><b>Interviewer</b><p>Each topic alone is also worse.</p></div><div class="tn y"><b>You</b><p>Then I look at what changed: prompt, model, index, or the judge itself. The versions are in the traces. If the fall begins exactly with prompt v32, I go back to v31 and look later.</p></div><div class="tn i"><b>Interviewer</b><p>Nothing changed on our side.</p></div><div class="tn y"><b>You</b><p>Then something changed outside: the provider updated the model, or the users ask new things, for example because a new product started. The fixed questions tell me which. They are always the same. If they are worse, it is the system. If not, it is the users.</p></div><div class="tn n"><b>What just happened</b><p>Real or chance, mix or quality, inside or outside. Three questions in a good order.</p></div></div>
+<h3>A dashboard with eight numbers</h3>
+<p>More than eight, and nobody looks. These are enough for most assistants:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Number</th>
+<th>Green</th>
+<th>Look at it when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Problems solved without a person</td>
+<td>62%</td>
+<td>Under 58% for a day</td>
+</tr>
+<tr>
+<td>Supported answers (judge, 5%)</td>
+<td>95%</td>
+<td>Under 92%</td>
+</tr>
+<tr>
+<td>Asked again within 2 minutes</td>
+<td>9%</td>
+<td>Over 13%</td>
+</tr>
+<tr>
+<td>"I do not know"</td>
+<td>8%</td>
+<td>Under 4% or over 14%. <strong>Both</strong> sides are bad</td>
+</tr>
+<tr>
+<td>First word, p95</td>
+<td>1.6 s</td>
+<td>Over 2.5 s</td>
+</tr>
+<tr>
+<td>Errors and cut answers</td>
+<td>0.4%</td>
+<td>Over 1%</td>
+</tr>
+<tr>
+<td>Cost per solved problem</td>
+<td>$0.031</td>
+<td>Over $0.045</td>
+</tr>
+<tr>
+<td>Fixed questions right</td>
+<td>20 of 20</td>
+<td>Under 18</td>
+</tr>
+</tbody>
+</table>
+<p>Look at the seventh line. "Cost per answer" would reward an assistant that gives short, useless answers. "Cost per <em>solved problem</em>" cannot be cheated so easily.</p>
 <h2>From an alarm to the cause</h2>
 <div class="lvl must">Must know</div>
 <p>At 14:20 there is an alarm: "Supported answers fell from 96% to 71%".</p>
@@ -220,6 +274,23 @@ writing               1,900 ms       1,950 ms</code></pre>
 <pre data-lang="json" data-file="Before and after"><code>{"text": "I am Priya K., 98450 xxxxx, and I need sick leave for an operation"}
 {"text": "I am [NAME], [PHONE], and I need sick leave for an operation", "removed": 2}</code></pre>
 <p>Look at the second line. The name is gone, but it still says something about health. That is why the other rules are needed too.</p>
+<h3>What an agent trace shows, and how to read it</h3>
+<pre data-lang="text" data-file="Task t-882: &#x27;Find out why the export fails&#x27;. 34 steps, $1.90, usual: 12 steps, $0.40"><code>step  1- 4   read files, run the export            error: "permission denied: /data/out"
+step  5      thought: "The user has no rights. I try with sudo"
+step  6- 9   sudo ... refused, 4 times with small changes                         &lt;- circle no. 1
+step 10-13   looks for another way, finds config.yaml
+step 14      tool result: 21,000 tokens (complete log)                            &lt;- the context doubles here
+step 15-31   edits config, runs, same error. 5 rounds                             &lt;- circle no. 2
+step 32      thought: "The folder does not exist. The error text was wrong"
+step 33-34   creates the folder, export works</code></pre>
+<p>Read such a trace with four questions:</p>
+<ol class="walk">
+<li><strong>Where was the first wrong idea?</strong> Step 5. The message said "permission", and the real reason was a missing folder.</li>
+<li><strong>Why was it not corrected?</strong> The tool gave the same text each time. A better message would be: "Folder /data/out does not exist".</li>
+<li><strong>What made it expensive?</strong> From step 14, each step read 21,000 tokens more. 20 steps × 21,000 = 420,000 tokens: most of the $1.90.</li>
+<li><strong>What would have stopped it?</strong> The rule "same error for the third time: write down three other possible reasons".</li>
+</ol>
+<p>So one trace gave three repairs: an error text, a limit for the log tool, and a rule. That is why reading five traces a week is worth more than another chart.</p>
 <section class="xtra"><h2>Watching agents</h2>
 <div class="lvl extra">Extra depth</div>
 <p>One agent task can have 60 steps. Three extra numbers help:</p>

@@ -130,6 +130,48 @@ Few, each release        complete conversations, people read 30 of them (hours)<
 <li><strong>Shadow, 1%, 10%, all.</strong> Keep the old one until its last day.</li>
 </ol>
 <p>A thin layer in the code between your application and the provider helps: one function, one form for messages and tools. But do not hope that you can change a model with one line. The <em>form</em> is the easy part, the behavior is not.</p>
+<h3>Prompts in a store: what must it be able to do?</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Ability</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Each version is fixed for ever</td>
+<td>"v41" always means the same text</td>
+</tr>
+<tr>
+<td>Labels that point to a version: <code>production</code>, <code>test</code></td>
+<td>A release is: move the label. Going back too</td>
+</tr>
+<tr>
+<td>Who changed what, and why</td>
+<td>For the question on Monday morning</td>
+</tr>
+<tr>
+<td>Tests run before the label can move</td>
+<td>Otherwise it is a way around your pipeline</td>
+</tr>
+<tr>
+<td><strong>The app has a copy</strong></td>
+<td>If the store is down, the app must start with the last known version</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="python" data-file="Load a prompt, so that nothing can surprise you"><code>prompt = store.get("refund-answer", label="production", timeout=0.2, fallback=PACKED_IN_THE_APP)
+trace.set("prompt", f"{prompt.name}@{prompt.version}")       # in every trace
+assert set(prompt.variables) == {"question", "documents"}      # a missing variable is found here</code></pre>
+<p>The last line prevents a silly and frequent failure: somebody renames <code>{documents}</code> to <code>{context}</code> in the store. The program still fills in <code>documents</code>, and the model gets the word "{context}" and no text at all.</p>
+<h3>Two releases that touch each other</h3>
+<p>On Tuesday, team A changes the search, and team B changes the prompt. Both have good tests, each <em>alone</em>. Together the result is worse, because the new prompt expects five sources and the new search returns three. So:</p>
+<ul>
+<li>One release at a time goes through the canary. The second one waits, or</li>
+<li>both are tested <strong>together</strong> with the full set before the second one starts.</li>
+<li>In the trace, both versions are visible, so that the four combinations can be compared.</li>
+</ul>
 <section class="xtra"><h2>Where does it run?</h2>
 <div class="lvl extra">Extra depth</div>
 <table class="stack">

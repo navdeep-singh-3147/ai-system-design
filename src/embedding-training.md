@@ -126,6 +126,28 @@ The first text wins, although only one line of it is about the topic. The price 
 ```
 With a normal model, cutting destroys the vector. So check if your model was trained for it.
 
+### One training step, calculated
+```text file="Batch of 3 pairs, similarity divided by 0.05. Numbers in the table are similarities"
+                         text 1      text 2      text 3         share of the right one     loss
+question 1 (text 1)       0.80        0.70        0.20               88%                    0.13
+question 2 (text 2)       0.75        0.72        0.10               35%                    1.04       <- wrong text is nearer
+question 3 (text 3)       0.15        0.20        0.60              100%                    0.00
+                                                                  average                   0.39
+```
+How to read it: question 2 is nearer to text 1 (0.75) than to its own text (0.72). So nearly all of the learning in this step comes from this one line: text 2 is pulled, text 1 is pushed away from question 2. Question 3 is already perfect and teaches nothing. **The loss finds the difficult pairs by itself**, but only if they are in the batch.
+
+Usually both directions are calculated: also "which question belongs to text 1?". It costs nothing extra, because the table is the same, read by columns.
+
+### Find hard negatives, and throw out the wrong ones
+```text file="For the question 'COD refund kitne din mein'. The present search returns:"
+place 1   "Cash orders: refund by bank transfer in 7 days"          the right one
+place 2   "Card orders: refund in 5 to 7 days"                      reranker 0.41     -> good hard negative
+place 3   "Refund for cash orders: voucher or bank transfer"        reranker 0.87     -> also right! throw it out
+place 4   "Refund rules for sellers"                                reranker 0.22     -> good hard negative
+place 40  "How to change my address"                                                  -> too easy, not worth it
+```
+A rule that works: take places 2 to 30, and only those to which the reranker gives less than half of the points of the right text. In a typical company collection, 10 to 20% of the first 30 places are second right answers. If they stay in, the model learns to push right texts away, and the result gets *worse* than without hard negatives. This is the most frequent reason why "hard negatives did not help us".
+
 ## Train the reranker too {extra}
 Often this brings more than training the embedding model, and you need *no* new index.
 

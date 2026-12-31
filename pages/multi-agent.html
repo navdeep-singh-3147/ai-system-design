@@ -166,6 +166,52 @@ As fields             {"share": 0.4, "ship": "Monday", "confirm_by": "17:00", "s
 </table>
 <p>A new agent usually starts clean. One exception: if a small model asks a strong one for help, send <em>everything</em>. The small one does not know which detail matters.</p>
 <div class="live"><h4>The interviewer pushes on contracts</h4><div class="tn i"><b>Interviewer</b><p>You rename <code>cover_days</code> to <code>days_of_cover</code>. What happens?</p></div><div class="tn y"><b>You</b><p>If the version stays the same, an old lead finds no <code>cover_days</code> and may read this as "no problem". There is no error, and Mumbai is empty on day 4. So new fields may be added at any time, but renaming needs a new version. An agent that gets an unknown version stops and says so.</p></div><div class="tn i"><b>Interviewer</b><p>Two workers report different dates: the supplier says day 6, the carrier day 8.</p></div><div class="tn y"><b>You</b><p>Both go to the lead, with source and time. The lead decides for day 8, because the carrier has the goods and its information is newer, and it writes this reason down. It must never happen that one value quietly replaces the other.</p></div><div class="tn i"><b>Interviewer</b><p>Three workers write into the same state at the same moment.</p></div><div class="tn y"><b>You</b><p>Then the last one wins and two results are gone. So each worker has its own field, or they add to a list.</p></div><div class="tn n"><b>What just happened</b><p>Small, concrete failures without an error message. That is what multi-agent work is really about.</p></div></div>
+<h3>A brief that failed, and three repairs</h3>
+<p>The first version of our system sent this to the logistics worker: "Find transport for the late order." Here is what came back in real tests, and how the brief changed:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Test</th>
+<th>What the worker did</th>
+<th>What was missing</th>
+<th>New line in the brief</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Prices for the <em>original</em> route from the supplier</td>
+<td>The why</td>
+<td>"Mumbai is empty after day 4. We look for stock from other sites"</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Prices for air freight, 9 lakh</td>
+<td>A decision that was already made</td>
+<td>"No air freight. It was ruled out: too expensive"</td>
+</tr>
+<tr>
+<td>3</td>
+<td>40 offers, 11,000 tokens</td>
+<td>The output</td>
+<td>"The 3 best: arrival, price, provider. Everything else in the file"</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Searched for 5 minutes for a provider that does not answer</td>
+<td>The end</td>
+<td>"At most 8 calls. If a provider does not answer in 20 s, leave it out and say so"</td>
+</tr>
+</tbody>
+</table>
+<p>Each line stands for a real mistake. That is how good briefs are made: not by imagination, but by reading what the worker did with the last one. Keep the four tests. When somebody makes the brief "shorter and nicer" next month, they will fail.</p>
+<h3>How many workers?</h3>
+<p>Tie the number to the work and write it into the instruction of the lead, with a hard maximum in code:</p>
+<pre data-lang="text" data-file="A scale for the lead"><code>One fact                      no worker. Do it yourself, at most 10 calls
+Two to four separate parts    one worker for each part
+A long list (50 suppliers)    one worker for each 10 to 15 entries, at most 6 workers
+Never                         a worker that starts workers</code></pre>
+<p>Anthropic reported that early versions of its system started 50 workers for a simple question. More is also slower: if each worker is slow in 5 of 100 cases, one of three is slow in 14%, and one of ten in 40%, and the lead waits for the slowest one.</p>
 <h2>Shared data and crashes</h2>
 <div class="lvl must">Must know</div>
 <p>Three problems that no prompt can solve:</p>
