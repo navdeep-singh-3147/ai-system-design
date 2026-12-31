@@ -125,7 +125,7 @@ Do this part *first* if you apply for a research or ML role. For an applied role
 | 85 * | [Machine learning basics](#ml-basics) | The ten short answers, aloud |
 | 86 to 88 | [ML coding](#ml-coding), [Debugging](#ml-debugging) | Two programs a day with a timer |
 | 89 * | [Projects, behaviour and roles](#projects) | Write your project with the seven steps |
-| 90 * | [Question bank](#questions) | All questions, 30 seconds each. Mark the weak ones |
+| 90 * | [Question bank](#questions) | All questions, one minute each, with the next question. Mark the weak ones |
 
 ## Which designs first?
 If you have an interview soon, start with the designs for your kind of company.

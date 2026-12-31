@@ -44,7 +44,7 @@ Interview-depth system designs for GenAI. All concept pages and all twenty-one d
 | 20 | Text-to-SQL |
 | 21 | Multi-agent system |
 
-For the other rounds: a question bank by level, ML coding from scratch, debugging a training run, and a page on projects, behaviour and roles. There is also a method for the 45 minutes, a study plan, systems coding practice and a list of technical terms.
+For the other rounds: a question bank with complete answers and follow-ups, ML coding from scratch, debugging a training run, and a page on projects, behaviour and roles. There is also a method for the 45 minutes, a study plan, systems coding practice and a list of technical terms.
 
 Every design has a live interview with weak and strong answers, a clickable architecture, a request followed step by step, deep dives, a flawed design to review, a decision log and follow-up questions.
 

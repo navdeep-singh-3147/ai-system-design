@@ -14,7 +14,7 @@ A GenAI design interview gives you one open question and about 45 minutes. "Desi
 | Round | Start with |
 |---|---|
 | **System design** | [How to answer in 45 minutes](#answer-method), then the [system designs](#case-inference) |
-| **Fast questions about LLMs** | [Question bank by level](#questions), then the pages "Inside the model" and "How models learn" |
+| **Fast questions about LLMs** | [Question bank](#questions), then the pages "Inside the model" and "How models learn" |
 | **Machine learning basics** | [Machine learning basics](#ml-basics), [How a network learns](#how-learn) |
 | **ML coding** | [ML coding from scratch](#ml-coding), [Debugging a training run](#ml-debugging) |
 | **Systems coding** | [Systems coding practice](#coding-practice) |
