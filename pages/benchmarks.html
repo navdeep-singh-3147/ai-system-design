@@ -1,0 +1,253 @@
+<header class="ph"><div class="eb">Concepts: quality</div><h1>Benchmarks and metrics</h1><p class="lead">What MMLU, SWE-bench, BLEU or an Elo score really measure, why a model with better points can be worse for you, and how to read a table of results without being fooled.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>Your manager shows a table: "Model B has 91.2, our model has 89.8. Why do we not switch?" You need three minutes to explain what these numbers say. In interviews, the question is: "Which metrics would you use, and what is wrong with them?"</p>
+<p>How to build your <em>own</em> test is on <a href="#evaluation">Evaluation</a>.</p>
+<div id="lvUI"></div>
+
+<h2>Metrics for text</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Metric</th>
+<th>How it works</th>
+<th>Good for</th>
+<th>Fails when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Exact match</strong></td>
+<td>Same text or same result</td>
+<td>Numbers, classes, SQL results</td>
+<td>"7 days" and "one week"</td>
+</tr>
+<tr>
+<td><strong>F1 over words</strong></td>
+<td>How many words are shared, in both directions</td>
+<td>Short answers</td>
+<td>The word "not" is missing</td>
+</tr>
+<tr>
+<td><strong>BLEU</strong></td>
+<td>Shared word groups, seen from the <em>answer</em>. "How much of what I wrote is in the reference?"</td>
+<td>Translation, comparing versions of one system</td>
+<td>Other words, same meaning</td>
+</tr>
+<tr>
+<td><strong>ROUGE</strong></td>
+<td>Shared word groups, seen from the <em>reference</em>. "How much of the reference did I cover?"</td>
+<td>Summaries, roughly</td>
+<td>A text that copies everything gets good points</td>
+</tr>
+<tr>
+<td><strong>BERTScore</strong></td>
+<td>Compares meanings with embeddings</td>
+<td>Free text</td>
+<td>Wrong numbers look similar</td>
+</tr>
+<tr>
+<td><strong><button type="button" class="tm" data-n="perplexity" data-x="e to the power of the loss. The model hesitates between about this many equally good words.">Perplexity</button></strong></td>
+<td>How surprised is the model by a text?</td>
+<td>Pretraining</td>
+<td>Says nothing about usefulness</td>
+</tr>
+<tr>
+<td><strong>Pass rate</strong></td>
+<td>Do the tests pass?</td>
+<td>Code, agents</td>
+<td>Weak tests</td>
+</tr>
+<tr>
+<td><strong>A model as judge</strong></td>
+<td>Judges by written rules</td>
+<td>Open answers</td>
+<td>Needs its own test</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="text" data-file="Why shared words can fool you"><code>Reference    "The refund is possible within 7 days."
+Answer A     "You can get your money back during the first week."      almost no shared words, right
+Answer B     "The refund is not possible within 7 days."               all 7 words of the reference are there, WRONG</code></pre>
+<p>BLEU and ROUGE prefer answer B. So today they are used for quick comparisons only, and never as the reason for a release.</p>
+<h2>The well-known tests</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Name</th>
+<th>What it asks</th>
+<th>What to know about it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>MMLU</strong></td>
+<td>14,000 questions with four choices, from 57 subjects</td>
+<td>Best models are above 90%. It hardly separates them any more, and some questions have wrong answers</td>
+</tr>
+<tr>
+<td><strong>GPQA</strong></td>
+<td>Very hard questions in science, written by experts</td>
+<td>Only 448 questions, 198 in the hardest set. So differences of 3 points mean little</td>
+</tr>
+<tr>
+<td><strong>GSM8K, MATH, AIME</strong></td>
+<td>School math up to competitions</td>
+<td>Known on the internet, so they may be in the training data</td>
+</tr>
+<tr>
+<td><strong>HumanEval</strong></td>
+<td>164 small functions with tests</td>
+<td>Too easy today</td>
+</tr>
+<tr>
+<td><strong>SWE-bench</strong></td>
+<td>Repair a real error in a real code project</td>
+<td>Close to real work. The <em>harness</em> matters as much as the model</td>
+</tr>
+<tr>
+<td><strong>IFEval</strong></td>
+<td>Instructions that can be checked: "exactly three paragraphs"</td>
+<td>Measures obedience and not quality</td>
+</tr>
+<tr>
+<td><strong>Arena (Elo)</strong></td>
+<td>People compare two unknown models with their own questions</td>
+<td>Measures what people <em>like</em>: length, style, tone</td>
+</tr>
+<tr>
+<td><strong>MTEB</strong></td>
+<td>Embeddings on many tasks</td>
+<td>Look at the part that fits: search, your language</td>
+</tr>
+<tr>
+<td><strong>τ-bench</strong></td>
+<td>An agent with tools and rules talks to a simulated customer</td>
+<td>Repeats each task and asks: does it work <em>every</em> time?</td>
+</tr>
+</tbody>
+</table>
+<p>New tests appear all the time, because the old ones become too easy. So learn how to <em>judge a test</em>, and not all names.</p>
+<div class="live"><h4>The interviewer asks you to read a table</h4><div class="tn i"><b>Interviewer</b><p>Model B has 91.2 on a test with 500 questions, ours has 89.8. Is B better?</p></div><div class="tn y"><b>You</b><p>1.4 points of 500 questions are 7 questions. With 500 questions, the uncertainty for one model is about 2.5 points in each direction. So this difference can easily be chance. I would look at the questions one by one: B wins 20 and loses 13 is not a clear result.</p></div><div class="tn i"><b>Interviewer</b><p>And with 14,000 questions?</p></div><div class="tn y"><b>You</b><p>Then the uncertainty is about half a point, and 1.4 is probably real. But the next question is: real for <em>what</em>? If the test is about university subjects and we answer support questions, it says little.</p></div><div class="tn i"><b>Interviewer</b><p>What would you do?</p></div><div class="tn y"><b>You</b><p>I take 200 of our own real questions and compare both models with their best prompts, by case. In one day I know more than from all public tables.</p></div><div class="tn n"><b>What just happened</b><p>First chance, then relevance, then the own test. This order fits every benchmark question.</p></div></div>
+<h2>Elo: a score from comparisons</h2>
+<div class="lvl must">Must know</div>
+<p>In an arena, people see two answers from unknown models and choose. From many such games, each model gets a score, as in chess.</p>
+<pre data-lang="text" data-file="What a difference means"><code>Difference     The better one wins in
+  20 points          53%
+  50                 57%
+ 100                 64%
+ 200                 76%</code></pre>
+<p>So "20 points better" means: in 100 comparisons, 53 to 47. Almost nobody would notice it.</p>
+<p>What pulls these scores in a wrong direction: people like longer answers, lists, and a friendly tone. Easy questions are over-represented. And a company can test many hidden versions and publish only the best one.</p>
+<h2>Four ways in which points lie</h2>
+<div class="lvl must">Must know</div>
+<ol class="walk">
+<li><strong>The questions were in the training data (contamination).</strong> The model remembers the answer. Sign: it is much worse on a new version of the same test. In one study with fresh school-math questions, several model families were clearly worse than on the known ones, while the strongest models lost hardly anything.</li>
+<li><strong>Trained for the test.</strong> If all companies optimize one number, it stops being a good number. This is <strong>Goodhart's law</strong>: when a measure becomes a goal, it is no longer a good measure.</li>
+<li><strong>Different conditions.</strong> One result is with 32 tries and the best one chosen, the other with one try. Or 5 examples in the prompt against none. Read the small text.</li>
+<li><strong>The average hides a group.</strong> 90% in total can be 95% in English and 60% in Hindi.</li>
+</ol>
+<pre data-lang="text" data-file="The same model, &#x27;a score of 82% on MATH&#x27; (example)"><code>One try, no tools                 71%
+One try, long thinking            78%
+64 tries, vote                    82%      &lt;- this one is in the headline
+Cost of this result               64 times more for each question</code></pre>
+<div class="live"><h4>The interviewer pushes on contamination</h4><div class="tn i"><b>Interviewer</b><p>How do you find out if your model has seen the test?</p></div><div class="tn y"><b>You</b><p>Three checks. First, I search for long word groups of the questions in the training data, if I have it. Second, I change things that do not matter: other names, other numbers, another order of the choices. If the result falls a lot, it has remembered and not solved. Third, I give the first half of a question and see if the model completes it word by word.</p></div><div class="tn i"><b>Interviewer</b><p>The model is from another company. You do not have its data.</p></div><div class="tn y"><b>You</b><p>Then I use the second and third check, and questions that were written after its training. Also our own questions, which were never on the internet.</p></div><div class="tn n"><b>What just happened</b><p>Three methods, each with what it needs. "We check for contamination" alone would not have been enough.</p></div></div>
+<h2>Test agents: once is not enough</h2>
+<div class="lvl must">Must know</div>
+<p>An agent that solves a task in 80% of the tries sounds good. But a company needs: <em>each</em> of eight customers with the same problem gets help.</p>
+<pre data-lang="text" data-file="The same agent, asked again and again"><code>Works in 1 of 1 tries        80%
+Works in 4 of 4              0.8^4 = 41%
+Works in 8 of 8              0.8^8 = 17%        if the tries are independent</code></pre>
+<p>So ask for two numbers: how often does it work, and how often does it work <em>every time</em>. For more on tests for agents, see <a href="#evaluation">Evaluation</a>.</p>
+<h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: the switch that everybody wanted</h4><p>A team changes its model, because the new one is 6 points better in a well-known coding test. In the first week, their assistant for SQL gets more complaints. The new model writes excellent Python, but it uses functions that their old database does not have. The public test has no SQL.</p></div>
+<p>They now have a page called "What we need", with six abilities and 50 cases for each. A public test is only used to <em>choose three candidates</em>. The own test decides.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Great table, bad product</td>
+<td>The test measures something else</td>
+<td>Own cases</td>
+</tr>
+<tr>
+<td>The score changes by 2 points each run</td>
+<td>Too few cases, temperature</td>
+<td>More cases, several tries, show the uncertainty</td>
+</tr>
+<tr>
+<td>Every new version is a little better, users see nothing</td>
+<td>You optimize the test</td>
+<td>New cases from real use each month</td>
+</tr>
+<tr>
+<td>BLEU falls, people like it more</td>
+<td>Other words, better text</td>
+<td>Stop using BLEU for this</td>
+</tr>
+</tbody>
+</table>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Public tests</td>
+<td>To choose candidates</td>
+<td>Cheap and known</td>
+<td>Never to decide</td>
+</tr>
+<tr>
+<td>Decision</td>
+<td>Own cases, compared one by one</td>
+<td>Your work is not in public tests</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Metric</td>
+<td>The simplest that catches your real mistakes</td>
+<td>People must understand it</td>
+<td>A new kind of mistake</td>
+</tr>
+<tr>
+<td>Report</td>
+<td>Result, number of cases, uncertainty, conditions, cost</td>
+<td>Else nobody can compare</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"I use public benchmarks to choose two or three candidates and my own cases to decide. When I see a score, I ask four questions: how many questions, so is it more than chance? Could they be in the training data? Which conditions: one try or 64? And does it measure what we need? For text, word-based metrics such as BLEU and ROUGE miss the meaning, so I use exact checks where possible and a tested judge for the rest. And for agents, I measure if they work every time and not only once."</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Hendrycks et al., "Measuring Massive Multitask Language Understanding" (MMLU), ICLR 2021. When it appeared, the largest model was only about 20 points better than guessing. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2009.03300">Paper</a></li>
+<li>Jimenez et al., "SWE-bench", ICLR 2024. 2,294 real problems from 12 Python projects. In the first study, the best model solved about 2%. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2310.06770">Paper</a></li>
+<li>Zhang et al., "A Careful Examination of Large Language Model Performance on Grade School Arithmetic", 2024. The authors wrote a new version of a known math test. Several model families were clearly worse on it, a sign that they had seen the old one. The strongest models hardly changed. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2405.00332">Paper</a></li>
+<li>Chiang et al., "Chatbot Arena", ICML 2024. How the comparisons by people are collected and turned into scores. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2403.04132">Paper</a></li>
+<li>Yao et al., "τ-bench", 2024. Agents with tools and company rules. Even good ones solved less than half of the tasks, and much fewer in all of eight tries. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2406.12045">Paper</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<details class="qa"><summary><span>&quot;Model A: 87.3. Model B: 87.9. B is better.&quot;</span></summary><div><p>Without the number of questions and the uncertainty, this says nothing.</p></div></details>
+<details class="qa"><summary><span>&quot;Our summary has a ROUGE score of 0.52, so it is good.&quot;</span></summary><div><p>Compared with what? And it does not see a wrong number or an invented sentence.</p></div></details>
+<details class="qa"><summary><span>&quot;It is number one in the arena, so it is the most intelligent.&quot;</span></summary><div><p>It is the one whose answers people liked most, for their questions, in this form.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>An agent works in 95% of the tries. How often does it work ten times in a row?</span></summary><div><p>0.95 to the power of 10 = 60%. This is why 95% is not enough for a daily process.</p></div></details>
+<details class="qa"><summary><span>You must choose between three models by Friday. What is your plan?</span></summary><div><p>Monday: 100 real cases with clear results. Tuesday: a good prompt for each model, half a day each. Wednesday: run three times, compare by case. Thursday: read 30 lost cases of each, add price and speed. Friday: decide, with one page of reasons.</p></div></details></section>

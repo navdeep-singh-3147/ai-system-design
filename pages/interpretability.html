@@ -1,0 +1,217 @@
+<header class="ph"><div class="eb">Concepts: safety and research</div><h1>Looking inside a model</h1><p class="lead">Probes, features, sparse autoencoders and circuits. What researchers can really see inside a model today, what they cannot, and what an engineer can use.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>A model refuses a loan or writes a strange answer. "Why?" We can see all its billions of numbers and still not read them. The field that tries to read them is called <strong>interpretability</strong>. You need the basics for AI labs. For other companies, one honest answer is enough: what works, and what does not yet.</p>
+<div id="lvUI"></div>
+
+<h2>Why it is hard: one number, many meanings</h2>
+<div class="lvl must">Must know</div>
+<p>The first idea is simple: look at one place (a <strong>neuron</strong>) and see when it is active. If it is active for dogs, it is the dog neuron.</p>
+<pre data-lang="text" data-file="A typical neuron in reality"><code>Active for:   legal texts in French     the number 7     the word "however"     pictures of cars</code></pre>
+<p>Most neurons are like this. The reason is called <strong><button type="button" class="tm" data-n="superposition" data-x="A model stores more things than it has places, as overlapping directions.">superposition</button></strong>: the model knows far more things than it has places. So it stores each thing as a <em>direction</em>, a mix over many neurons, and uses each neuron for many things.</p>
+<pre data-lang="text" data-file="How 3 things fit into 2 numbers"><code>"dog"     = [ 1.0,  0.0]
+"legal"   = [-0.5,  0.87]
+"music"   = [-0.5, -0.87]
+Three directions, 120 degrees apart. They disturb each other a little.
+That is fine as long as dog, legal and music rarely appear at the same time.</code></pre>
+<p>This works because most things are <em>rare</em>: a text about dogs is usually not also about law and music. So the task is to find the directions, and not to look at single neurons.</p>
+<h2>Four tools, from simple to deep</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Tool</th>
+<th>Question</th>
+<th>How</th>
+<th>What it proves</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Probe</strong></td>
+<td>Is the information there?</td>
+<td>Train a tiny classifier on the inner numbers: "is this sentence true?"</td>
+<td>It is <em>there</em>. Not that the model uses it</td>
+</tr>
+<tr>
+<td><strong>Logit lens</strong></td>
+<td>What would the model say now, if it stopped here?</td>
+<td>Take the numbers of block 20 and use the last step on them</td>
+<td>How an answer grows from block to block</td>
+</tr>
+<tr>
+<td><strong>Patching</strong></td>
+<td>Which part is the <em>cause</em>?</td>
+<td>Copy the inner numbers of one run into another, and see if the answer changes</td>
+<td>Cause and effect. The strongest</td>
+</tr>
+<tr>
+<td><strong><button type="button" class="tm" data-n="sparse autoencoder" data-x="A small network that unmixes the inner numbers of a model into many directions, of which only a few are active.">Sparse autoencoder</button> (SAE)</strong></td>
+<td>Which things does it know?</td>
+<td>Unmix the numbers into many thousand directions, of which only a few are active</td>
+<td>Names for directions, with care</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="text" data-file="The logit lens for &#x27;The capital of Maharashtra is&#x27; (typical picture)"><code>After block 10     " the"
+After block 20     " a city"
+After block 26     " Pune"          near, but wrong
+After block 30     " Mumbai"</code></pre>
+<h3>Patching, step by step</h3>
+<ol class="walk">
+<li>Run A: "The Eiffel Tower is in" → "Paris".</li>
+<li>Run B: "The Colosseum is in" → "Rome".</li>
+<li>Run B again, but copy the inner numbers from run A at <em>one</em> place: block 15, last word of the name.</li>
+<li>Does B now say "Paris"? If yes, this place carries the information. If not, try another.</li>
+</ol>
+<p>With this method, researchers found that many facts are looked up in the middle blocks, in the feed-forward parts, at the last word of the name. Then they changed single facts there.</p>
+<div class="live"><h4>The interviewer checks your judgment</h4><div class="tn i"><b>Interviewer</b><p>A probe finds "this customer is a woman" inside our credit model with 94%. Does the model use it?</p></div><div class="tn y"><b>You</b><p>Not proven. The information is <em>there</em>. It can be there because names contain it. To know if it is used, I change it: I exchange the direction in the inner numbers, or simpler, I change the first name in the input and compare the decision. If the decision changes, it is used.</p></div><div class="tn i"><b>Interviewer</b><p>You need a tool for the bank supervision. Probe, SAE or something simpler?</p></div><div class="tn y"><b>You</b><p>Something simpler. For a legal decision, I would not explain a large model from inside. I would use a model whose reasons can be calculated, and test with pairs of equal cases that differ in one thing. Interpretability is good for finding problems. It is not yet good enough as a legal proof.</p></div><div class="tn n"><b>What just happened</b><p>"There" is not "used". This difference is the most important one in the field, and it fits every question about it.</p></div></div>
+<h2>Unmixing: sparse autoencoders</h2>
+<div class="lvl must">Must know</div>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 637 55" style="width:637px" role="img" aria-label="How an SAE makes readable directions. Click a box."><defs><marker id="mkinterpretability1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M119.0 27.5H148.0" marker-end="url(#mkinterpretability1)"/><path class="ed" d="M252.8 27.5H281.8" marker-end="url(#mkinterpretability1)"/><path class="ed" d="M392.3 27.5H421.3" marker-end="url(#mkinterpretability1)"/><path class="ed" d="M392.3 27.5H538.0" marker-end="url(#mkinterpretability1)"/><g class="nd n-bx" data-t="Inner numbers" data-d="Taken from one place in the model, for millions of tokens."><rect x="2.0" y="2.0" width="115.0" height="51" rx="9"/><text class="nt" x="59.5" y="24.0" text-anchor="middle">Inner numbers</text><text class="ns" x="59.5" y="39.0" text-anchor="middle">4,096, mixed</text></g><g class="nd n-b" data-t="Make wide" data-d="Each place should stand for one thing."><rect x="151.0" y="2.0" width="99.8" height="51" rx="9"/><text class="nt" x="200.9" y="24.0" text-anchor="middle">Make wide</text><text class="ns" x="200.9" y="39.0" text-anchor="middle">100,000 places</text></g><g class="nd n-r" data-t="Only a few" data-d="A penalty forces nearly all places to zero. This makes them clean."><rect x="284.8" y="2.0" width="105.5" height="51" rx="9"/><text class="nt" x="337.6" y="24.0" text-anchor="middle">Only a few</text><text class="ns" x="337.6" y="39.0" text-anchor="middle">about 50 active</text></g><g class="nd n-a" data-t="Rebuild" data-d="Must be nearly equal to the start. Else something was lost."><rect x="424.3" y="2.0" width="82.7" height="51" rx="9"/><text class="nt" x="465.7" y="24.0" text-anchor="middle">Rebuild</text><text class="ns" x="465.7" y="39.0" text-anchor="middle">4,096 again</text></g><g class="nd n-t" data-t="Give names" data-d="Look at the texts in which place 31,412 is active. All about the Golden Gate Bridge? Then this is its name."><rect x="541.0" y="2.0" width="94.0" height="51" rx="9"/><text class="nt" x="588.0" y="24.0" text-anchor="middle">Give names</text><text class="ns" x="588.0" y="39.0" text-anchor="middle">by examples</text></g></svg></div><figcaption>How an SAE makes readable directions. Click a box.</figcaption></figure>
+<p>In 2024, researchers found millions of such directions in a large commercial model: cities, errors in code, flattery, secrets. If they made the direction for the Golden Gate Bridge very strong, the model spoke about the bridge in every answer. This is called <strong>steering</strong>.</p>
+<p><strong>The critical side.</strong> You should know both:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What is promising</th>
+<th>What is not solved</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Finds things that nobody looked for</td>
+<td>A part of the inner numbers is not explained and is lost in the rebuild</td>
+</tr>
+<tr>
+<td>Works on large models</td>
+<td>A name such as "fraud" is given by people from examples. It can be too narrow or too wide</td>
+</tr>
+<tr>
+<td>Can be used to watch a model</td>
+<td>In some tests, SAEs were not better than simple probes, or than versions with random directions</td>
+</tr>
+</tbody>
+</table>
+<p>So in 2025 and 2026, the field became more careful. A good answer names one success and one doubt.</p>
+<p><strong>Circuits.</strong> The next question is how directions are connected: which one causes which. With such maps, researchers showed for some examples that a model plans the rhyme <em>before</em> it writes the line, and that it uses partly the same steps in different languages. But each map covers only a small case and needs much work.</p>
+<h2>What can an engineer use today?</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Task</th>
+<th>What works</th>
+<th>Effort</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Notice dangerous or false answers early</td>
+<td><strong>A probe</strong> on the inner numbers, with some thousand examples. Costs almost nothing for each request</td>
+<td>Days. Only with open weights</td>
+</tr>
+<tr>
+<td>Find out why a prompt fails</td>
+<td>Change parts of the input and compare. No look inside needed</td>
+<td>Hours</td>
+</tr>
+<tr>
+<td>Change the tone a little</td>
+<td>Steering with one direction: the average of friendly texts minus the average of unfriendly ones</td>
+<td>Hours. Test side effects</td>
+</tr>
+<tr>
+<td>Prove that a model is fair</td>
+<td>Pairs of equal cases</td>
+<td>Days</td>
+</tr>
+<tr>
+<td>Explain one answer to a customer</td>
+<td>Show the <em>sources</em></td>
+<td>You have it already</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="text" data-file="A probe as a cheap guard (example)"><code>Second model that reads each answer         + 200 ms, + 15% cost
+Probe on block 20 while the answer is written   + 0.1 ms, nearly free         finds 88% as much
+Together: the probe looks at everything, the second model only at the 3% that look suspicious</code></pre>
+<div class="live"><h4>The interviewer asks for an experiment</h4><div class="tn i"><b>Interviewer</b><p>You believe that our model notices when it is being tested. How would you examine this?</p></div><div class="tn y"><b>You</b><p>I collect two groups of prompts: tests, and real work that looks similar. First question: is the difference inside? A probe tells me. But it may only see the <em>style</em> of our tests, so I also use tests that were written by other people. Second question: does it use it? I find the direction and remove it from the inner numbers, and then I look if the behavior in tests changes.</p></div><div class="tn i"><b>Interviewer</b><p>And if the behavior gets worse without this direction?</p></div><div class="tn y"><b>You</b><p>Then our test results were too good, because a part of the good behavior came from "this is a test". That would be an important result, and I would first try to break it myself: other blocks, a random direction with the same size as a comparison.</p></div><div class="tn n"><b>What just happened</b><p>A question, two steps (there, used), a comparison with a random direction, and a doubt about the own result. This is what a research interview wants to see.</p></div></div>
+<h2>What goes wrong</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: the lie detector</h4><p>A team trains a probe that finds "the model is lying" with 96%. They want to use it as a guard. A colleague tests it with texts in which somebody <em>speaks about</em> lies, such as a detective story. The probe is active all the time. It had learned "the topic is lying".</p></div>
+<table class="stack">
+<thead>
+<tr>
+<th>Mistake</th>
+<th>Protection</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The probe learned the topic or the style</td>
+<td>Test data from another source, with the same topic in both groups</td>
+</tr>
+<tr>
+<td>"This part is active, so it is the cause"</td>
+<td>Change it and look at the result</td>
+</tr>
+<tr>
+<td>You see what you hope to see</td>
+<td>Compare with random directions and with an untrained model</td>
+</tr>
+<tr>
+<td>One beautiful example</td>
+<td>Count over hundreds of cases</td>
+</tr>
+</tbody>
+</table>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Explanation for customers or law</td>
+<td>Sources and simple models</td>
+<td>Inside views are not exact enough</td>
+<td>The methods become proven</td>
+</tr>
+<tr>
+<td>Cheap guard with open weights</td>
+<td>A probe plus a second model</td>
+<td>Fast, covers everything</td>
+<td>You have only an API</td>
+</tr>
+<tr>
+<td>Claim about a cause</td>
+<td>Only after a change (patching)</td>
+<td>"There" is not "used"</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"A model stores more things than it has neurons, so each thing is a direction over many neurons. That is why single neurons are hard to read. A probe shows that information is there, and only a change, called patching, shows that it is used. Sparse autoencoders unmix the numbers into many readable directions, and this works on large models, but a part is lost and some tests found simple methods equally good. Today I would use probes as cheap guards and pairs of cases for fairness, and I would not use a look inside as a legal explanation."</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Elhage et al., "Toy Models of Superposition", 2022. Small models that must store more things than they have places put them into overlapping directions, if the things are rare. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2209.10652">Paper</a></li>
+<li>Templeton et al., "Scaling Monosemanticity", Anthropic, 2024. Millions of directions in a large commercial model, with the bridge experiment. The authors also describe what is missing. <a target="_blank" rel="noopener" href="https://transformer-circuits.pub/2024/scaling-monosemanticity/">Article</a></li>
+<li>Meng et al., "Locating and Editing Factual Associations in GPT" (ROME), NeurIPS 2022. Patching showed where facts are looked up, and the authors changed single facts. Later work found that the best place to change is not always the place that patching shows. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2202.05262">Paper</a></li>
+<li>Lindsey et al., "On the Biology of a Large Language Model", Anthropic, 2025. Maps of the steps for some examples, such as planning a rhyme. <a target="_blank" rel="noopener" href="https://transformer-circuits.pub/2025/attribution-graphs/biology.html">Article</a></li>
+<li>Korznikov et al., "Sanity Checks for Sparse Autoencoders: Do SAEs Beat Random Baselines?", 2026. Simple versions with random parts were nearly as good in several usual tests. What it means for you: always ask what a method is compared with. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2602.14111">Paper</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<details class="qa"><summary><span>&quot;The attention shows that the model looked at the word &#x27;woman&#x27;, so it discriminated.&quot;</span></summary><div><p>Looking is not using. Change the word and compare the decisions.</p></div></details>
+<details class="qa"><summary><span>&quot;We found the honesty neuron.&quot;</span></summary><div><p>Probably it does several things. Look at many texts in which it is active, also at the weak ones.</p></div></details>
+<details class="qa"><summary><span>&quot;The probe has 96%, so the model knows that it is lying.&quot;</span></summary><div><p>Perhaps the probe found the topic, the length or the style. Test with other data.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>A classifier for spam uses the inner numbers of a language model and is excellent. Have you explained the language model?</span></summary><div><p>No. You have shown that information about spam can be read from its numbers. You do not know if the model itself ever uses it.</p></div></details>
+<details class="qa"><summary><span>Why must only a few places of an SAE be active at once?</span></summary><div><p>If all may be active, there are many ways to rebuild the numbers, and the places mean nothing. With few, each one must stand for something clear.</p></div></details></section>

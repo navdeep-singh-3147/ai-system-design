@@ -1,0 +1,162 @@
+group: Concepts: how models learn
+title: LoRA and other small additions
+lead: How you can teach a 70-billion-weight model something new by training less than 1% of it, with the calculation, the settings and the limits.
+---
+## The question behind this page
+You want to adapt an 8B model to your task. Training all weights needs 128 GB and changes everything the model knows. **LoRA** needs a fifth of the memory and leaves the original untouched. It is the method most teams use, so interviewers ask how it works, not only what it is called.
+
+When you should train at all is on [Fine-tuning](#fine-tuning).
+
+@html
+<div id="lvUI"></div>
+@end
+
+## The idea {must}
+A layer of a model is a large table of numbers, for example 4,096 × 4,096. Training changes this table a little. The surprise from research: the *change* is simple. It can be written as two thin tables multiplied with each other.
+
+```text file="Instead of changing the large table W, we learn an addition"
+W         4,096 x 4,096      = 16,777,216 numbers      frozen, never changes
+B         4,096 x 16         =     65,536
+A            16 x 4,096      =     65,536
+B x A     4,096 x 4,096                                 the addition, made from only 131,072 numbers = 0.8%
+
+Output = W x input  +  scale x B x (A x input)
+```
+The 16 is called the **rank**. Think of a mixing desk with 16 sliders. You cannot change each of the 16 million numbers alone, but you can move them together in 16 directions. For "write in our style" that is enough.
+
+@steps
+1. **Freeze** all original weights.
+2. **Add** the pair A and B to some layers, usually to the attention, better to all large tables.
+3. **Start B with zeros.** Then the addition is zero, and the training starts exactly with the original model.
+4. **Train** only A and B.
+5. **Use it** in one of two ways: add B × A into W once (no extra cost), or keep it separate and change it for each request.
+@end
+
+@live The interviewer checks if you understand it
+I: Why does B start with zeros, and why not both?
+Y: With B at zero, the model is unchanged at the start, so no damage in the first step. If both were zero, nothing could learn: the learning signal for A goes through B, and the signal for B through A. Zero times anything is zero. So A gets random numbers.
+I: What does the rank do?
+Y: It is the number of independent directions in which the table can change. For a style, 8 to 16 is enough. For a new and broad skill, 64 or more. Above a certain value, more brings only memory.
+I: Your loss does not fall. What do you look at in the settings?
+Y: The learning rate. LoRA needs about ten times more than full training, near 2e-4. Many people copy 2e-5 from a full training and think that LoRA does not work. Then I look if the additions are on all large layers and not only on two.
+N: Each answer has a mechanism. "Rank is a hyperparameter" would have been correct and useless.
+@end
+
+## QLoRA: a large model on one GPU {must}
+In LoRA, the frozen weights are only read. So they can be stored roughly, in 4 bits, while the small additions stay in 16 bits.
+
+```text file="Memory for training a 70B model"
+All weights                      70B x 16 bytes                    1,120 GB        two servers with 8 GPUs
+LoRA, frozen part in 16 bits     140 GB + about 25 GB                165 GB        three GPUs with 80 GB
+QLoRA, frozen part in 4 bits      35 GB + about 25 GB                 60 GB        one GPU with 80 GB
+```
+**What you give up:** the 4-bit weights must be unfolded for each calculation, so a step is slower. And the additions learn to work with the *rough* weights. If you add them to the exact weights later, test again.
+
+## How good is it, compared with training everything? {must}
+| Task | LoRA | All weights |
+|---|---|---|
+| Style, format, one narrow task | Same quality | Same |
+| Classify, extract | Same | Same |
+| A new programming language, or billions of new tokens | Clearly weaker | Better |
+| Keep what the model could before | **Better** | Forgets more |
+
+The last two rows belong together. One study says it in its title: LoRA learns less and forgets less. For a company, forgetting less is often worth more.
+
+## One model, a thousand customers {must}
+This is where LoRA changes the design of a system.
+
+```text file="200 customers, each with an own version of a 70B model"
+200 full models      200 x 70 GB     = 14,000 GB       22 servers, only to hold the weights
+1 model + 200 LoRA   70 GB + 200 x 0.3 GB = 130 GB      one group of GPUs
+```
+The engine reads the large table once for everybody and calculates the small addition for each request in the batch. So requests of different customers can run *together*.
+
+| Question | Answer |
+|---|---|
+| Where are the 200 additions? | The active ones in GPU memory, the rest in normal memory. Loading takes some milliseconds to a second |
+| Can customers share a prompt cache? | Only with the same addition. It changes the keys and values |
+| What does it cost? | Some percent of speed, more if each request in the batch has another one |
+| A new base model comes out | All 200 must be trained again. Keep the data and the script |
+
+@live The interviewer pushes on many additions
+I: Why not merge each addition into the model? Then there is no extra cost.
+Y: For one customer, I do that. For 200, I would have 200 different models again, and each needs its own GPUs. The small cost for each request is the price for sharing.
+I: One customer sends 80% of the traffic.
+Y: Then this one gets a merged copy on its own replicas, and the other 199 share. It is the same thinking as with reserved capacity.
+I: Can I use two additions at the same time, one for the style and one for the task?
+Y: Technically you can add both. But they were trained alone and can disturb each other, so I would test it, or train one with both kinds of data.
+N: The first two answers use the traffic to decide. The third one is honest about something that only sometimes works.
+@end
+
+## Other small ways {extra}
+| Method | Idea | When |
+|---|---|---|
+| **Adapters** | Small extra layers between the old ones | The older way. Adds a little time to each answer |
+| **Prefix or prompt tuning** | Learn a few invisible tokens at the start of the prompt | Very small, but weaker |
+| **DoRA** | Like LoRA, but size and direction of the change are learned separately | Sometimes a little better |
+| **Only some layers** | Train the last blocks, freeze the rest | Simple, for classifiers |
+
+## Settings that work {must}
+```yaml file="A good start for an 8B model with 1,000 to 10,000 examples"
+rank: 16
+scale: 2             # often written as alpha = 32, because scale = alpha / rank
+layers: all large tables, attention and feed-forward
+dropout: 0.05
+learning_rate: 2e-4
+rounds: 2            # stop when the loss on new examples rises
+batch: 16            # with accumulation if the memory is small
+```
+Change one thing at a time, in this order: the data, the learning rate, the rounds, the rank. In most teams, the first one brings more than all others together.
+
+## What goes wrong in production {must}
+@story An invented incident: the addition on the wrong base
+A team trains an addition for "model-3.1". Six weeks later, the platform team updates the base to "model-3.2". Both have the same shape, so everything loads without an error. The answers become slowly worse: strange words, wrong format. Nobody connects it with the update for ten days.
+@end
+
+The addition is a *correction for one exact table of numbers*. On another table it corrects things that are not there. Since then, each addition carries the fingerprint of its base model, and the engine refuses if it does not fit.
+
+| What you see | Likely cause | What you do |
+|---|---|---|
+| Good in training, no effect in production | The addition is not loaded, or the scale is wrong | Compare one answer with and without |
+| Loss does not fall | Learning rate of a full training | Ten times higher |
+| Worse after merging a QLoRA addition | It learned on rough weights | Test the merged model again |
+| The model repeats the examples | Too many rounds | Stop earlier, more variety |
+
+## Decisions to remember {must}
+| Decision | Choose | Because | Look again when |
+|---|---|---|---|
+| Method | LoRA. QLoRA if the memory is too small | Cheap, reversible | Billions of new tokens |
+| Rank | 16 | Enough for most tasks | A broad new skill: 64 |
+| Merge? | For one customer yes, for many no | Sharing saves GPUs | One customer dominates |
+| Version | Addition, base and data together | It fits only to one base | Never |
+
+@say
+"LoRA freezes the model and learns a small addition: two thin tables whose product has the size of the original one. With rank 16, that is less than 1% of the numbers. One table starts at zero, so the training begins with the unchanged model. It needs little memory, forgets less and is reversible. QLoRA also stores the frozen part in 4 bits, so a 70B model can be trained on one 80 GB GPU. And in production, hundreds of additions can share one base model in the same batch."
+@end
+
+### Research and sources
+@refs
+1. Hu et al., "LoRA", ICLR 2022. The authors adapted models up to GPT-3 size with ranks from 1 to 64. In their language tasks, the results were as good as training all weights, sometimes better, with a tiny part of the trained numbers. [Paper](https://arxiv.org/abs/2106.09685)
+2. Dettmers et al., "QLoRA", NeurIPS 2023. The authors trained a 65B model on one 48 GB GPU in 24 hours, with the frozen weights in 4 bits, and lost no measurable quality compared with 16 bits. What it means for you: memory is not a reason to give up. [Paper](https://arxiv.org/abs/2305.14314)
+3. Biderman et al., "LoRA Learns Less and Forgets Less", 2024. The authors compared both ways for code and math, with up to billions of tokens. Training all weights learned more, and LoRA kept the old skills better. What it means for you: choose by what is more important to you. [Paper](https://arxiv.org/abs/2405.09673)
+4. Aghajanyan et al., "Intrinsic Dimensionality Explains the Effectiveness of Language Model Fine-Tuning", ACL 2021. For some tasks, a few hundred free numbers were enough to reach 90% of the full result. This is the idea behind LoRA. [Paper](https://arxiv.org/abs/2012.13255)
+@end
+
+## Spot the mistake {must}
+@q "LoRA makes the model smaller."
+No. The full model is still there, plus a small addition. Only the *trained* part is small.
+@end
+@q "QLoRA trains a 4-bit model."
+The 4-bit part is frozen. The training happens in the additions, with 16 bits.
+@end
+@q "A higher rank is always better."
+It learns more, forgets more, needs more memory and learns small data sets by heart.
+@end
+
+## Check yourself {extra}
+@q A table has 8,192 x 28,672 numbers. How large is a LoRA with rank 32?
+32 x (8,192 + 28,672) = 1.18 million numbers. The table has 235 million, so 0.5%.
+@end
+@q You can train with 500 examples. All weights or LoRA?
+LoRA, with a small rank such as 8. With 500 examples, full training would learn them by heart and forget other things.
+@end

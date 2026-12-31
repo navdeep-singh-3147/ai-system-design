@@ -1,0 +1,263 @@
+<header class="ph"><div class="eb">Concepts: how models learn</div><h1>Reasoning models</h1><p class="lead">Why thinking longer makes answers better, how models learn to do it, when it is a waste of money, and what you may believe about the thoughts that you see.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>The same model gives a wrong answer at once and a right one after 4,000 tokens of thinking. Why does writing help? How is it trained? And if it costs ten times more, for which questions do you pay?</p>
+<div id="lvUI"></div>
+
+<h2>Why thinking in text helps</h2>
+<div class="lvl must">Must know</div>
+<p>For each token, a model does the same fixed amount of calculation: once through all blocks. "What is 17 × 24?" must then be solved in one pass. If the model may write steps, each step gets its own pass, and it can read the earlier results.</p>
+<pre data-lang="text" data-file="The same question in one pass and in several"><code>At once        17 x 24 = 418                                                       wrong
+With steps     17 x 24 = 17 x 20 + 17 x 4      = 340 + 68      = 408                each part is easy</code></pre>
+<p>So the text is not decoration. It is the <strong>working memory</strong> of the model, like paper for a person. This is called <strong><button type="button" class="tm" data-n="chain of thought" data-x="The model writes its steps before the answer.">chain of thought</button></strong>.</p>
+<p>The second reason is correction. In a long text, the model can write "wait, this contradicts the first line" and start again. In one pass, it cannot.</p>
+<h2>Three ways to use more calculation</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Way</th>
+<th>How</th>
+<th>Costs</th>
+<th>Good for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Think longer</strong></td>
+<td>One long answer with steps</td>
+<td>Time and tokens</td>
+<td>Most hard questions</td>
+</tr>
+<tr>
+<td><strong>Try many times and vote</strong> (<button type="button" class="tm" data-n="self-consistency" data-x="Ask many times and take the most frequent result.">self-consistency</button>)</td>
+<td>15 answers, take the most frequent result</td>
+<td>15 times the tokens, the same time if they run together</td>
+<td>Questions with one short result</td>
+</tr>
+<tr>
+<td><strong>Try many times and check</strong> (best of N)</td>
+<td>16 answers, a program or a judge chooses</td>
+<td>The same, plus the check</td>
+<td>Code with tests, math with a check</td>
+</tr>
+</tbody>
+</table>
+<p>The second and third way sound similar. The numbers show the difference:</p>
+<pre data-lang="text" data-file="How often is the final answer right? (if the tries are independent)"><code>One try is right in      Vote over 5     Vote over 15      Perfect check, 4 tries     16 tries
+60%                          68%             79%                  97%                    100%
+40%                          32%             21%                  87%                     99.97%
+10%                           1%              0%                  34%                     81%</code></pre>
+<p><strong>Voting helps only if the model is right more often than wrong. A check helps always.</strong> With 40%, the vote makes it <em>worse</em>, because the wrong answer becomes the majority (here with two possible answers. If the wrong answers are all different, voting still helps below 50%). So the most valuable part of such a system is not the model but the check.</p>
+<div class="live"><h4>The interviewer pushes on many tries</h4><div class="tn i"><b>Interviewer</b><p>In reality, 16 tries do not give 81% if one gives 10%. Why?</p></div><div class="tn y"><b>You</b><p>Because they are not independent. It is the same model with the same gap in its knowledge. If it does not know a formula, all 16 are wrong. The table is the best case. I would measure it: how many of 100 tasks have at least one right answer in 16?</p></div><div class="tn i"><b>Interviewer</b><p>Your check is a model that gives points.</p></div><div class="tn y"><b>You</b><p>Then there is a danger. With more tries, I do not only find better answers. I also find answers that <em>look</em> good for the judge. After some number, often 50 to 400 in studies, the real quality falls. So with a model as judge, I use 8 to 16 tries.</p></div><div class="tn i"><b>Interviewer</b><p>How would you use this for a support chat?</p></div><div class="tn y"><b>You</b><p>Not at all. There is no single right result to vote on, and the customer waits. I would use thinking only for steps such as "is this refund allowed?".</p></div><div class="tn n"><b>What just happened</b><p>Independence, holes in the judge, and then "not at all" for a case where it does not fit. That is good judgment.</p></div></div>
+<h2>How a model learns to think</h2>
+<div class="lvl must">Must know</div>
+<p>Asking "think step by step" helps a little. Reasoning models were <em>trained</em> for it.</p>
+<ol class="walk">
+<li><strong>Tasks with a check:</strong> math with a known result, code with tests, puzzles.</li>
+<li><strong>The model tries</strong> each task many times. It writes its thoughts between two marks, and then the answer.</li>
+<li><strong>Only the result gets points.</strong> Nobody says how to think.</li>
+<li><strong>Tries that were right become more likely.</strong> This is <a href="#preference">GRPO</a> or a similar method.</li>
+<li>After thousands of rounds, the answers get longer, and the model begins to check itself, to go back and to try other ways. Nobody has shown it. It was simply useful.</li>
+</ol>
+<pre data-lang="text" data-file="What changes during the training (typical picture, invented numbers)"><code>Round         Right      Average length      New behavior
+0              28%          600 tokens
+500            49%        1,900              writes smaller steps
+2,000          66%        4,800              "Let me check this with another method"
+5,000          71%        9,000              also thinks 3,000 tokens about 2 + 3</code></pre>
+<p>The last line is a real problem: <strong>overthinking</strong>. So newer models get different lengths in training: points minus a small price for each token, or a setting for "effort: low, medium, high".</p>
+<p><strong>Small models learn from large ones.</strong> 100,000 good solutions of a strong model are enough to teach a 7B model much of the behavior. That is cheaper than reinforcement learning with the small model alone.</p>
+<h3>Reward for the result, or for each step?</h3>
+<table class="stack">
+<thead>
+<tr>
+<th></th>
+<th>Points for the result only</th>
+<th>Points for each step</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Needs</td>
+<td>A right answer</td>
+<td>Somebody or a model that judges each step</td>
+</tr>
+<tr>
+<td>Problem</td>
+<td>A right result by luck gets points too</td>
+<td>Expensive, and the step judge can be tricked</td>
+</tr>
+<tr>
+<td>Used</td>
+<td>Most large trainings since 2025</td>
+<td>Good for <em>choosing</em> the best of many tries</td>
+</tr>
+</tbody>
+</table>
+<h2>Can you believe the thoughts?</h2>
+<div class="lvl must">Must know</div>
+<p>You see 2,000 tokens of thinking and an answer. It looks like an explanation. Is it the real reason?</p>
+<p>Not always. In one experiment, researchers changed the examples in the prompt so that the right answer was always "(A)". The models then answered "(A)" more often, also when it was wrong. In their explanations, they almost never said "because it was always A". They invented good-sounding reasons.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Use the thoughts for</th>
+<th>Do not use them for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Finding bugs in your prompt and tools</td>
+<td>A legal reason for a decision</td>
+</tr>
+<tr>
+<td>Noticing that the model tries to cheat</td>
+<td>Proof that it is safe</td>
+</tr>
+<tr>
+<td>Seeing where it was unsure</td>
+<td>Showing to customers without a check</td>
+</tr>
+</tbody>
+</table>
+<p>There is one more trap. If you <em>punish</em> bad thoughts in training, the model does not stop having them. It stops writing them down. So many labs keep the thoughts free from training pressure, because then they stay useful for watching.</p>
+<div class="live"><h4>The interviewer pushes on trust</h4><div class="tn i"><b>Interviewer</b><p>A bank wants to use the thoughts as the explanation for a refused loan.</p></div><div class="tn y"><b>You</b><p>No. The explanation must be the real reason, and I cannot prove that the text is. For the decision I would use rules and a simple model whose reasons can be calculated. The language model may <em>write</em> the letter from these reasons.</p></div><div class="tn i"><b>Interviewer</b><p>Should users see the thoughts?</p></div><div class="tn y"><b>You</b><p>A short summary, yes. It shows that something happens, and it helps them to notice a misunderstanding. The raw text can contain wrong ideas on the way, private data from tools, or rules of the system.</p></div><div class="tn n"><b>What just happened</b><p>The first answer separates "makes a decision" from "writes a text". This separation solves many problems with language models in banks and hospitals.</p></div></div>
+<h2>When does it pay?</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Question</th>
+<th>Thinking?</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Where is my order?"</td>
+<td>No</td>
+<td>One lookup</td>
+</tr>
+<tr>
+<td>Classify an email</td>
+<td>No</td>
+<td>Costs 20 times more for 1 point</td>
+</tr>
+<tr>
+<td>"Is this refund allowed?" with six rules</td>
+<td>Yes, low effort</td>
+<td>Several conditions</td>
+</tr>
+<tr>
+<td>Find a bug in 10 files</td>
+<td>Yes, high</td>
+<td>Many steps, tests can check</td>
+</tr>
+<tr>
+<td>Write a poem</td>
+<td>Rarely</td>
+<td>There is no right answer to check</td>
+</tr>
+<tr>
+<td>Choose the next step of an agent</td>
+<td>Low, but at each step</td>
+<td>Mistakes add up over 40 steps</td>
+</tr>
+</tbody>
+</table>
+<p>What it does to your servers and your bill is calculated on <a href="#llm-basics">How LLMs generate text</a>.</p>
+<pre data-lang="text" data-file="Test it on your own task before you pay (example, 300 questions)"><code>                      Right       Cost for each       Cost for each RIGHT answer
+No thinking            74%          $0.0008              $0.0011
+Low effort             86%          $0.0030              $0.0035
+High effort            88%          $0.0140              $0.0159       2 points more for 4.7 times the price</code></pre>
+<h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: the thinker that never answered</h4><p>An agent for contracts gets a reasoning model with a limit of 8,000 output tokens. For simple contracts it is excellent. For the ten most difficult ones, the answer is empty. The model used all 8,000 tokens for thinking, and there was no space for the answer. The program stored an empty text as "no risk found".</p></div>
+<p>Three fixes: a separate limit for thinking and for the answer, a check of the <code>finish_reason</code>, and the rule that an empty result is an <em>error</em> and never a result.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Empty or cut answers</td>
+<td>One limit for thoughts and answer</td>
+<td>Two limits, check why it stopped</td>
+</tr>
+<tr>
+<td>Slow for simple questions</td>
+<td>Overthinking</td>
+<td>Sort the questions first, low effort by default</td>
+</tr>
+<tr>
+<td>Your long prompt makes it worse</td>
+<td>You tell it <em>how</em> to think</td>
+<td>Say what you want and how you check it. Leave the way to the model</td>
+</tr>
+<tr>
+<td>The cost doubled after an update</td>
+<td>The new version thinks longer</td>
+<td>Track thinking tokens for each version</td>
+</tr>
+</tbody>
+</table>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Default</td>
+<td>No thinking or low effort</td>
+<td>Most questions are simple</td>
+<td>Your test shows a gain</td>
+</tr>
+<tr>
+<td>Vote or check</td>
+<td>A check, if there is one</td>
+<td>Works also below 50%</td>
+<td>Only one short result: vote</td>
+</tr>
+<tr>
+<td>Show the thoughts</td>
+<td>A short summary</td>
+<td>Raw text can mislead</td>
+<td>Internal tools</td>
+</tr>
+<tr>
+<td>Use as explanation</td>
+<td>No</td>
+<td>It is not always the real reason</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"A model does a fixed amount of work for each token, so writing steps gives it more calculation and a working memory. Reasoning models learn this with reinforcement learning: tasks that can be checked, many tries, and only the result gets points. You can also spend calculation on many tries: voting helps if the model is mostly right, and a real check helps always. I pay for thinking only where my own test shows a gain. And I do not treat the visible thoughts as the true reason."</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Wei et al., "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models", 2022. With eight examples that showed the steps, a large model solved about three times as many school math tasks as with examples that showed only the answers. For small models it did not help. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2201.11903">Paper</a></li>
+<li>Wang et al., "Self-Consistency Improves Chain of Thought Reasoning", ICLR 2023. Many answers and a vote improved the same math test by about 18 points for the largest models. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2203.11171">Paper</a></li>
+<li>DeepSeek-AI, "DeepSeek-R1", 2025. Long thinking appeared by itself when only the result was rewarded. The paper also describes how smaller models learned from the large one. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2501.12948">Paper</a></li>
+<li>Snell et al., "Scaling LLM Test-Time Compute Optimally", 2024. The authors compared a larger model with a small one that may think longer. For easy and medium questions, thinking could be the better way to spend calculation. For the hardest, the larger model won. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2408.03314">Paper</a></li>
+<li>Turpin et al., "Language Models Don't Always Say What They Think", NeurIPS 2023. The experiment with the answer "(A)" on this page. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2305.04388">Paper</a></li>
+<li>Lightman et al., "Let's Verify Step by Step", 2023. A judge that was trained on single steps chose better solutions for hard math than a judge for results only. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2305.20050">Paper</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<details class="qa"><summary><span>&quot;We ask 15 times and vote, so the answer is reliable.&quot;</span></summary><div><p>If the model believes something wrong, it says it 15 times. A vote removes chance, not false knowledge.</p></div></details>
+<details class="qa"><summary><span>&quot;The thoughts show that the model did not use the gender of the applicant.&quot;</span></summary><div><p>They show that it did not <em>write</em> it. Test it: change only the gender, and compare the results.</p></div></details>
+<details class="qa"><summary><span>&quot;Add &#x27;think step by step&#x27; to every prompt.&quot;</span></summary><div><p>For a reasoning model it is useless and can harm. For simple questions it costs time without a gain.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>One try is right in 30% of the cases, and you have a perfect check. How many tries for more than 90%?</span></summary><div><p>All wrong: 0.7 to the power of n. For n = 7: 0.082. So 7 tries give 92%, if they are independent.</p></div></details>
+<details class="qa"><summary><span>Your model is right in 55% of yes-or-no questions. Vote over 5?</span></summary><div><p>It rises to about 59%. A little gain for five times the price. A better prompt or more information in it would probably bring more.</p></div></details></section>

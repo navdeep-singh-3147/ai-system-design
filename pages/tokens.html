@@ -1,0 +1,243 @@
+<header class="ph"><div class="eb">Concepts: inside the model</div><h1>Tokenizers</h1><p class="lead">Before a model reads anything, a small program cuts the text into pieces. Many strange mistakes of language models begin here, and few candidates can explain them.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>A strong model writes working code and explains contracts. Then somebody asks: "How many letters r are in strawberry?" and it is wrong. The same model is slower in Tamil than in English, and a price of 1,234,567 becomes a different number in the answer. These are three problems with one cause: the model never sees letters or digits. It sees tokens.</p>
+<div id="lvUI"></div>
+
+<h2>Three ways to cut text</h2>
+<div class="lvl must">Must know</div>
+<p>A neural network needs numbers, so each piece of text gets an id from a fixed list, the <strong>vocabulary</strong>. What should one piece be?</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Piece</th>
+<th>"unbelievable!" becomes</th>
+<th>Good</th>
+<th>Bad</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A letter</td>
+<td>13 pieces</td>
+<td>Small list, no unknown words</td>
+<td>The text gets very long, and work grows with length</td>
+</tr>
+<tr>
+<td>A word</td>
+<td>2 pieces</td>
+<td>Short text</td>
+<td>Millions of words, and every new name or spelling mistake is "unknown"</td>
+</tr>
+<tr>
+<td><strong>A part of a word</strong></td>
+<td>about 3: <code>un</code> <code>believ</code> <code>able!</code></td>
+<td>Short text, and nothing is ever unknown</td>
+<td>Cuts are sometimes strange</td>
+</tr>
+</tbody>
+</table>
+<p>Almost all language models use the third way. Common words are one piece, and rare words are built from several.</p>
+<pre data-lang="text" data-file="What the choice costs: the same 1,000-word page"><code>Letters         about 6,000 pieces
+Parts           about 1,350 pieces         4.4 times shorter
+Words           1,000 pieces               but every new word is lost</code></pre>
+<h2>How the list is learned: BPE</h2>
+<div class="lvl must">Must know</div>
+<p>The most common method is <strong><button type="button" class="tm" data-n="BPE" data-x="Byte pair encoding: a way to learn a list of word parts by always joining the most frequent pair.">byte pair encoding</button> (BPE)</strong>. It is simple enough that interviewers ask you to write it. Start with single letters. Find the pair of neighbors that appears most often. Glue it together. Repeat.</p>
+<pre data-lang="text" data-file="A tiny text: low (5 times), lower (2), newest (6), widest (3)"><code>Start      l o w     l o w e r     n e w e s t     w i d e s t
+Round 1    most frequent pair:  e + s    9 times  (6 newest + 3 widest)     -&gt; es
+Round 2                         es + t   9 times                            -&gt; est
+Round 3                         l + o    7 times  (5 low + 2 lower)         -&gt; lo
+Round 4                         lo + w   7 times                            -&gt; low
+Round 5                         n + e    6 times                            -&gt; ne
+Round 6                         ne + w   6 times                            -&gt; new
+Now        low       low e r       new est         w i d est</code></pre>
+<p>Nobody told the program that "est" is an ending. It found it by counting.</p>
+<ol class="walk">
+<li><strong>Training happens once,</strong> on a large text, before the model is trained. The result is a list of merges <em>in order</em>. A real list has 32,000 to 200,000 entries.</li>
+<li><strong>Cutting new text</strong> uses the same merges in the same order. So "lowest" becomes <code>low</code> + <code>est</code>, although the word was never in the training text.</li>
+<li><strong>Bytes and not letters.</strong> Real tokenizers start with the 256 possible bytes. So every emoji, every script and every broken file can be written. Nothing is unknown.</li>
+<li><strong>The space belongs to the word.</strong> <code>" low"</code> and <code>"low"</code> are two different tokens. This is a frequent source of bugs.</li>
+</ol>
+<div class="live"><h4>The interviewer pushes on BPE</h4><div class="tn i"><b>Interviewer</b><p>Why must the merges be applied in the same order as in training?</p></div><div class="tn y"><b>You</b><p>Because later merges are built from earlier ones. <code>est</code> can only be made after <code>es</code> exists. With another order, the same word gets other pieces, and the model has never seen those pieces in that place. It would still run, and the answers would be worse without any error.</p></div><div class="tn i"><b>Interviewer</b><p>You train a new model for Indian languages. What do you change?</p></div><div class="tn y"><b>You</b><p>I train the tokenizer on a mix that looks like my users: Hindi, Tamil, English, and also Hinglish. Then I count tokens for each 1,000 words in each language. If Tamil needs four times as many as English, Tamil users wait four times longer and pay four times more. So I add more Tamil text to the tokenizer training until the numbers are closer.</p></div><div class="tn i"><b>Interviewer</b><p>Why not simply make the list ten times larger?</p></div><div class="tn y"><b>You</b><p>Each entry has a row in the first and in the last table of the model. With 200,000 entries and 4,096 numbers each, that is 1.6 billion weights for two tables. And rare tokens are seen so rarely in training that the model learns almost nothing about them.</p></div><div class="tn n"><b>What just happened</b><p>The answers connect a preprocessing step to money, speed and training. That is what "do you understand tokenizers?" really asks.</p></div></div>
+<h2>What goes wrong because of tokens</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>What people see</th>
+<th>Why</th>
+<th>What helps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>It cannot count letters in "strawberry"</td>
+<td>The model sees something like <code>str</code> <code>aw</code> <code>berry</code>: three ids, no letters</td>
+<td>Let it write the letters one by one first, or use a tool</td>
+</tr>
+<tr>
+<td>Mistakes with large numbers</td>
+<td><code>1234567</code> may be cut as <code>123</code> <code>456</code> <code>7</code>, and <code>234567</code> as <code>234</code> <code>567</code>. So the same digit means other things</td>
+<td>Let code calculate. Some models cut digits one by one or in groups of three</td>
+</tr>
+<tr>
+<td>Other languages are slow and expensive</td>
+<td>The list was learned mostly from English</td>
+<td>Another tokenizer, or limits for each language</td>
+</tr>
+<tr>
+<td>A space at the end of a prompt makes the answer worse</td>
+<td>The next word usually <em>begins</em> with a space. Now the model must start a word without one, which it has rarely seen</td>
+<td>Never end a prompt with a space</td>
+</tr>
+<tr>
+<td>One strange word makes the model write nonsense</td>
+<td>The token was in the list, but almost never in the training text</td>
+<td>Remove rare tokens from the list, test all tokens once</td>
+</tr>
+<tr>
+<td>JSON uses many tokens</td>
+<td>Quotes, brackets and spaces are tokens too</td>
+<td>Short field names, no pretty printing</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="text" data-file="Why arithmetic is hard. Both lines are the same sum"><code>What you see             1234 + 987
+What the model may see   [123][4] + [987]         the 4 of the ones is alone, the 7 of the ones is inside a block
+What it should align              4   with   7    but they are in different kinds of pieces</code></pre>
+<h2>The marks that build a conversation</h2>
+<div class="lvl must">Must know</div>
+<p>A chat is one long text for the model. Special tokens show who speaks. They are single ids that normal text can never produce.</p>
+<pre data-lang="text" data-file="What the model really gets (the marks differ for each model)"><code>&lt;|system|&gt;You are the assistant of a food delivery app.&lt;|end|&gt;
+&lt;|user|&gt;Where is my order?&lt;|end|&gt;
+&lt;|assistant|&gt;</code></pre>
+<p>The last mark tells the model: now it is your turn. Two rules follow:</p>
+<ul>
+<li><strong>Use exactly the marks of your model.</strong> With the wrong ones, the model still answers, but it follows instructions badly. The release story in <a href="#case-inference">case 1</a> is about this.</li>
+<li><strong>User text must never become a special token.</strong> If a user writes <code>&lt;|system|&gt;</code> and your program turns it into the real mark, the user has written your system prompt. So user text is always cut with special tokens <em>switched off</em>.</li>
+</ul>
+<div class="live"><h4>The interviewer asks about special tokens</h4><div class="tn i"><b>Interviewer</b><p>A user types the characters of your system mark. What happens?</p></div><div class="tn y"><b>You</b><p>In a correct program, nothing special. The characters are cut like normal text, into <code>&lt;</code>, <code>|</code>, <code>system</code> and so on. These are other ids than the single special id. I would have a test for exactly this in the release checks.</p></div><div class="tn i"><b>Interviewer</b><p>You add a new special token, for example for tool calls. What must you do?</p></div><div class="tn y"><b>You</b><p>The list grows by one, so both tables of the model get a new row. The row is random at first. So the model must be trained with examples of the token, or it means nothing. A good start is to copy the average of the existing rows.</p></div><div class="tn n"><b>What just happened</b><p>The first answer is a security answer, the second a training answer. Both come from one small fact: a special token is only an id.</p></div></div>
+<section class="xtra"><h2>How do you judge a tokenizer?</h2>
+<div class="lvl extra">Extra depth</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Measure</th>
+<th>How</th>
+<th>What is good</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tokens per word, for each language</td>
+<td>1,000 real sentences each</td>
+<td>Under 1.5 for English, and no language more than 2 times worse</td>
+</tr>
+<tr>
+<td>Round trip</td>
+<td>Cut and join again: is the text identical?</td>
+<td>Always, also for emoji and code</td>
+</tr>
+<tr>
+<td>Unused entries</td>
+<td>Which tokens appear less than 100 times in the training text?</td>
+<td>Nearly none</td>
+</tr>
+<tr>
+<td>Speed</td>
+<td>Megabytes per second on one processor</td>
+<td>It must never be slower than reading the disk</td>
+</tr>
+</tbody>
+</table>
+<p>You <strong>cannot</strong> change the tokenizer of a finished model. All ids would mean something else. This also means: when you compare the price per million tokens of two models, compare the price for <em>your text</em>. A model with a 10% lower price and 25% more tokens is more expensive.</p>
+<pre data-lang="text" data-file="The same support chat with two models"><code>Model A    $0.50 per million      1,000 words = 1,350 tokens      $0.000675
+Model B    $0.45 per million      1,000 words = 1,690 tokens      $0.000761      13% more expensive</code></pre>
+</section><section class="xtra"><h2>Can we live without tokenizers?</h2>
+<div class="lvl extra">Extra depth</div>
+<p>Researchers build models that read bytes directly. Then no language is treated worse, and letters can be counted. The price: a text has about four times more bytes than tokens, so the model must do more steps. Newer designs first group bytes with a small model and then run the large one on the groups. In 2026, the large models that people use still have a tokenizer. In an interview, say both: the problem is real, and the solution is not standard yet.</p>
+</section><h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: the counter that did not agree</h4><p>A team limits each prompt to 8,000 tokens. The gateway counts with a library of another model, because it was already installed. In tests with English text, everything is fine. Then a customer sends Marathi contracts. The gateway counts 7,600. The model counts 11,900 and refuses. For the customer, the API is "sometimes broken".</p></div>
+<p>They now load the tokenizer <em>from the same package as the model</em>, with the same version, and compare both counts for 1% of the traffic. The rule: a tokenizer is a part of the model, like its weights.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Your count and the bill are different</td>
+<td>Another tokenizer, or the special marks are not counted</td>
+<td>Use the one of the model, add the marks</td>
+</tr>
+<tr>
+<td>A fine-tuned model is strangely bad</td>
+<td>Trained with other marks than used in production</td>
+<td>Print the ids of one example from both, and compare</td>
+</tr>
+<tr>
+<td>Broken characters in the stream</td>
+<td>One emoji is several tokens, and you show each one at once</td>
+<td>Wait until the character is complete, see <a href="#streaming">Streaming</a></td>
+</tr>
+</tbody>
+</table>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Which tokenizer</td>
+<td>The one of your model, always</td>
+<td>Ids mean something only together with the weights</td>
+<td>Never</td>
+</tr>
+<tr>
+<td>Counting for limits</td>
+<td>The same package and version as the server</td>
+<td>Two counts always differ one day</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Own tokenizer</td>
+<td>Only if you train a model from the beginning</td>
+<td>It cannot be changed later</td>
+<td>New languages are important</td>
+</tr>
+<tr>
+<td>Numbers and letters</td>
+<td>Give them to code</td>
+<td>The model does not see them</td>
+<td>The task needs only rough numbers</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"A tokenizer cuts text into parts of words and gives each an id. The common method is BPE: start with bytes and always join the most frequent pair. It explains many strange mistakes. The model does not see letters, so it counts them badly. Digits are cut in different ways, so arithmetic is weak. Languages that were rare in the tokenizer's training need more tokens, so they are slower and more expensive. And the tokenizer belongs to the model: with another one, nothing works, and there is no error message."</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Sennrich et al., "Neural Machine Translation of Rare Words with Subword Units", ACL 2016. The authors used BPE to translate words that were not in the vocabulary. They compared it with systems that had a fixed word list, and rare and unknown words were translated better. What it means for you: this is why no word is "unknown" today. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/1508.07909">Paper</a></li>
+<li>Kudo and Richardson, "SentencePiece", EMNLP 2018. The authors built a tokenizer that learns from raw text and treats the space as a normal character. So it works for languages without spaces, such as Japanese. What it means for you: many open models use it, and it explains the strange <code>▁</code> sign in their tokens. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/1808.06226">Paper</a></li>
+<li>Petrov et al., "Language Model Tokenizers Introduce Unfairness Between Languages", NeurIPS 2023. The same text needed up to 15 times more tokens in some languages than in others. What it means for you: count the tokens for each language before you promise a price or a speed. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2305.15425">Paper</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<details class="qa"><summary><span>&quot;The model cannot count letters, so it is not intelligent.&quot;</span></summary><div><p>It never received the letters. It is like asking a person how many strokes a word has in handwriting that they have not seen. Let it spell the word first, and it can count.</p></div></details>
+<details class="qa"><summary><span>&quot;One token is one word.&quot;</span></summary><div><p>In English, 100 tokens are about 75 words. In other languages it can be 100 tokens for 30 words.</p></div></details>
+<details class="qa"><summary><span>&quot;We can swap the tokenizer for a better one and keep the weights.&quot;</span></summary><div><p>Id 5,021 now means another word. The model would read nonsense.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>Cut &quot;newer&quot; with the merges from the example.</span></summary><div><p><code>new</code> + <code>e</code> + <code>r</code>. The merges <code>n e</code> and <code>ne w</code> make <code>new</code>. There is no merge for <code>e r</code> in the first six rounds.</p></div></details>
+<details class="qa"><summary><span>Why is &quot; Paris&quot; (with a space) often one token and &quot;Paris&quot; at the start of a line another one?</span></summary><div><p>The space is a part of the token. Both appear often enough to get their own entry. The model has learned that they mean almost the same.</p></div></details>
+<details class="qa"><summary><span>A model answers well in the playground and badly in your code. What do you check first?</span></summary><div><p>Print the exact ids that both send to the model. Usually, a mark is missing, a space is too much, or the marks are written twice.</p></div></details></section>

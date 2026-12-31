@@ -1,0 +1,340 @@
+<header class="ph"><div class="eb">Concepts: retrieval</div><h1>Advanced RAG and its alternatives</h1><p class="lead">What to do when simple search and answer is not enough: search in several rounds, knowledge graphs, long context or training, and how to choose between them.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>Your assistant answers "What is our travel policy?" very well. Then somebody asks: "Which of our suppliers in Pune had more than two late deliveries, and do their contracts allow a penalty?" The answer stands in no single text. Simple RAG finds five similar pieces and writes something that sounds right.</p>
+<p>The simple way is on <a href="#hybrid-search">Chunking, hybrid search and reranking</a>. First make that one good. Most problems are solved there.</p>
+<div id="lvUI"></div>
+
+<h2>Which kind of question is it?</h2>
+<div class="lvl must">Must know</div>
+<p>Different questions need different machines. So the first step of a good system is to sort them.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Kind</th>
+<th>Example</th>
+<th>What works</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>One fact</strong></td>
+<td>"How many days of leave do I have?"</td>
+<td>Simple search</td>
+</tr>
+<tr>
+<td><strong>Several steps</strong></td>
+<td>"Who is the manager of the person who wrote policy 7?"</td>
+<td>Search in rounds</td>
+</tr>
+<tr>
+<td><strong>Comparison</strong></td>
+<td>"Leave rules in India and Germany"</td>
+<td>Divide, then search for each</td>
+</tr>
+<tr>
+<td><strong>Count and list</strong></td>
+<td>"How many contracts end in 2027?"</td>
+<td>A database. Search can never be sure that it found <em>all</em></td>
+</tr>
+<tr>
+<td><strong>Overview</strong></td>
+<td>"What are the main complaints this year?"</td>
+<td>Read everything once before, and store summaries</td>
+</tr>
+<tr>
+<td><strong>Not in the documents</strong></td>
+<td>"What will the weather be?"</td>
+<td>Say no, or another tool</td>
+</tr>
+</tbody>
+</table>
+<div class="live"><h4>The interviewer gives you a difficult question</h4><div class="tn i"><b>Interviewer</b><p>"How many contracts end in 2027?" Your search finds 20 pieces with "2027". What does the model answer?</p></div><div class="tn y"><b>You</b><p>It counts what it sees, perhaps 14, and says it with confidence. The truth may be 340. This is one of the most dangerous mistakes of RAG, because the answer looks exact. So such questions must not go to the search at all.</p></div><div class="tn i"><b>Interviewer</b><p>Where do they go?</p></div><div class="tn y"><b>You</b><p>When a contract is imported, a model reads the fields once: partner, start, end, amount. They go into a normal table. Then "how many" is one SQL query, and it is complete. See <a href="#case-text2sql">case 20</a>.</p></div><div class="tn i"><b>Interviewer</b><p>And who notices that a question is a counting question?</p></div><div class="tn y"><b>You</b><p>A small model at the beginning, with six kinds and examples. If it is unsure, it chooses "search", but the answer then says: "In the documents that I found, there are 14". I also measure how often it sorts wrongly.</p></div><div class="tn n"><b>What just happened</b><p>"Search finds the best, not all" is the sentence to remember here.</p></div></div>
+<h2>Search in rounds</h2>
+<div class="lvl must">Must know</div>
+<p>In simple RAG, the program searches once. In <strong>agentic RAG</strong>, the model decides: search, read, think about what is missing, search again.</p>
+<pre data-lang="text" data-file="&#x27;Who is the manager of the person who wrote policy 7?&#x27;"><code>Round 1    search "policy 7 author"                    -&gt; "Written by S. Rao, March 2025"
+Round 2    search "S. Rao manager organization"        -&gt; "S. Rao, Compliance, reports to M. Khan"
+Answer     M. Khan. Sources: policy 7, organization chart</code></pre>
+<p>One search could not do this. The name in round 2 was not in the question.</p>
+<table class="stack">
+<thead>
+<tr>
+<th></th>
+<th>One search</th>
+<th>In rounds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Time</td>
+<td>1 second</td>
+<td>5 to 30 seconds</td>
+</tr>
+<tr>
+<td>Cost</td>
+<td>1</td>
+<td>3 to 10</td>
+</tr>
+<tr>
+<td>Questions with several steps</td>
+<td>Bad</td>
+<td>Good</td>
+</tr>
+<tr>
+<td>Simple questions</td>
+<td>Good</td>
+<td>The same, but slower</td>
+</tr>
+<tr>
+<td>New danger</td>
+<td>-</td>
+<td>It never stops, or it takes a wrong way</td>
+</tr>
+</tbody>
+</table>
+<p>So use rounds only for questions that need them. Limits: at most four searches, and stop if a round brings nothing new.</p>
+<p><strong>A cheaper middle way:</strong> search once, then let a small model judge: "Is the answer in these texts?" If not, write another query and search once more. This single extra check repairs many failures.</p>
+<h2>Repair the question, or change the text?</h2>
+<div class="lvl must">Must know</div>
+<p>A question and its answer often use different words. There are tricks on both sides.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Trick</th>
+<th>Side</th>
+<th>How</th>
+<th>Price</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Several versions of the question</td>
+<td>Question</td>
+<td>Search with three wordings, join the lists</td>
+<td>Some 100 ms</td>
+</tr>
+<tr>
+<td><strong>HyDE</strong></td>
+<td>Question</td>
+<td>Let the model write an <em>invented</em> answer, and search with it. An invented answer looks more like the real one than the question does</td>
+<td>One model call. Bad if it invents in a wrong direction</td>
+</tr>
+<tr>
+<td>Questions for each text</td>
+<td>Text</td>
+<td>Store three possible questions with each piece</td>
+<td>Once, at the import</td>
+</tr>
+<tr>
+<td>Context for each piece</td>
+<td>Text</td>
+<td>One sentence: "This is from the policy for contractors, 2026"</td>
+<td>Once</td>
+</tr>
+<tr>
+<td>Small to find, large to read</td>
+<td>Text</td>
+<td>Search with small pieces, but give the model the whole section around it</td>
+<td>A larger prompt</td>
+</tr>
+</tbody>
+</table>
+<p>The tricks on the text side cost money once. The tricks on the question side cost time for every question. For a busy system, the text side is better.</p>
+<h2>Knowledge graphs</h2>
+<div class="lvl must">Must know</div>
+<p>A graph stores things and their relations: <em>supplier A — delivers to — factory B</em>. <strong>GraphRAG</strong> builds such a graph from texts with a language model and uses it for the search.</p>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 707 122" style="width:707px" role="img" aria-label="From texts to a graph, and two ways to use it. Click a box."><defs><marker id="mkadvancedrag1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M120.9 61.0H149.9" marker-end="url(#mkadvancedrag1)"/><path class="ed" d="M271.8 61.0H300.8" marker-end="url(#mkadvancedrag1)"/><path class="ed" d="M439.8 61.0C454.3 61.0 454.3 27.5 468.8 27.5" marker-end="url(#mkadvancedrag1)"/><path class="ed" d="M439.8 61.0C454.3 61.0 454.3 94.5 468.8 94.5" marker-end="url(#mkadvancedrag1)"/><path class="ed" d="M573.6 27.5C588.1 27.5 588.1 61.0 602.6 61.0" marker-end="url(#mkadvancedrag1)"/><path class="ed" d="M573.6 94.5C588.1 94.5 588.1 61.0 602.6 61.0" marker-end="url(#mkadvancedrag1)"/><g class="nd n-bx" data-t="Texts" data-d="The same material as before."><rect x="2.0" y="35.5" width="116.9" height="51" rx="9"/><text class="nt" x="60.5" y="57.5" text-anchor="middle">Texts</text><text class="ns" x="60.5" y="72.5" text-anchor="middle">contracts, emails</text></g><g class="nd n-a" data-t="Extract" data-d="A model reads each piece: which companies, people, places are here, and how are they connected?"><rect x="152.9" y="35.5" width="116.9" height="51" rx="9"/><text class="nt" x="211.4" y="57.5" text-anchor="middle">Extract</text><text class="ns" x="211.4" y="72.5" text-anchor="middle">things, relations</text></g><g class="nd n-r" data-t="Join" data-d="&quot;Tata Motors&quot;, &quot;Tata Motors Ltd.&quot; and &quot;TML&quot; must become one. This is the hardest step."><rect x="303.8" y="35.5" width="134.0" height="51" rx="9"/><text class="nt" x="370.8" y="57.5" text-anchor="middle">Join</text><text class="ns" x="370.8" y="72.5" text-anchor="middle">same thing, one node</text></g><g class="nd n-t" data-t="Graph" data-d="Now you can follow relations over several steps."><rect x="471.8" y="2.0" width="99.8" height="51" rx="9"/><text class="nt" x="521.7" y="24.0" text-anchor="middle">Graph</text><text class="ns" x="521.7" y="39.0" text-anchor="middle">nodes, edges</text></g><g class="nd n-b" data-t="Summaries" data-d="Things that belong together form a group. Each group gets a summary, written before anybody asks."><rect x="471.8" y="69.0" width="99.8" height="51" rx="9"/><text class="nt" x="521.7" y="91.0" text-anchor="middle">Summaries</text><text class="ns" x="521.7" y="106.0" text-anchor="middle">for each group</text></g><g class="nd n-bx" data-t="Answer" data-d="Questions with several steps follow the edges. Overview questions read the summaries."><rect x="605.6" y="35.5" width="99.8" height="51" rx="9"/><text class="nt" x="655.5" y="57.5" text-anchor="middle">Answer</text><text class="ns" x="655.5" y="72.5" text-anchor="middle">follow or read</text></g></svg></div><figcaption>From texts to a graph, and two ways to use it. Click a box.</figcaption></figure>
+<table class="stack">
+<thead>
+<tr>
+<th>It is worth it if</th>
+<th>It is not worth it if</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Questions follow relations: who owns whom, what depends on what</td>
+<td>Most questions ask for one fact</td>
+</tr>
+<tr>
+<td>Overview over thousands of texts is needed</td>
+<td>The texts change every hour</td>
+</tr>
+<tr>
+<td>The things have clear names: companies, medicines, machines</td>
+<td>Things are vague: opinions, ideas</td>
+</tr>
+<tr>
+<td>Somebody takes care of the graph</td>
+<td>It is "because graphs are modern"</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The price:</strong> reading all texts with a model is expensive, and each mistake in "join" connects two wrong things. If you already have the relations in a database, use the database. It is right, and it is free.</p>
+<div class="live"><h4>The interviewer pushes on graphs</h4><div class="tn i"><b>Interviewer</b><p>Our head of data wants a knowledge graph for the support assistant.</p></div><div class="tn y"><b>You</b><p>I would ask for ten questions that fail today. If seven of them are "how do I return this?", the graph does not help. If they are "which other products use the same broken part?", it does.</p></div><div class="tn i"><b>Interviewer</b><p>They are of the second kind.</p></div><div class="tn y"><b>You</b><p>Then I look if the relation is already in a system. The list of parts for each product is probably in the ERP. So I give the assistant a tool: <code>products_with_part(part_id)</code>. That is a graph with one edge, exact and always fresh. I would extract relations from text only for things that stand in no system.</p></div><div class="tn n"><b>What just happened</b><p>The candidate took the <em>idea</em> of the graph and left out the expensive part. This is what "senior" looks like.</p></div></div>
+<h2>Search, long context, or training?</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th></th>
+<th>Search (RAG)</th>
+<th>Everything in the prompt</th>
+<th>Training</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>New facts</td>
+<td>At once</td>
+<td>At once</td>
+<td>Weeks</td>
+</tr>
+<tr>
+<td>Rights for each person</td>
+<td>Yes</td>
+<td>Difficult</td>
+<td><strong>No</strong></td>
+</tr>
+<tr>
+<td>Shows the source</td>
+<td>Yes</td>
+<td>Yes, less exact</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Size of the knowledge</td>
+<td>No limit</td>
+<td>Up to the window</td>
+<td>Large, but not reliable</td>
+</tr>
+<tr>
+<td>Connections over the whole text</td>
+<td>Weak</td>
+<td>Strong</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Style and behavior</td>
+<td>No</td>
+<td>A little</td>
+<td><strong>Strong</strong></td>
+</tr>
+<tr>
+<td>Cost for each question</td>
+<td>Low</td>
+<td>High without a cache</td>
+<td>Low</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="text" data-file="The short answer for interviews"><code>What does it need to KNOW?        changes, private, must be proven   -&gt;  search
+How should it BEHAVE?             style, format, one narrow task     -&gt;  training
+One document, many connections?                                      -&gt;  whole text in the prompt, with a cache
+Often it is a mix: a model with trained behavior, search for the facts, and a long window to read complete sections.</code></pre>
+<h2>How do you know that the new way is better?</h2>
+<div class="lvl must">Must know</div>
+<p>Complicated systems look impressive in a demo. So compare with the simple one, for each kind of question:</p>
+<pre data-lang="text" data-file="200 questions, right answers (example)"><code>                       One fact (120)     Several steps (50)     Overview (30)     Cost each
+Simple search               91%                38%                  27%             $0.002
++ check and second try      93%                56%                  27%             $0.003
+In rounds                   92%                78%                  35%             $0.011
+Graph with summaries        88%                71%                  74%             $0.006 + import $9,000</code></pre>
+<p>Read it by columns. No line wins everywhere. If 90% of your questions ask for one fact, the second line is the right system.</p>
+<h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: the graph that merged two people</h4><p>An insurance company builds a graph from claims. Two customers are called "Rahul Sharma" and live in Delhi. The joining step makes one node. An employee asks about one of them and sees that he "had a heart operation in 2024". That was the other one.</p></div>
+<p>A mistake in normal search shows a wrong <em>text</em>, and the reader can notice it. A mistake in a graph creates a wrong <em>fact</em> that stands in no document. Since then, two people are only joined if a customer number fits, and each edge keeps the sentence and the document from which it came. Rights are checked for each of these documents.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Endless searching</td>
+<td>No sign for "enough"</td>
+<td>At most four rounds, stop without new facts</td>
+</tr>
+<tr>
+<td>Exact but wrong numbers</td>
+<td>Counting with search</td>
+<td>A table and SQL</td>
+</tr>
+<tr>
+<td>Summaries are old</td>
+<td>Written once at the import</td>
+<td>Store the date, write again when enough texts in the group have changed</td>
+</tr>
+<tr>
+<td>Costs 5 times more, no better</td>
+<td>Complicated way for simple questions</td>
+<td>Sort the questions first</td>
+</tr>
+</tbody>
+</table>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Start</td>
+<td>Simple search, made well</td>
+<td>Most questions ask for one fact</td>
+<td>A test shows a group that fails</td>
+</tr>
+<tr>
+<td>Several steps</td>
+<td>Rounds with a limit</td>
+<td>The second search needs the first result</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Counting</td>
+<td>A table</td>
+<td>Search never finds all</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Graph</td>
+<td>Only for relations that no system has</td>
+<td>Expensive, and joining is hard</td>
+<td>-</td>
+</tr>
+<tr>
+<td>HyDE and other question tricks</td>
+<td>After the text side is good</td>
+<td>They cost time for each question</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"I first look at the kinds of questions. One fact: simple <button type="button" class="tm" data-n="hybrid search" data-x="Search by meaning and by exact words together.">hybrid search</button> with a <button type="button" class="tm" data-n="reranker" data-x="A model that reads the question and one text together and says how well the text answers it.">reranker</button>. Several steps: the model searches in rounds, with a limit. Counting goes to a database, because search finds the best texts and never all of them. For overviews, I write summaries at the import, and a graph can help to group them. A knowledge graph is worth it if the questions follow relations, and I first check if these relations are already in a system. Then I compare each way with the simple one, for each kind of question."</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Lewis et al., "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks", NeurIPS 2020. The paper that gave RAG its name. A model that searched Wikipedia before it answered was better in several question tests than models that only used their memory. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2005.11401">Paper</a></li>
+<li>Edge et al., "From Local to Global: A Graph RAG Approach", 2024. For overview questions about large text collections, summaries of groups in a graph gave more complete and more varied answers than simple search. A model was the judge, so read the numbers with care. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2404.16130">Paper</a></li>
+<li>Gao et al., "Precise Zero-Shot Dense Retrieval without Relevance Labels" (HyDE), 2022. Searching with an invented answer was better than searching with the question, when there was no training data for the search. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2212.10496">Paper</a></li>
+<li>Asai et al., "Self-RAG", ICLR 2024. A model learned to decide itself when to search, and to judge if the texts support its answer. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2310.11511">Paper</a></li>
+<li>Sarthi et al., "RAPTOR", ICLR 2024. The authors built a tree of summaries over a text and searched on all levels. This helped for questions about whole books. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2401.18059">Paper</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<details class="qa"><summary><span>&quot;GraphRAG is the next generation of RAG, so we should use it.&quot;</span></summary><div><p>For questions about one fact, it is often not better, and it costs much more. It has its own field: relations and overviews.</p></div></details>
+<details class="qa"><summary><span>&quot;The answer lists 14 contracts with sources, so 14 is right.&quot;</span></summary><div><p>Each of the 14 is right. The number is not. The search showed only the best 20 pieces.</p></div></details>
+<details class="qa"><summary><span>&quot;With a window of 1 million tokens, RAG is dead.&quot;</span></summary><div><p>Rights, cost and size remain. See <a href="#positions">Positions and long context</a>.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>&quot;Summarize what changed between version 3 and 4 of our policy.&quot; Which way?</span></summary><div><p>Not search. Take both versions completely and compare them, first with a program that shows the changed paragraphs, then let the model explain them.</p></div></details>
+<details class="qa"><summary><span>Your system in rounds needs 12 seconds. Users are unhappy. What can you do without a new model?</span></summary><div><p>Send simple questions to the fast way. Run independent searches at the same time. Show the sources as they are found. And write the answer while the last check still runs.</p></div></details></section>

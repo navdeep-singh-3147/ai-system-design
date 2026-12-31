@@ -1,0 +1,243 @@
+<header class="ph"><div class="eb">Concepts: systems</div><h1>Releasing and operating</h1><p class="lead">From &quot;it works on my laptop&quot; to a system that a team can change every day without fear: versions, tests in the pipeline, careful releases, drift, and the day your provider removes the model.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>"How do you deploy an LLM application?" Many candidates talk about Docker and Kubernetes. That is only half. In normal software, the same code gives the same result. Here, the behavior also depends on the prompt, the model, the documents and the settings. Each of them can change the result without any change in the code.</p>
+<div id="lvUI"></div>
+
+<h2>What is a version?</h2>
+<div class="lvl must">Must know</div>
+<p>A normal release has one number: the version of the code. An LLM application has six moving parts:</p>
+<pre data-lang="yaml" data-file="One release, completely described"><code>release: support-2026-12-30-1
+code: 4f2a91c
+prompt: refund-answer@v41
+model: large-2026-11-15          # the exact version, never "latest"
+settings: {temperature: 0.2, max_output: 600}
+index: help-pages@2026-12-29     # which documents, which embedding model
+tools: orders-api@v7
+tests: {set: support@v18, passed: 463, of: 480}</code></pre>
+<p>With this file, you can answer the question "why was it different last Tuesday?" Without it, you cannot. And <strong>going back</strong> means: set all six back together, not only the code.</p>
+<div class="live"><h4>The interviewer pushes on versions</h4><div class="tn i"><b>Interviewer</b><p>Where do prompts live: in the code or in a separate tool?</p></div><div class="tn y"><b>You</b><p>It depends on who changes them. If only engineers do, in the code: one review, one release. If support experts also change them, in a separate store with versions and a label "production". But then the <em>same tests</em> must run before the label moves. A prompt change without a test is a release without a test.</p></div><div class="tn i"><b>Interviewer</b><p>Your provider improves the model without telling you.</p></div><div class="tn y"><b>You</b><p>So I never use a name like "latest". I use the exact version. And each hour, 50 fixed questions run against production. If the results change and I have changed nothing, I know it before the users do.</p></div><div class="tn n"><b>What just happened</b><p>"A prompt change is a release" is the sentence that the interviewer wants to hear.</p></div></div>
+<h2>The way of a change</h2>
+<div class="lvl must">Must know</div>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 894 87" style="width:894px" role="img" aria-label="From an idea to all users. Click a box."><defs><marker id="mkllmops1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M132.3 27.5H161.3" marker-end="url(#mkllmops1)"/><path class="ed" d="M271.8 27.5H300.8" marker-end="url(#mkllmops1)"/><path class="ed" d="M392.8 27.5H421.8" marker-end="url(#mkllmops1)"/><path class="ed" d="M589.3 27.5H618.3" marker-end="url(#mkllmops1)"/><path class="ed" d="M731.3 27.5H760.3" marker-end="url(#mkllmops1)"/><path class="ed" d="M675.3 53.0V71.0H66.2V56.0" marker-end="url(#mkllmops1)"/><g class="nd n-bx" data-t="Change" data-d="Each change goes the same way, also &quot;only one word in the prompt&quot;."><rect x="2.0" y="2.0" width="128.3" height="51" rx="9"/><text class="nt" x="66.2" y="24.0" text-anchor="middle">Change</text><text class="ns" x="66.2" y="39.0" text-anchor="middle">prompt, model, code</text></g><g class="nd n-b" data-t="Quick test" data-d="Runs with each commit. Finds obvious damage."><rect x="164.3" y="2.0" width="105.5" height="51" rx="9"/><text class="nt" x="217.1" y="24.0" text-anchor="middle">Quick test</text><text class="ns" x="217.1" y="39.0" text-anchor="middle">50 cases, 2 min</text></g><g class="nd n-a" data-t="Full test" data-d="Before merging. Compared case by case with the live version. By group: language, topic."><rect x="303.8" y="2.0" width="87.0" height="51" rx="9"/><text class="nt" x="347.3" y="24.0" text-anchor="middle">Full test</text><text class="ns" x="347.3" y="39.0" text-anchor="middle">500 cases</text></g><g class="nd n-t" data-t="Shadow" data-d="The new version answers in the background. Nobody sees it. Shows speed, cost and strange cases."><rect x="424.8" y="2.0" width="162.5" height="51" rx="9"/><text class="nt" x="506.1" y="24.0" text-anchor="middle">Shadow</text><text class="ns" x="506.1" y="39.0" text-anchor="middle">real questions, no effect</text></g><g class="nd n-r" data-t="1%, 10%, 50%" data-d="With a stop that works by itself: more errors, more cost, more &quot;talk to a person&quot;."><rect x="621.3" y="2.0" width="108.0" height="51" rx="9"/><text class="nt" x="675.3" y="24.0" text-anchor="middle">1%, 10%, 50%</text><text class="ns" x="675.3" y="39.0" text-anchor="middle">real users</text></g><g class="nd n-bx" data-t="All" data-d="Going back takes one minute, for at least a week."><rect x="763.3" y="2.0" width="128.3" height="51" rx="9"/><text class="nt" x="827.4" y="24.0" text-anchor="middle">All</text><text class="ns" x="827.4" y="39.0" text-anchor="middle">old one stays ready</text></g><text class="el" x="370.7" y="74.5" text-anchor="middle">stopped: learn and repair</text></svg></div><figcaption>From an idea to all users. Click a box.</figcaption></figure>
+<p><strong>What does the pipeline block, and what only warns?</strong> Tests of language models are never completely stable. If a pipeline fails by chance every third time, people will ignore it.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Check</th>
+<th>Reaction</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The form is wrong (no valid JSON)</td>
+<td>Block</td>
+</tr>
+<tr>
+<td>A safety case fails</td>
+<td>Block</td>
+</tr>
+<tr>
+<td>More than 2 points worse than the live version, more than chance</td>
+<td>Block</td>
+</tr>
+<tr>
+<td>5 single cases lost, others won</td>
+<td>Warn, show the cases</td>
+</tr>
+<tr>
+<td>15% more expensive</td>
+<td>Warn, a person decides</td>
+</tr>
+</tbody>
+</table>
+<h2>Tests that are cheap and catch much</h2>
+<div class="lvl must">Must know</div>
+<p>Not every test needs a model:</p>
+<pre data-lang="text" data-file="A pyramid for LLM applications"><code>Many, each commit        code without a model: does the parser read the answer? are the limits checked? (seconds, free)
+                         a saved model answer is used again: does the rest of the program work?
+Some, each merge         real model, 500 cases, exact checks and a judge (20 minutes, some dollars)
+Few, each release        complete conversations, people read 30 of them (hours)</code></pre>
+<p>The second line is often forgotten. Save real model answers in files, and test your program with them. Then 90% of your code can be tested without the network, and always with the same result.</p>
+<h2>Drift: it gets worse, and nobody changed anything</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>What moves</th>
+<th>Example</th>
+<th>How you see it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>The questions</strong></td>
+<td>A new product, a festival, another country</td>
+<td>Topics and languages of this week against last month</td>
+</tr>
+<tr>
+<td><strong>The documents</strong></td>
+<td>Old pages stay, new ones contradict them</td>
+<td>Age of the sources that are used</td>
+</tr>
+<tr>
+<td><strong>The model</strong></td>
+<td>The provider changes something</td>
+<td>50 fixed questions each hour</td>
+</tr>
+<tr>
+<td><strong>The users</strong></td>
+<td>They learn to write shorter, or find tricks</td>
+<td>Length, number of repeated questions</td>
+</tr>
+<tr>
+<td><strong>The meaning of "right"</strong></td>
+<td>The refund rule is 14 days now and not 7</td>
+<td>The test set itself is old!</td>
+</tr>
+</tbody>
+</table>
+<p>The last row is the worst one: all tests are green, because they check for the old rule. So each test case needs an owner and a date, and a change of a rule must also change the test cases.</p>
+<div class="live"><h4>The interviewer asks about a slow fall</h4><div class="tn i"><b>Interviewer</b><p>Over three months, satisfaction falls from 82 to 74%. No release explains it.</p></div><div class="tn y"><b>You</b><p>Then I compare <em>the questions</em> and not the system. I take 200 from three months ago and 200 from this week, sort both by topic, and look at the share and the result for each topic. There are two possibilities. Either one topic is new and we are bad at it, or all topics are equally worse.</p></div><div class="tn i"><b>Interviewer</b><p>The first one. A new subscription product, 18% of the questions, 51% satisfaction.</p></div><div class="tn y"><b>You</b><p>Then 18% times the difference of about 31 points explains 5 to 6 of the 8 points. So most of it. I add documents and test cases for it. For the rest, I look at the age of the sources.</p></div><div class="tn i"><b>Interviewer</b><p>How would you have seen it earlier?</p></div><div class="tn y"><b>You</b><p>With an alarm for a new topic: a group of questions that did not exist last month and is larger than 3%. And with a rule in the company: a new product is not launched before the assistant has its pages.</p></div><div class="tn n"><b>What just happened</b><p>The calculation "18% times 31 points" shows how much a cause explains. Few people do this step.</p></div></div>
+<h2>The day the model goes away</h2>
+<div class="lvl must">Must know</div>
+<p>Providers retire models, often with some months of notice. Your prompt was tuned for the old one. So plan it like a move:</p>
+<ol class="walk">
+<li><strong>Keep a second model ready,</strong> always, tested once per month with the full set. It is also your plan for an outage.</li>
+<li><strong>First, the old prompt on the new model.</strong> Often it is 90% as good at once.</li>
+<li><strong>Read the lost cases.</strong> Usually there are three to five causes: another form, longer answers, other limits.</li>
+<li><strong>Remove old repairs</strong> from the prompt before you add new ones.</li>
+<li><strong>Compare cost and speed for a real answer</strong> and not for a million tokens. The new one may think longer.</li>
+<li><strong>Shadow, 1%, 10%, all.</strong> Keep the old one until its last day.</li>
+</ol>
+<p>A thin layer in the code between your application and the provider helps: one function, one form for messages and tools. But do not hope that you can change a model with one line. The <em>form</em> is the easy part, the behavior is not.</p>
+<section class="xtra"><h2>Where does it run?</h2>
+<div class="lvl extra">Extra depth</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Way</th>
+<th>Good</th>
+<th>Bad</th>
+<th>Choose it when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>API of a provider</td>
+<td>No GPUs, best models</td>
+<td>Data leaves, price for each token</td>
+<td>Nearly always at the start</td>
+</tr>
+<tr>
+<td>A model in your cloud account</td>
+<td>Data stays in your cloud, bills together</td>
+<td>Fewer models, limits</td>
+<td>Companies with rules for data</td>
+</tr>
+<tr>
+<td>Own GPUs</td>
+<td>Full control, cheap at high use</td>
+<td>People, nights, empty GPUs</td>
+<td>Constant large traffic, or data that may not leave</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="text" data-file="When are own GPUs cheaper? (example: a 70B model on 4 GPUs)"><code>Own      4 x $2.50 x 24 h                                  = $240 a day, used or not
+API      $0.60 per million tokens (mix of in and out)      = $240 for 400 million tokens
+So: under 400 million tokens a day, the API is cheaper. And that does not include the people who run it.
+One replica at 70% could do more than one billion a day. The question is: do you have the traffic at 3 at night?</code></pre>
+</section><h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: the small correction on Friday</h4><p>At 17:40, a product manager corrects a typing error in the prompt, directly in the tool. "Answer in JOSN" becomes "Answer in JSON". For a year, the model had ignored the wrong word and answered in plain text. Now it obeys. The app shows curly brackets to 60,000 customers until 19:15.</p></div>
+<p>The change was right, and still it broke the product. Nobody saw it as a release. Now the tool has no direct way to production: each change of a prompt runs the 50 quick cases, and one of them checks the form.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"It was better last week", nobody can prove it</td>
+<td>No complete version</td>
+<td>The release file above, stored with each answer</td>
+</tr>
+<tr>
+<td>Tests are green, users complain</td>
+<td>The test set is old</td>
+<td>20 new cases each month, from real failures</td>
+</tr>
+<tr>
+<td>Costs rise by 30% without more users</td>
+<td>Longer answers or more steps after an update</td>
+<td>Cost per solved request as an alarm</td>
+</tr>
+<tr>
+<td>A provider is down</td>
+<td>No second way</td>
+<td>A second model, tested, with a switch</td>
+</tr>
+</tbody>
+</table>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Model name</td>
+<td>The exact version</td>
+<td>"Latest" changes without you</td>
+<td>A planned move</td>
+</tr>
+<tr>
+<td>Prompt changes</td>
+<td>Through the same tests as code</td>
+<td>They change the behavior</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Release</td>
+<td>Shadow, then 1%</td>
+<td>Tests never show everything</td>
+<td>No users yet</td>
+</tr>
+<tr>
+<td>Alarm</td>
+<td>Fixed questions each hour, plus topics each week</td>
+<td>Two different kinds of drift</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Hosting</td>
+<td>API first</td>
+<td>Own GPUs need constant traffic</td>
+<td>Over some hundred million tokens a day</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"A release of an LLM application is code, prompt, model version, settings, documents and tools together, and I store this with each answer. Every change, also one word in the prompt, goes through the same way: 50 quick cases, 500 full cases compared one by one with the live version, shadow, then 1% with an automatic stop. In production, I watch for drift: fixed questions each hour show changes of the model, and topics each week show changes of the users. And I always have a second, tested model, because models are retired and providers fail."</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Sculley et al., "Hidden Technical Debt in Machine Learning Systems", NeurIPS 2015. Engineers at Google described how small the part with the model is, compared with everything around it, and how changing anything changes everything. The best-known paper of this field, and still true. <a target="_blank" rel="noopener" href="https://papers.nips.cc/paper/5656-hidden-technical-debt-in-machine-learning-systems">Paper</a></li>
+<li>Chen et al., "How is ChatGPT's behavior changing over time?", 2023. The same product name gave clearly different results for some tasks between March and June 2023. Some of the differences came from the form of the answer and not from ability. What it means for you: use exact versions and your own hourly test. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2307.09009">Paper</a></li>
+<li>Shankar et al., "Who Validates the Validators?", 2024. People change their idea of "good" while they judge answers. So rules and test cases must be reviewed again and again. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2404.12272">Paper</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<details class="qa"><summary><span>&quot;It is only a change in the prompt, we do not need a release.&quot;</span></summary><div><p>It changes the behavior for all users at once. It <em>is</em> a release.</p></div></details>
+<details class="qa"><summary><span>&quot;We have an abstraction layer, so we can change the provider at any time.&quot;</span></summary><div><p>The code runs, but the behavior is another one. Without a test of the second model, it is only a hope.</p></div></details>
+<details class="qa"><summary><span>&quot;Our tests are green for six months.&quot;</span></summary><div><p>Then they are probably old. Which real failure was added last?</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>Which of these need a full test: a new icon, a new embedding model, another order of the tools, a new version of the JSON parser?</span></summary><div><p>The <button type="button" class="tm" data-n="embedding" data-x="A list of numbers that stands for the meaning of a text. Similar meanings have similar numbers.">embedding</button> model (and a new index) and the order of the tools, because both change the behavior. The parser needs the tests with saved answers. The icon needs none.</p></div></details>
+<details class="qa"><summary><span>In shadow mode, the new version costs 20% more, and the answers are equally good. Release?</span></summary><div><p>Only if there is another reason. First look where the 20% come from. Often it is longer answers, and one sentence in the prompt repairs it.</p></div></details></section>

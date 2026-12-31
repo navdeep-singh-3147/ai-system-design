@@ -114,7 +114,7 @@ In a design round, normally no. You draw boxes, write numbers and explain decisi
 | Main tables | Names and keys |
 | One algorithm in 5 to 10 plain lines | "Take what is waiting, up to 100, and run it" |
 
-AI labs often have a separate coding round with related problems. [Coding round practice](#coding-practice) has the two that are most worth writing yourself.
+AI labs often have a separate coding round with related problems. [Systems coding practice](#coding-practice) has the two that are most worth writing yourself.
 
 ## When you do not know
 Say what you know, say what you would measure, and move on.

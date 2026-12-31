@@ -1,0 +1,208 @@
+<header class="ph"><div class="eb">Practice</div><h1>Debugging a training run</h1><p class="lead">Eleven bugs, planted one by one in a small transformer and measured. Learn what each one looks like from outside, so that you can find it in an interview in minutes.</p><div class="meta"></div></header>
+<h2>What this round is</h2>
+<p>AI labs are reported to use this format: you get a notebook with a small transformer that trains badly. It contains several bugs. You have 45 to 60 minutes. Nobody expects that you see all of them by reading. The interviewer watches <em>how you search</em>.</p>
+<p>The numbers on this page are real. A model with three blocks learned a small text letter by letter, for 300 steps, once without a bug and once with each bug.</p>
+<h2>The method</h2>
+<div class="lvl must">Must know</div>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 762 55" style="width:762px" role="img" aria-label="Always in this order. Click a box."><defs><marker id="mkmldebugging1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M109.5 27.5H138.5" marker-end="url(#mkmldebugging1)"/><path class="ed" d="M265.5 27.5H294.5" marker-end="url(#mkmldebugging1)"/><path class="ed" d="M463.5 27.5H492.5" marker-end="url(#mkmldebugging1)"/><path class="ed" d="M605.5 27.5H634.5" marker-end="url(#mkmldebugging1)"/><g class="nd n-b" data-t="First loss" data-d="It must be near ln(number of classes). Here ln(22) = 3.09. Much higher: wrong start values. Much lower: the model sees the answer."><rect x="2.0" y="2.0" width="105.5" height="51" rx="9"/><text class="nt" x="54.8" y="24.0" text-anchor="middle">First loss</text><text class="ns" x="54.8" y="39.0" text-anchor="middle">before training</text></g><g class="nd n-a" data-t="Learn by heart" data-d="Take 5 examples and train 300 steps. The loss must go to nearly 0. If not, something is broken in the model or in the loss."><rect x="141.5" y="2.0" width="122.0" height="51" rx="9"/><text class="nt" x="202.5" y="24.0" text-anchor="middle">Learn by heart</text><text class="ns" x="202.5" y="39.0" text-anchor="middle">a few examples</text></g><g class="nd n-r" data-t="Look into the future" data-d="Change the last token. No earlier output may change. If one does, the mask is wrong."><rect x="297.5" y="2.0" width="164.0" height="51" rx="9"/><text class="nt" x="379.5" y="24.0" text-anchor="middle">Look into the future</text><text class="ns" x="379.5" y="39.0" text-anchor="middle">one test</text></g><g class="nd n-t" data-t="Let it write" data-d="The loss can lie. Text cannot."><rect x="495.5" y="2.0" width="108.0" height="51" rx="9"/><text class="nt" x="549.5" y="24.0" text-anchor="middle">Let it write</text><text class="ns" x="549.5" y="39.0" text-anchor="middle">read the text</text></g><g class="nd n-bx" data-t="Then real data" data-d="Only now speak about learning rate, data and size."><rect x="637.5" y="2.0" width="122.0" height="51" rx="9"/><text class="nt" x="698.5" y="24.0" text-anchor="middle">Then real data</text><text class="ns" x="698.5" y="39.0" text-anchor="middle">and settings</text></g></svg></div><figcaption>Always in this order. Click a box.</figcaption></figure>
+<p>Say each step aloud before you do it: "I first check the loss at step 0, because it tells me if the output and the targets fit." This sentence is worth more than a quick lucky find.</p>
+<h2>What each bug looks like, measured</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Bug</th>
+<th>Loss at the start</th>
+<th>After 300 steps</th>
+<th>Future test</th>
+<th>What it writes after "the rider "</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>None</strong></td>
+<td>3.20</td>
+<td>0.069</td>
+<td>clean</td>
+<td>picks up the order at the shop.</td>
+</tr>
+<tr>
+<td>No <button type="button" class="tm" data-n="causal mask" data-x="Hides all later tokens in training, so that the model cannot copy the answer.">causal mask</button></td>
+<td>3.20</td>
+<td><strong>0.001</strong></td>
+<td><strong>fails</strong></td>
+<td>r   ge ge ge gey.  gey.</td>
+</tr>
+<tr>
+<td>Targets not shifted by one</td>
+<td>3.35</td>
+<td><strong>0.001</strong>, and 0.011 at step 50</td>
+<td>clean</td>
+<td>(only spaces)</td>
+</tr>
+<tr>
+<td><button type="button" class="tm" data-n="softmax" data-x="Turns a list of scores into shares that are positive and add up to 100%. Large scores get much more than small ones.">Softmax</button> before the loss function</td>
+<td>3.09</td>
+<td>2.51</td>
+<td>clean</td>
+<td>the e op the she she she</td>
+</tr>
+<tr>
+<td><button type="button" class="tm" data-n="gradients" data-x="Numbers that say how much each weight should change after a training step.">Gradients</button> never set to zero</td>
+<td>3.20</td>
+<td>4.51, rises</td>
+<td>clean</td>
+<td>rrrrrrrrrrrrr</td>
+</tr>
+<tr>
+<td>Softmax over the wrong side</td>
+<td>3.19</td>
+<td>0.026</td>
+<td><strong>fails</strong></td>
+<td>ririll the riiririrr</td>
+</tr>
+<tr>
+<td>Heads joined in the wrong order</td>
+<td>3.20</td>
+<td>0.002</td>
+<td><strong>fails</strong></td>
+<td>thericksther. the tomopals</td>
+</tr>
+<tr>
+<td>Mask after softmax</td>
+<td>3.20</td>
+<td>0.035</td>
+<td><strong>fails</strong></td>
+<td>customer onder onder ondond</td>
+</tr>
+<tr>
+<td>No residual connection</td>
+<td>3.11</td>
+<td>2.66</td>
+<td>clean</td>
+<td>(only spaces)</td>
+</tr>
+<tr>
+<td>Targets in another order than the outputs</td>
+<td>3.28</td>
+<td>2.66</td>
+<td>clean</td>
+<td>(only spaces)</td>
+</tr>
+<tr>
+<td>Learning rate 100 times too high</td>
+<td>3.20</td>
+<td>2.35</td>
+<td>clean</td>
+<td>tttttttt ttthe</td>
+</tr>
+<tr>
+<td>No positions</td>
+<td>3.21</td>
+<td>0.075</td>
+<td>clean</td>
+<td>picks up the order at the shop.</td>
+</tr>
+</tbody>
+</table>
+<p>Read the table again and look for groups. There are only four pictures:</p>
+<ol class="walk">
+<li><strong>Loss too good, nonsense text.</strong> The model sees the answer. Look for the mask, the shift, or a wrong side in softmax or reshape.</li>
+<li><strong>Loss stops early at about 2.7.</strong> Here this is the loss if you only know how often each letter appears. The model does not use the input. Look for broken connections: residual, targets, gradients.</li>
+<li><strong>Loss goes down slowly and stops high.</strong> Softmax twice, or the learning rate.</li>
+<li><strong>Everything looks fine, and there is still a bug.</strong> The last row.</li>
+</ol>
+<div class="live"><h4>The interviewer shows you a loss of 0.001</h4><div class="tn i"><b>Interviewer</b><p>Look, it learned perfectly in 300 steps. Are you happy?</p></div><div class="tn y"><b>You</b><p>No, I am worried. The text has choices: after "the" there can come a rider, a shop or a customer. Nobody can predict this perfectly. So a loss of 0.001 is impossible for an honest model. It must see the answer.</p></div><div class="tn i"><b>Interviewer</b><p>How do you prove it?</p></div><div class="tn y"><b>You</b><p>With one test. I run the model, then I change only the last token of the input and run it again. All earlier outputs must be exactly the same. If output 5 changes when I change token 48, information comes from the future.</p></div><div class="tn i"><b>Interviewer</b><p>The test is clean, and the loss is still 0.001.</p></div><div class="tn y"><b>You</b><p>Then the mask is right, and the <em>targets</em> are wrong. Probably the target at position 5 is token 5 itself and not token 6. The model only has to copy its input. I print the first five inputs and targets side by side as text.</p></div><div class="tn n"><b>What just happened</b><p>"Impossible for an honest model" shows that the candidate thinks about the data and not only about the code.</p></div></div>
+<h2>The bug that you cannot see</h2>
+<div class="lvl must">Must know</div>
+<p>Without positions, the small model was nearly as good as the right one. Why? The text is short and repeats itself, and the mask gives a little information about the order, because each token sees another number of earlier tokens.</p>
+<p>So a test with a simple text did not find it. A better test: a task in which <em>only the order</em> matters.</p>
+<pre data-lang="text" data-file="A task that needs positions"><code>Input   "a b c d | reverse"      wanted   "d c b a"
+Input   "b a d c | reverse"      wanted   "c d a b"          the same letters, another result</code></pre>
+<p>The general rule: <strong>for each part of the model, invent a task that is impossible without it.</strong> If the model solves it, the part works.</p>
+<h2>The four lines that are wrong most often</h2>
+<div class="lvl must">Must know</div>
+<pre data-lang="python" data-file=""><code># 1. The shift: the target of position i is the NEXT token
+x, y = tokens[:, :-1], tokens[:, 1:]
+
+# 2. The loss wants raw scores, never softmax before
+loss = F.cross_entropy(logits.reshape(-1, vocab), y.reshape(-1))
+
+# 3. The order of the three calls
+opt.zero_grad(); loss.backward(); opt.step()
+
+# 4. Joining the heads: first swap the sides back, then reshape
+out = out.transpose(1, 2).reshape(B, T, D)</code></pre>
+<p><code>reshape</code> never complains, as long as the number of elements fits. That is why it hides so many bugs. In the table, the wrong order of the heads gave a <em>better</em> loss than the right model, because it mixed the positions, and the future came in.</p>
+<h2>When it is not a small model</h2>
+<div class="lvl must">Must know</div>
+<p>In a large training, you cannot simply start again. The questions are the same, but the order changes:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>You see</th>
+<th>First question</th>
+<th>Then</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sudden jump of the loss</td>
+<td>Can I repeat it from the last save, with the same data?</td>
+<td>Yes: data or code. No: a machine</td>
+</tr>
+<tr>
+<td>Slow rise for hours</td>
+<td>Did the size of the gradients grow before?</td>
+<td>Lower the learning rate, go back to an earlier save</td>
+</tr>
+<tr>
+<td>NaN</td>
+<td>In which block does it appear first?</td>
+<td>Numbers too large for 16 bits, empty batch</td>
+</tr>
+<tr>
+<td>Good loss, bad tests</td>
+<td>Are the test texts prepared in the same way as the training texts?</td>
+<td>Marks, tokenizer, spaces</td>
+</tr>
+<tr>
+<td>Slower each hour</td>
+<td>Memory, data loading, one slow GPU</td>
+<td>Measure the parts of one step</td>
+</tr>
+<tr>
+<td>Different result after a restart</td>
+<td>Was everything saved: optimizer, position in the data, random numbers?</td>
+<td>Compare the loss of the first 10 steps</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#training-scale">Training across many GPUs</a> and <a href="#case-training">case 18</a> have the complete stories.</p>
+<div class="live"><h4>The interviewer describes a problem of a large run</h4><div class="tn i"><b>Interviewer</b><p>A 100B model, loss was 1.9 and jumped to 2.6 after two weeks. What now?</p></div><div class="tn y"><b>You</b><p>First I protect what we have: I keep the last three good saves. Then I start the save from before the jump on a few other servers with the same data. If it jumps again at the same step, a machine is not the reason.</p></div><div class="tn i"><b>Interviewer</b><p>It jumps again.</p></div><div class="tn y"><b>You</b><p>I look at the batches of these steps. Are they from a new source, or very long repeated texts? And I look at the size of the gradients in the hours before. If I find a bad source, I skip these files and continue. If the gradients were growing, I go back a little further and lower the learning rate.</p></div><div class="tn i"><b>Interviewer</b><p>The team wants to simply continue. "It will come down again."</p></div><div class="tn y"><b>You</b><p>Sometimes it does, and I would let it run for one or two hours <em>beside</em> my tests, because that costs less than an empty cluster. But I set a limit: if it is not under 2.0 by 14:00, we go back.</p></div><div class="tn n"><b>What just happened</b><p>Protect, repeat, separate the causes, and a time limit for hope.</p></div></div>
+<h2>Exercise: find them by reading</h2>
+<div class="lvl must">Must know</div>
+<p>Eight lines, five bugs. Cover the answers.</p>
+<pre data-lang="python" data-file=""><code>def attention(x, W_q, W_k, W_v, n_head):
+    B, T, D = x.shape
+    q, k, v = x @ W_q, x @ W_k, x @ W_v
+    q = q.view(B, n_head, T, D // n_head)
+    k = k.view(B, n_head, T, D // n_head)
+    v = v.view(B, n_head, T, D // n_head)
+    att = q @ k.transpose(-2, -1) / math.sqrt(D)
+    mask = torch.triu(torch.ones(T, T))
+    att = att.masked_fill(mask == 0, -1e9)
+    att = F.softmax(att, dim=1)
+    return (att @ v).reshape(B, T, D)</code></pre>
+<details class="qa"><summary><span>Bug 1: the three view lines</span></summary><div><p><code>view(B, n_head, T, ...)</code> mixes tokens and heads. It must be <code>view(B, T, n_head, D // n_head).transpose(1, 2)</code>.</p></div></details>
+<details class="qa"><summary><span>Bug 2: the square root</span></summary><div><p>Each head has D / n_head numbers. So it must be <code>math.sqrt(D // n_head)</code>. With 32 heads, the scores are 5.7 times too small, and the shares are too equal. It trains, but worse. This is the most difficult one to notice.</p></div></details>
+<details class="qa"><summary><span>Bug 3: the mask</span></summary><div><p><code>triu</code> keeps the part <em>above</em> the diagonal. So each token sees only itself and the future. It must be <code>tril</code>.</p></div></details>
+<details class="qa"><summary><span>Bug 4: softmax</span></summary><div><p><code>dim=1</code> is the side of the heads. It must be <code>dim=-1</code>: for each token, the shares over all tokens that it looks at.</p></div></details>
+<details class="qa"><summary><span>Bug 5: the last line</span></summary><div><p>Before <code>reshape</code>, the sides must be swapped back: <code>(att @ v).transpose(1, 2).reshape(B, T, D)</code>. Also, the output table <code>W_o</code> is missing. It is not a crash, but the heads are never mixed.</p></div></details>
+<h2>Say it in the interview</h2>
+<div class="lvl must">Must know</div>
+<div class="say"><h4>Say it in the interview</h4><p>"Before I read the code line by line, I run three quick tests. Loss at step 0: is it near the logarithm of the number of classes? Learning a few examples by heart: does the loss go to zero? And the future test: if I change the last token, do earlier outputs stay the same? These three separate most bugs into groups. If the loss is too good, information leaks. If it stops at the level of guessing by frequency, the model does not see its input. Then I know where to read."</p></div>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>The loss at step 0 is 0.4, with 50,000 classes. What is wrong?</span></summary><div><p>Guessing gives 10.8. So the model already knows the answers: it is a trained model that was loaded, or the average is calculated over many masked positions that count as 0.</p></div></details>
+<details class="qa"><summary><span>Training loss 0.8, test loss 0.3. Can that be?</span></summary><div><p>Yes. In training, dropout is active, and the average is taken while the model is still learning. Or the test texts are easier, or are copies. Look at the texts first.</p></div></details></section>

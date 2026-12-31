@@ -1,0 +1,230 @@
+<header class="ph"><div class="eb">Concepts: using models</div><h1>Hallucination and uncertainty</h1><p class="lead">Why models invent things with full confidence, how to notice it, and why &quot;just tell it not to&quot; does not work.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>A lawyer asks for court decisions. The model gives six, with names, numbers and dates. None of them exists. This has really happened, and it will be asked in every interview: "How do you reduce hallucinations?" A list of tricks is not enough. You must know where they come from, because each source needs another protection.</p>
+<div id="lvUI"></div>
+
+<h2>Why it happens</h2>
+<div class="lvl must">Must know</div>
+<p>A model writes what is <em>likely</em>. A true sentence and a well-made false one can be equally likely.</p>
+<pre data-lang="text" data-file="Where the model stands on firm ground, and where not"><code>"The capital of France is ___"                    seen 100,000 times       -&gt; right
+"The capital of Burkina Faso is ___"              seen 3,000 times         -&gt; mostly right
+"The birthday of our mayor in 1974 was ___"       seen once or never       -&gt; a date that looks good</code></pre>
+<p>In all three cases, the model produces a fluent answer. Nothing in the text shows the difference.</p>
+<p>There are four sources:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Source</th>
+<th>What happens</th>
+<th>Protection</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Rare facts</strong></td>
+<td>It never learned it, or saw it once</td>
+<td>Give it the text, by <a href="#hybrid-search">search</a></td>
+</tr>
+<tr>
+<td><strong>Old facts</strong></td>
+<td>It was true two years ago</td>
+<td>Search, and the date in the prompt</td>
+</tr>
+<tr>
+<td><strong>Rewarded guessing</strong></td>
+<td>In training and in tests, a guess can win a point, and "I do not know" never does</td>
+<td>Reward honesty in training, allow it in the prompt</td>
+</tr>
+<tr>
+<td><strong>The question itself</strong></td>
+<td>"Why did Einstein win the Nobel Prize for relativity?" contains a false claim (it was for the photoelectric effect)</td>
+<td>Let it check the claims in the question first</td>
+</tr>
+</tbody>
+</table>
+<p>The third one explains why the problem does not simply disappear with larger models. Imagine an exam in which a wrong answer costs nothing. Every student would fill all fields. Models are trained and compared with such exams.</p>
+<div class="live"><h4>The interviewer pushes on the cause</h4><div class="tn i"><b>Interviewer</b><p>So the next model has no hallucinations?</p></div><div class="tn y"><b>You</b><p>It will have fewer for common facts, because it knows more. But there will always be facts that stand in the training text once or never. For them, the model must either know that it does not know, or invent. The first is a question of training and of our tests.</p></div><div class="tn i"><b>Interviewer</b><p>Can you measure with your test if it guesses?</p></div><div class="tn y"><b>You</b><p>Yes. I give three results and not two: right, wrong, "I do not know". And I give points like in an exam with penalties: right +1, "do not know" 0, wrong −2. Then a model that guesses falls behind. With normal accuracy, it would win.</p></div><div class="tn i"><b>Interviewer</b><p>Why minus 2?</p></div><div class="tn y"><b>You</b><p>It comes from the damage. If a wrong answer costs twice as much as a right one brings, the model should answer only if it is more than two thirds sure. 2 divided by 3. For medicine I would take minus 9, so it needs 90%.</p></div><div class="tn n"><b>What just happened</b><p>The penalty and the needed confidence are connected by a simple formula. This is an answer that people remember.</p></div></div>
+<h2>Two kinds, and they need different tests</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th></th>
+<th>Against the source</th>
+<th>Against the world</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Example</td>
+<td>The document says 7 days, the answer says 14</td>
+<td>"The Eiffel Tower is in Lyon"</td>
+</tr>
+<tr>
+<td>Name</td>
+<td>Not faithful</td>
+<td>Not factual</td>
+</tr>
+<tr>
+<td>How you check</td>
+<td>Compare each sentence with the given text</td>
+<td>You need a trusted source</td>
+</tr>
+<tr>
+<td>Where it matters</td>
+<td>Search assistants, summaries</td>
+<td>Open questions</td>
+</tr>
+</tbody>
+</table>
+<p>The first kind is much easier to find, because you have the text. This is a strong reason for giving the model sources: not only does it make fewer mistakes, you can also <em>check</em> them.</p>
+<h2>How sure is the model?</h2>
+<div class="lvl must">Must know</div>
+<p>There are three ways to ask.</p>
+<p><strong>1. Ask it.</strong> "How sure are you, from 0 to 100?" Models often say 90 or 95, for everything. It is cheap and weak.</p>
+<p><strong>2. Look at the chances of the tokens.</strong> If the model gave 30% to the chosen word, it was unsure. The problem: it can be unsure about the <em>wording</em> and sure about the fact. "Paris" and "It is Paris" share the chance.</p>
+<p><strong>3. Ask several times and compare the meaning.</strong> If it knows the fact, all answers say the same. If it invents, each one is different.</p>
+<pre data-lang="text" data-file="The same question 5 times: &#x27;When was the bridge in our town opened?&#x27;"><code>Knows it     1932 / in 1932 / It was opened in 1932 / 1932 / 1932              one meaning     -&gt; believe it
+Invents      1928 / 1934 / 1931 / in the 1950s / 1934                           four meanings   -&gt; do not</code></pre>
+<p>This is called <strong><button type="button" class="tm" data-n="semantic entropy" data-x="Ask several times and count how many different meanings come back. Many meanings: the model is unsure.">semantic entropy</button></strong>: count the meanings and not the words. It costs five answers, so use it where a mistake is expensive.</p>
+<p><strong>Its limit:</strong> if the model has learned something <em>wrong</em>, it says it five times in the same way. Agreement shows confidence and not truth.</p>
+<h3>Calibration</h3>
+<p>A model is <strong><button type="button" class="tm" data-n="calibrated" data-x="&quot;80% sure&quot; is right in 80% of the cases.">calibrated</button></strong> if "80% sure" is right in 80% of the cases.</p>
+<pre data-lang="text" data-file="1,000 answers, sorted by what the model said"><code>It said         Number      Right in reality
+90 to 100%       620             81%         too confident
+70 to 90%        240             64%
+50 to 70%        140             49%</code></pre>
+<p>You can correct this with your own data: "when it says 95, treat it as 81". The correction holds only for this model, this prompt and this kind of question.</p>
+<div class="live"><h4>The interviewer wants a decision</h4><div class="tn i"><b>Interviewer</b><p>You have a number for the confidence now. What do you do with it?</p></div><div class="tn y"><b>You</b><p>I use it to choose between three ways. Above a high limit: answer. In the middle: answer with a mark, or search again. Below: "I do not know", or a person. The limits come from the costs of a mistake.</p></div><div class="tn i"><b>Interviewer</b><p>How do you choose them?</p></div><div class="tn y"><b>You</b><p>With a curve. I sort 1,000 tested answers by confidence. If I answer only the best 70%, how many of them are wrong? Perhaps 3%. If I answer all: 14%. I show this curve to the product team, and they choose a point: "3% wrong and 30% without an answer" or something else. That is a business decision.</p></div><div class="tn i"><b>Interviewer</b><p>They want 0% wrong and 100% answered.</p></div><div class="tn y"><b>You</b><p>Then I show that this point is not on the curve. It moves only if the search or the model gets better.</p></div><div class="tn n"><b>What just happened</b><p>The curve of "how many do we answer" against "how many are wrong" turns an endless discussion into one choice.</p></div></div>
+<h2>Protection in the right order</h2>
+<div class="lvl must">Must know</div>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 666 87" style="width:666px" role="img" aria-label="Each step stops a part of the mistakes. Click a box."><defs><marker id="mkhallucination1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M112.0 27.5H141.0" marker-end="url(#mkhallucination1)"/><path class="ed" d="M240.1 27.5H269.1" marker-end="url(#mkhallucination1)"/><path class="ed" d="M375.1 27.5H404.1" marker-end="url(#mkhallucination1)"/><path class="ed" d="M599.7 53.0V71.0H454.2V56.0" marker-end="url(#mkhallucination1)"/><g class="nd n-b" data-t="Give sources" data-d="The strongest step. The model reads and does not remember."><rect x="2.0" y="2.0" width="108.0" height="51" rx="9"/><text class="nt" x="56.0" y="24.0" text-anchor="middle">Give sources</text><text class="ns" x="56.0" y="39.0" text-anchor="middle">search</text></g><g class="nd n-t" data-t="Allow &quot;no&quot;" data-d="&quot;If it is not in the text, say so.&quot; Plus examples in which this is the right answer."><rect x="144.0" y="2.0" width="94.1" height="51" rx="9"/><text class="nt" x="191.1" y="24.0" text-anchor="middle">Allow &quot;no&quot;</text><text class="ns" x="191.1" y="39.0" text-anchor="middle">in the prompt</text></g><g class="nd n-a" data-t="Show places" data-d="Each sentence names its source. A quote can be checked by code."><rect x="272.1" y="2.0" width="101.0" height="51" rx="9"/><text class="nt" x="322.6" y="24.0" text-anchor="middle">Show places</text><text class="ns" x="322.6" y="39.0" text-anchor="middle">quote, number</text></g><g class="nd n-r" data-t="Check" data-d="A small model asks: does the source say this? If not, remove the sentence."><rect x="407.1" y="2.0" width="94.1" height="51" rx="9"/><text class="nt" x="454.2" y="24.0" text-anchor="middle">Check</text><text class="ns" x="454.2" y="39.0" text-anchor="middle">each sentence</text></g><g class="nd n-bx" data-t="Tools for facts" data-d="Numbers, dates, prices and calculations never come from the model."><rect x="535.2" y="2.0" width="129.0" height="51" rx="9"/><text class="nt" x="599.7" y="24.0" text-anchor="middle">Tools for facts</text><text class="ns" x="599.7" y="39.0" text-anchor="middle">database, code</text></g><text class="el" x="526.9" y="74.5" text-anchor="middle">also checked</text></svg></div><figcaption>Each step stops a part of the mistakes. Click a box.</figcaption></figure>
+<pre data-lang="text" data-file="What each step brings (example, 500 questions, share of answers with a mistake)"><code>Model alone                         27%
++ search                             9%
++ "I do not know" allowed            6%      but 8% of the questions now get no answer
++ quotes, checked by code            4%
++ check of each sentence             2%</code></pre>
+<p>It never reaches 0. So for the last 2%, you need a design in which a mistake is not a catastrophe: a person signs, the action can be undone, the source is one click away.</p>
+<h2>What does not work</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Idea</th>
+<th>Why not</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Do not hallucinate" in the prompt</td>
+<td>It does not know that it does</td>
+</tr>
+<tr>
+<td>Temperature 0</td>
+<td>It then says the same wrong thing each time. Temperature is about variety and not about truth</td>
+</tr>
+<tr>
+<td>"Are you sure?"</td>
+<td>Many models change a <em>right</em> answer too, because they think you are unhappy</td>
+</tr>
+<tr>
+<td>A larger model alone</td>
+<td>Fewer mistakes, but better hidden ones</td>
+</tr>
+<tr>
+<td>Training with your facts</td>
+<td>Can make it worse: the model learns to state things that it did not know before</td>
+</tr>
+</tbody>
+</table>
+<p>The last line surprises many. If you fine-tune with facts that are new to the model, it learns the <em>behavior</em> "answer with confidence although I do not know it". Use training for behavior, and search for facts.</p>
+<h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: the medicine that was not in the list</h4><p>A hospital assistant answers from a list of medicines. A nurse asks for the dose of a product with a spelling mistake: "Metoprolin". There is no such entry. The search returns the nearest one, "Metoprolol". The model answers with its dose and writes the name as the nurse did. Each step was "helpful".</p></div>
+<p>Nobody had tested what happens if the thing <em>does not exist</em>. Now the test set has 100 questions about products, people and rules that do not exist, and the right answer is always: "I cannot find X. Did you mean Y?" In medicine, the name must fit exactly, and that is checked by code.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Good answers with wrong numbers</td>
+<td>The model calculates or remembers them</td>
+<td>Numbers only from tools</td>
+</tr>
+<tr>
+<td>Sources exist, but do not say it</td>
+<td>It adds the source after writing</td>
+<td>Check each sentence against its source</td>
+</tr>
+<tr>
+<td>It answers questions about things that do not exist</td>
+<td>No such test case</td>
+<td>Add them. 10 to 20% of the test set</td>
+</tr>
+<tr>
+<td>Says "I do not know" too often</td>
+<td>The limit is too careful</td>
+<td>Look at the curve, choose again</td>
+</tr>
+</tbody>
+</table>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Facts</td>
+<td>From search and tools, not from memory</td>
+<td>They can be checked</td>
+<td>Common knowledge</td>
+</tr>
+<tr>
+<td>"I do not know"</td>
+<td>Allowed and measured</td>
+<td>Else guessing wins</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Measure</td>
+<td>Right, wrong, no answer. With a penalty for wrong</td>
+<td>Accuracy rewards guessing</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Confidence</td>
+<td>Several answers, compared by meaning</td>
+<td>Better than asking</td>
+<td>It costs too much: a trained small model</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"A model writes what is likely, so for rare facts it writes something that only looks true. And our tests reward guessing. So I give it sources, allow 'I do not know', let it quote, and check each sentence against the source. Numbers come from tools. For uncertainty, I ask several times and compare the meaning, but that shows confidence and not truth. I measure right, wrong and not answered, and the business chooses the point on the curve. It never gets to zero, so the design must survive a mistake."</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Kalai et al., "Why Language Models Hallucinate", 2025. The authors, most of them from OpenAI, argue with mathematics that some mistakes are natural for facts that appear rarely in the training text, and that common tests keep the problem alive, because they give points for guessing and none for honesty. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2509.04664">Paper</a></li>
+<li>Farquhar et al., "Detecting hallucinations in large language models using semantic entropy", Nature 2024. The authors sampled several answers, grouped them by meaning, and could predict wrong answers better than with older methods, on several question sets. <a target="_blank" rel="noopener" href="https://www.nature.com/articles/s41586-024-07421-0">Paper</a></li>
+<li>Kadavath et al., "Language Models (Mostly) Know What They Know", 2022. Larger models could estimate quite well if their own answer is right, when they were asked in a good form. For new kinds of questions, this was weaker. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2207.05221">Paper</a></li>
+<li>Gekhman et al., "Does Fine-Tuning LLMs on New Knowledge Encourage Hallucinations?", EMNLP 2024. Models learned new facts slowly in fine-tuning, and the more of them they learned, the more they invented elsewhere. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2405.05904">Paper</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<details class="qa"><summary><span>&quot;We set the temperature to 0, so it is factual now.&quot;</span></summary><div><p>It is only the same each time. The most likely answer can be wrong.</p></div></details>
+<details class="qa"><summary><span>&quot;Five of five answers agree, so it is true.&quot;</span></summary><div><p>The model is confident. A wrong belief is repeated five times too.</p></div></details>
+<details class="qa"><summary><span>&quot;The new model has 85% accuracy and the old one 82%, so it invents less.&quot;</span></summary><div><p>Not known. The new one may answer everything and be wrong in 15%. The old one may say "I do not know" in 12% and be wrong in only 6%.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>Right gives +1, wrong −3, no answer 0. How sure must the model be to answer?</span></summary><div><p>The gain must be larger than the loss: p x 1 &gt; (1 − p) x 3. So p &gt; 75%.</p></div></details>
+<details class="qa"><summary><span>A summary contains a true fact that is not in the document. Is it a mistake?</span></summary><div><p>For a summary, yes. It is not faithful. The reader believes that it stands in the document. For a general chat it could be fine.</p></div></details></section>

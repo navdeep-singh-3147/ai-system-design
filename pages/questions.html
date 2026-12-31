@@ -1,0 +1,192 @@
+<header class="ph"><div class="eb">Practice</div><h1>Question bank by level</h1><p class="lead">More than 80 questions for GenAI interviews, from first job to staff level. Short strong answers, sorted by topic, with a link to the page that explains more.</p><div class="meta"></div></header>
+<h2>How to use this page</h2>
+<p>Cover the answer, say yours aloud in 30 seconds, then open it. A good short answer has three parts: <strong>what it is, why it exists, and one limit or number.</strong> If you only have the first part, the interviewer will ask further.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Level</th>
+<th>What interviewers want to hear</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Entry</strong></td>
+<td>You know what the words mean and can use them right</td>
+</tr>
+<tr>
+<td><strong>Mid</strong></td>
+<td>You have built it and know what broke</td>
+</tr>
+<tr>
+<td><strong>Senior</strong></td>
+<td>You choose between ways, with numbers, and say what you give up</td>
+</tr>
+<tr>
+<td><strong>Staff</strong></td>
+<td>You decide what should <em>not</em> be built, and what changes in two years</td>
+</tr>
+</tbody>
+</table>
+<h2>The same question at four levels</h2>
+<div class="lvl must">Must know</div>
+<blockquote>
+<p>"How do you reduce hallucinations?"</p>
+</blockquote>
+<table class="stack">
+<thead>
+<tr>
+<th>Level</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Entry</td>
+<td>"Give the model documents with search, and tell it to answer only from them."</td>
+</tr>
+<tr>
+<td>Mid</td>
+<td>"Search, sources for each sentence, and a check that compares each sentence with its source. In our test, that brought wrong sentences from 9 to 3%."</td>
+</tr>
+<tr>
+<td>Senior</td>
+<td>"First I measure two kinds: not in the source, and wrong in the world. For the first, a check. For numbers, only tools. I also measure 'I do not know', because each protection makes the assistant more silent. The team chooses the point on the curve."</td>
+</tr>
+<tr>
+<td>Staff</td>
+<td>"It never becomes zero. So I ask where a mistake is expensive and take the model out of the decision there. For the rest, I make mistakes cheap: a source with one click, and an undo. I would not build an own checking model this year, because base models improve faster than our team."</td>
+</tr>
+</tbody>
+</table>
+<p>Notice: the higher levels are not longer lists of tricks. They are about measuring, choosing and leaving out.</p>
+<h2>Models from inside: entry and mid</h2>
+<div class="lvl must">Must know</div>
+<details class="qa"><summary><span>What is a token, and why not use words?</span></summary><div><p>A part of a word with an id. Words would need millions of entries, and new ones would be unknown. 100 tokens are about 75 English words. <a href="#tokens">More</a></p></div></details>
+<details class="qa"><summary><span>Explain attention in 30 seconds.</span></summary><div><p>Each token asks a question (query), compares it with a label (key) of all earlier tokens, turns the results into shares, and mixes their contents (values) with these shares. <a href="#transformer">More</a></p></div></details>
+<details class="qa"><summary><span>Why divide by √d?</span></summary><div><p>The comparison grows with the length of the vectors. Without dividing, <button type="button" class="tm" data-n="softmax" data-x="Turns a list of scores into shares that are positive and add up to 100%. Large scores get much more than small ones.">softmax</button> gives nearly 100% to one token, and learning stops.</p></div></details>
+<details class="qa"><summary><span>Why several heads?</span></summary><div><p>Each can look for another relation: grammar, names, topic. The vector is divided, so it costs about the same.</p></div></details>
+<details class="qa"><summary><span>What does the feed-forward part do?</span></summary><div><p>It processes each token alone and holds most weights and much of the knowledge. Attention moves information, feed-forward looks things up.</p></div></details>
+<details class="qa"><summary><span>What is a causal mask?</span></summary><div><p>It hides later tokens in training. Otherwise the model copies the answer. The loss is then too good, and the written text is nonsense.</p></div></details>
+<details class="qa"><summary><span>Encoder or decoder?</span></summary><div><p>An encoder sees both sides and is good for understanding: classify, search. A decoder sees only the past and is good for writing. <a href="#architectures">More</a></p></div></details>
+<details class="qa"><summary><span>How does the model know the order of the words?</span></summary><div><p>Most models rotate the query and key by an angle for each position (<button type="button" class="tm" data-n="RoPE" data-x="Rotary position embedding: queries and keys are turned by an angle for each position, so that their comparison depends on the distance.">RoPE</button>). The comparison then depends on the distance. <a href="#positions">More</a></p></div></details>
+<details class="qa"><summary><span>What is temperature?</span></summary><div><p>The scores are divided by it before softmax. Low: nearly always the most likely token. High: more variety. It has nothing to do with truth.</p></div></details>
+<details class="qa"><summary><span>Top-k and top-p?</span></summary><div><p>Top-k keeps the k most likely tokens. Top-p keeps as many as are needed to reach the share p, so it adapts: one if the model is sure, many if not.</p></div></details>
+<details class="qa"><summary><span>What is the KV cache?</span></summary><div><p>The stored keys and values of all earlier tokens. Without it, each new token would read the whole text again. It costs memory that grows with each token. <a href="#kv-batching">More</a></p></div></details>
+<details class="qa"><summary><span>What are parameters, and how much memory do they need?</span></summary><div><p>The learned numbers. Memory = number × bytes: 70 billion in 16 bits are 140 GB, in 4 bits 35 GB.</p></div></details>
+<details class="qa"><summary><span>What is a context window?</span></summary><div><p>The most tokens that the model can read at once, question and answer together. Accepting a length does not mean using it well.</p></div></details>
+<details class="qa"><summary><span>What is an embedding?</span></summary><div><p>A list of numbers for a text or token, so that similar meanings lie near each other. <a href="#vector-search">More</a></p></div></details>
+<details class="qa"><summary><span>Base model or instruct model?</span></summary><div><p>A base model continues text. An instruct model was trained further to answer and to follow instructions.</p></div></details>
+<h2>Models from inside: senior</h2>
+<div class="lvl must">Must know</div>
+<details class="qa"><summary><span>Why do most models normalize before each part and not after?</span></summary><div><p>The path of the additions stays clean, so the learning signal reaches the first blocks. Training is stable without a very slow start.</p></div></details>
+<details class="qa"><summary><span>GQA, MQA, MLA: what is it about?</span></summary><div><p>A smaller <button type="button" class="tm" data-n="KV cache" data-x="The stored keys and values of all earlier tokens. It saves reading them again at each step, and it grows with the text.">KV cache</button>. Heads share keys and values in groups (GQA), all share one (MQA), or a short latent form is stored (MLA). More users for each GPU, and a little quality or calculation as the price.</p></div></details>
+<details class="qa"><summary><span>Mixture of experts: what do you save, what do you pay?</span></summary><div><p>You save calculation for each token and pay with memory. 671B in memory, 37B used. Good with many users, bad for one.</p></div></details>
+<details class="qa"><summary><span>Mamba or attention?</span></summary><div><p>Mamba has a fixed-size memory: constant cost for each token, but it must forget. Attention keeps everything and pays with memory. Hybrids use both.</p></div></details>
+<details class="qa"><summary><span>A model was trained with 8,000 tokens. How do you use it with 32,000?</span></summary><div><p>Slow the rotation down, mostly the slow parts (YaRN), train a little with long texts, and test with tasks that combine several places.</p></div></details>
+<details class="qa"><summary><span>Why does a long prompt cost more than its length suggests?</span></summary><div><p>The comparisons grow with the square. At 100,000 tokens, reading takes about twice as long as the simple rule says on our example model. <a href="#llm-basics">More</a></p></div></details>
+<details class="qa"><summary><span>Why can the output differ at temperature 0?</span></summary><div><p>Sums of rounded numbers depend on the order, and the order depends on the other requests in the batch. In a <button type="button" class="tm" data-n="mixture of experts" data-x="A model with many specialist parts, of which only a few are used for each token. All must still be in memory.">mixture of experts</button>, it is even stronger.</p></div></details>
+<details class="qa"><summary><span>What is speculative decoding, and when does it hurt?</span></summary><div><p>A small model guesses some tokens, the large one checks them together. The result is the same. With a full batch, the GPU has no free calculation, and wrong guesses cost more than they bring. <a href="#smaller-faster">More</a></p></div></details>
+<h2>Training</h2>
+<div class="lvl must">Must know</div>
+<details class="qa"><summary><span>What is perplexity?</span></summary><div><p>e to the power of the loss. "The model hesitates between about this many equally good words." Only comparable with the same tokenizer and text. <a href="#how-learn">More</a></p></div></details>
+<details class="qa"><summary><span>Why AdamW?</span></summary><div><p>Each weight gets a step of its own size. It needs two extra numbers for each weight, so training needs much more memory than using a model.</p></div></details>
+<details class="qa"><summary><span>What does warm-up do?</span></summary><div><p>At the start, <button type="button" class="tm" data-n="gradients" data-x="Numbers that say how much each weight should change after a training step.">gradients</button> are wild and the optimizer has no memory of them. Small steps prevent damage.</p></div></details>
+<details class="qa"><summary><span>bf16 or fp16?</span></summary><div><p>bf16 has the range of 32 bits and less exactness. In training, overflow is worse than rounding.</p></div></details>
+<details class="qa"><summary><span>What did Chinchilla find, and why do companies not follow it?</span></summary><div><p>About 20 tokens for each weight is best for a fixed training budget. But a model is used for years, so smaller models are trained much longer. <a href="#pretraining">More</a></p></div></details>
+<details class="qa"><summary><span>Why remove copies from the training data?</span></summary><div><p>Copies are learned by heart, private data can come out, and calculation is wasted.</p></div></details>
+<details class="qa"><summary><span>Prompt, search or fine-tuning?</span></summary><div><p>Knowledge that changes: search. Behavior and style: fine-tuning. Always first a good prompt with a test. <a href="#fine-tuning">More</a></p></div></details>
+<details class="qa"><summary><span>How does LoRA work?</span></summary><div><p>The weights are frozen. Two thin tables are learned, and their product is added. Less than 1% of the numbers. One starts at zero. <a href="#lora">More</a></p></div></details>
+<details class="qa"><summary><span>What does QLoRA add?</span></summary><div><p>The frozen part is stored in 4 bits. So a 70B model can be trained on one 80 GB GPU.</p></div></details>
+<details class="qa"><summary><span>What is catastrophic forgetting?</span></summary><div><p>New training destroys old skills. Mix in old data, use <button type="button" class="tm" data-n="LoRA" data-x="A small set of extra weights that changes a model&#x27;s behaviour. Many of them can share one base model.">LoRA</button>, stop early, and test everything else too.</p></div></details>
+<details class="qa"><summary><span>RLHF in 30 seconds?</span></summary><div><p>People compare answers. A judge model learns their taste. The language model learns to get more points from the judge, in small steps and without moving too far from its start. <a href="#preference">More</a></p></div></details>
+<details class="qa"><summary><span>DPO or PPO?</span></summary><div><p><button type="button" class="tm" data-n="DPO" data-x="Direct Preference Optimization: training from pairs of a better and a worse answer, without a separate judge.">DPO</button> learns directly from pairs: simple, two models. <button type="button" class="tm" data-n="PPO" data-x="A reinforcement learning method in which a separate judge gives points to new answers.">PPO</button> writes new answers and can explore, but needs a judge and more care. For taste DPO, for hard tasks with a check reinforcement learning.</p></div></details>
+<details class="qa"><summary><span>What is GRPO?</span></summary><div><p>Many tries for the same task. Each is compared with the group's average. No extra model for "what is normal" is needed.</p></div></details>
+<details class="qa"><summary><span>What is reward hacking?</span></summary><div><p>The model gets more points without doing what you want. Sign: the points rise, and people are less happy. Stop earlier, improve the check, read examples.</p></div></details>
+<details class="qa"><summary><span>How do reasoning models learn to think?</span></summary><div><p>Tasks with a check, many tries, points only for the result. Longer thinking appears because it helps. <a href="#reasoning">More</a></p></div></details>
+<details class="qa"><summary><span>What is distillation?</span></summary><div><p>A small model learns from a large one: from its answers, or token by token from its chances. <a href="#smaller-faster">More</a></p></div></details>
+<details class="qa"><summary><span>Your loss is NaN at step 12,000. First step?</span></summary><div><p>Load the last save and repeat with the same data. Same step: data or code. Another step or never: a machine. <a href="#ml-debugging">More</a></p></div></details>
+<h2>Retrieval</h2>
+<div class="lvl must">Must know</div>
+<details class="qa"><summary><span>Why hybrid search?</span></summary><div><p>Vectors find meaning, words find codes and names. Each fails where the other works. <a href="#hybrid-search">More</a></p></div></details>
+<details class="qa"><summary><span>How do you join two result lists?</span></summary><div><p>By position and not by points, because the points have different scales. For each list, add 1 / (60 + position).</p></div></details>
+<details class="qa"><summary><span>What does a reranker do, and why not use it for everything?</span></summary><div><p>It reads question and text together, which is exact and slow. So only for the best 50.</p></div></details>
+<details class="qa"><summary><span>How do you choose the size of the pieces?</span></summary><div><p>By structure: headings, tables, a question with its answer. Then test 2 or 3 sizes with real questions.</p></div></details>
+<details class="qa"><summary><span>How do you test search without the language model?</span></summary><div><p>Questions with the known right piece. <button type="button" class="tm" data-n="recall" data-x="Of everything that should be found, the share that is found.">Recall</button> in the first 5, 10, 50. So you see in which step it gets lost.</p></div></details>
+<details class="qa"><summary><span>How do you handle permissions?</span></summary><div><p>Filter inside the search by the user's groups, and ask the source again for the final pieces. Never ask the model to keep a secret. <a href="#access-freshness">More</a></p></div></details>
+<details class="qa"><summary><span>What is a hard negative?</span></summary><div><p>A wrong text that looks right to the present search. It teaches the most when you train an <button type="button" class="tm" data-n="embedding" data-x="A list of numbers that stands for the meaning of a text. Similar meanings have similar numbers.">embedding</button> model. <a href="#embedding-training">More</a></p></div></details>
+<details class="qa"><summary><span>When a knowledge graph?</span></summary><div><p>When questions follow relations over several steps, or need an overview of thousands of texts, and no system has the relations yet. <a href="#advanced-rag">More</a></p></div></details>
+<details class="qa"><summary><span>&quot;How many contracts end in 2027?&quot; with RAG?</span></summary><div><p>Not with search. It shows the best 20 and never all. Put the dates into a table when the contracts are imported.</p></div></details>
+<details class="qa"><summary><span>Long context kills RAG?</span></summary><div><p>No: cost for each question, rights, more data than any window, and weaker results for combining many places. But for one document with many connections, read it completely.</p></div></details>
+<details class="qa"><summary><span>How does a graph index for vectors work?</span></summary><div><p>Each text has links to about 30 near ones. The search starts somewhere and always goes to the nearest neighbor. It is fast and finds about 95 to 99%.</p></div></details>
+<h2>Agents</h2>
+<div class="lvl must">Must know</div>
+<details class="qa"><summary><span>What is an agent?</span></summary><div><p>A model in a loop with tools: it decides, a program acts, the result comes back, until the goal is reached or a limit stops it. <a href="#agent-loop">More</a></p></div></details>
+<details class="qa"><summary><span>When is an agent the wrong choice?</span></summary><div><p>If the steps are always the same. A fixed process is cheaper, faster and can be tested.</p></div></details>
+<details class="qa"><summary><span>Each step is right in 95%. What about 20 steps?</span></summary><div><p>0.95 to the power of 20 = 36%. So use fewer steps, checks between them, and ways to repair.</p></div></details>
+<details class="qa"><summary><span>What is MCP?</span></summary><div><p>A common form to connect tools with assistants. It solves the connection and not the rights, and not bad descriptions.</p></div></details>
+<details class="qa"><summary><span>When several agents?</span></summary><div><p>Independent parts at the same time, separate context for much reading, or separate rights. Not to play roles. <a href="#agent-patterns">More</a></p></div></details>
+<details class="qa"><summary><span>What is prompt injection, and how do you stop it?</span></summary><div><p>Text from outside that gives orders to the model. It cannot be stopped surely. So limit what the agent can do after it has read foreign text: no private data together with a way out. <a href="#agent-safety">More</a></p></div></details>
+<details class="qa"><summary><span>How do you prevent a double payment after a crash?</span></summary><div><p>Write the plan before the call, send an id with it, and the payment system ignores a repeated id. <a href="#agent-state">More</a></p></div></details>
+<details class="qa"><summary><span>How do you test an agent?</span></summary><div><p>By the end state and not by the text: is the right order cancelled, and nothing else changed? Several tries for each task.</p></div></details>
+<details class="qa"><summary><span>The context is full after 60 steps. What now?</span></summary><div><p>Clear old tool results first, then write a summary with decisions and open points, and store large things in files. <a href="#agent-memory">More</a></p></div></details>
+<h2>Serving and systems</h2>
+<div class="lvl must">Must know</div>
+<details class="qa"><summary><span>TTFT and TPOT?</span></summary><div><p>Time to the first token (waiting and reading) and time for each further token (writing). They have different causes and different repairs. <a href="#latency-cost">More</a></p></div></details>
+<details class="qa"><summary><span>What is continuous batching?</span></summary><div><p>Users join and leave the batch after each token, and nobody waits for the longest answer.</p></div></details>
+<details class="qa"><summary><span>How many GPUs for 1,000 requests per second, 2,000 tokens in, 300 out?</span></summary><div><p>On our example model about 660 H100, with 40% of the input from the cache and 70% use. Say each step of the calculation. <a href="#capacity">More</a></p></div></details>
+<details class="qa"><summary><span>How does prompt caching work?</span></summary><div><p>The same <em>beginning</em> gives the same keys and values. So fixed text first, changing text last. One changed letter at the start destroys everything after it. <a href="#prompt-caching">More</a></p></div></details>
+<details class="qa"><summary><span>8 bits or 4 bits?</span></summary><div><p>Less memory and faster writing. 8 bits is nearly free of loss for large models. With 4 bits, test your own task, most of all languages and numbers.</p></div></details>
+<details class="qa"><summary><span>Why is GPU utilization a bad signal?</span></summary><div><p>It only says that something was running. It is near 100% with one user. Look at waiting tokens and free KV memory.</p></div></details>
+<details class="qa"><summary><span>How do you limit customers?</span></summary><div><p>By tokens. Reserve before, correct after, because the length of the answer is unknown. <a href="#limits-tenancy">More</a></p></div></details>
+<details class="qa"><summary><span>A provider is down. What does your app do?</span></summary><div><p>Try once more after a short random time, then a second model that is tested, then an honest message. Never endless tries. <a href="#queues-failures">More</a></p></div></details>
+<h2>Quality and safety</h2>
+<div class="lvl must">Must know</div>
+<details class="qa"><summary><span>How do you know that version B is better?</span></summary><div><p>The same cases for both, compared one by one, enough cases, and each group alone. 83 against 81% on 100 cases means nothing. <a href="#evaluation">More</a></p></div></details>
+<details class="qa"><summary><span>How do you trust a model as a judge?</span></summary><div><p>Test it like a model: 200 answers judged by people. How many bad ones does it find? Watch for order, length and own style.</p></div></details>
+<details class="qa"><summary><span>What is wrong with BLEU and ROUGE?</span></summary><div><p>They count shared words. "Is possible" and "is not possible" look nearly equal. <a href="#benchmarks">More</a></p></div></details>
+<details class="qa"><summary><span>What is contamination?</span></summary><div><p>Test questions were in the training data. Sign: much worse on changed or new questions.</p></div></details>
+<details class="qa"><summary><span>Why does a model hallucinate?</span></summary><div><p>It writes what is likely. For rare facts, the likely text is wrong, and tests reward guessing. <a href="#hallucination">More</a></p></div></details>
+<details class="qa"><summary><span>What do you log for each request?</span></summary><div><p>Prompt version, model version, sources, tool calls, tokens, time, cost, result. Private data shortened. <a href="#observability">More</a></p></div></details>
+<details class="qa"><summary><span>Reward: the model refuses all dangerous questions. Happy?</span></summary><div><p>Only if it still answers the harmless ones that sound dangerous. Always two numbers. <a href="#alignment">More</a></p></div></details>
+<details class="qa"><summary><span>Can you delete a person from a trained model?</span></summary><div><p>Not in a way that can be proven today. So keep personal data out of training.</p></div></details>
+<section class="xtra"><h2>Images</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>How does a language model see a picture?</span></summary><div><p>It is cut into squares, a vision model turns each into a vector, a small translator fits them to the language model. <a href="#vision">More</a></p></div></details>
+<details class="qa"><summary><span>What is CLIP?</span></summary><div><p>Two models, for pictures and texts, trained so that a picture and its caption lie near each other. Search and classify without labels.</p></div></details>
+<details class="qa"><summary><span>Diffusion in 30 seconds?</span></summary><div><p>Learn to remove noise. Then start with pure noise and remove a little, 20 to 50 times. Works in a small packed space and is steered by text. <a href="#diffusion">More</a></p></div></details>
+<details class="qa"><summary><span>Why does batching help less for pictures?</span></summary><div><p>One picture already uses the calculation of the GPU. A language model waits for memory, so many users can share.</p></div></details>
+</section><h2>Staff level: no right answer</h2>
+<div class="lvl must">Must know</div>
+<p>Here the interviewer wants to see how you think. Say your criteria first, then a decision.</p>
+<details class="qa"><summary><span>Should we train our own model?</span></summary><div><p>"What can we do then that a bought model cannot? If the answer is cost or privacy, a small tuned model may be enough. If it is a unique kind of data, continue the training of an open model. From zero, almost never. And who trains it again next year?"</p></div></details>
+<details class="qa"><summary><span>Build or buy the agent platform?</span></summary><div><p>"The loop and connections become standard, I would not own them. Our rights, our tests and our rules are special, I would own these. So: buy the engine, build the gate."</p></div></details>
+<details class="qa"><summary><span>The CEO wants AI in every product by the summer.</span></summary><div><p>"I would look for three places where a mistake is cheap and the work is frequent, and measure hours saved. One success that people use is better than twenty buttons. I bring a list with the expected gain, and the ones that I would not do."</p></div></details>
+<details class="qa"><summary><span>Models get better every six months. What do you still build?</span></summary><div><p>"Things that become <em>more</em> valuable with better models: data access with rights, test sets, tools, feedback from users. Not things that repair today's weakness: complicated prompts, clever routing, own checks for form."</p></div></details>
+<details class="qa"><summary><span>Two senior engineers disagree: agent or fixed process.</span></summary><div><p>"I let them write 30 real cases and what the right result is. Then both build for one week. Often they agree after writing the cases, because they had different cases in mind."</p></div></details>
+<details class="qa"><summary><span>Your project is late, and the quality is at 82% and not at the promised 90%.</span></summary><div><p>"I say it early, with the list of causes and what each costs. I offer a smaller release: the four kinds of questions that already have 94%, and a person for the rest."</p></div></details>
+<h2>When you do not know</h2>
+<div class="lvl must">Must know</div>
+<p>Nobody knows everything, and interviewers go on until you reach your limit. That is their job.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Do not say</th>
+<th>Say</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"I think it is something with attention ..."</td>
+<td>"I do not know this one. From the name, I guess it makes the KV cache smaller. If that is right, the price should be ..."</td>
+</tr>
+<tr>
+<td>(silence)</td>
+<td>"Let me think aloud about what the problem would be"</td>
+</tr>
+<tr>
+<td>"We did not use this at work"</td>
+<td>"I have only read about it. What I would test first is ..."</td>
+</tr>
+</tbody>
+</table>
+<p>An honest "I do not know" with a good guess is better than three wrong sentences with confidence. It also shows the skill that you demand from your own models.</p>

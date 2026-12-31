@@ -365,7 +365,7 @@ all correct: flush to disk, then rename the file in one step
 First start     16 chunks missing, the process dies after 10
 Second start     6 chunks missing. Chunk 12 arrives damaged, is fetched again. Complete.
 ```
-This version is also asked in coding rounds. The full program is on [Coding round practice](#coding-practice).
+This version is also asked in coding rounds. The full program is on [Systems coding practice](#coding-practice).
 
 ### Where can it crash?
 Interviewers like to move the crash. Go through the positions before they do.

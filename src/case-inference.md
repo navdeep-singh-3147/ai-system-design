@@ -173,7 +173,7 @@ loop:
 
 The last line is important. One bad input can make a whole batch of 100 fail. If you split the batch in half again and again, you find the bad input after a few runs. The other 99 users still get their answers. It is cheaper to check inputs *before* the GPU, so use the splitting only as a second line of defence.
 
-If you also have a coding round, practise the full version on [Coding round practice](#coding-practice).
+If you also have a coding round, practise the full version on [Systems coding practice](#coding-practice).
 
 ## The same batcher on many machines {must|6}
 One process is the easy version. The natural next question is: "Now you have many API servers and many GPU workers." Two new problems appear. Where is the batch formed? And how does a result get back to the one server where the user is waiting?

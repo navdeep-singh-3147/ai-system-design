@@ -1,0 +1,229 @@
+<header class="ph"><div class="eb">Concepts: inside the model</div><h1>The transformer, step by step</h1><p class="lead">The most common first question in AI interviews is &quot;explain the transformer&quot;. Here is every part, with small numbers that you can calculate by hand, and the reason why each part exists.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>"Explain how a transformer works" sounds easy. Most answers list words: attention, multi-head, feed-forward, normalization. Then the interviewer asks "why do you divide by the square root of d?" or "what happens if I remove the residual connection?", and the list does not help. This page gives you the reason for each part.</p>
+<p><a href="#llm-basics">How LLMs generate text</a> shows the model from outside. Here we open it.</p>
+<div id="lvUI"></div>
+
+<h2>The whole machine</h2>
+<div class="lvl must">Must know</div>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 746 87" style="width:746px" role="img" aria-label="One block of a transformer. A large model has 30 to 100 of them. Click a box."><defs><marker id="mktransformer1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M91.0 27.5H120.0" marker-end="url(#mktransformer1)"/><path class="ed" d="M212.0 27.5H241.0" marker-end="url(#mktransformer1)"/><path class="ed" d="M351.5 27.5H380.5" marker-end="url(#mktransformer1)"/><path class="ed" d="M472.5 27.5H501.5" marker-end="url(#mktransformer1)"/><path class="ed" d="M560.1 53.0V71.0H166.5V56.0" marker-end="url(#mktransformer1)"/><path class="ed" d="M617.7 27.5H646.7" marker-end="url(#mktransformer1)"/><g class="nd n-bx" data-t="Token ids" data-d="A table gives each id a list of numbers, called a vector. In an 8B model it has 4,096 numbers."><rect x="2.0" y="2.0" width="87.0" height="51" rx="9"/><text class="nt" x="45.5" y="24.0" text-anchor="middle">Token ids</text><text class="ns" x="45.5" y="39.0" text-anchor="middle">numbers</text></g><g class="nd n-t" data-t="Normalize" data-d="Brings the numbers to a similar size, so that training stays stable."><rect x="123.0" y="2.0" width="87.0" height="51" rx="9"/><text class="nt" x="166.5" y="24.0" text-anchor="middle">Normalize</text><text class="ns" x="166.5" y="39.0" text-anchor="middle">same size</text></g><g class="nd n-b" data-t="Attention" data-d="The only place where one token can learn something from another."><rect x="244.0" y="2.0" width="105.5" height="51" rx="9"/><text class="nt" x="296.8" y="24.0" text-anchor="middle">Attention</text><text class="ns" x="296.8" y="39.0" text-anchor="middle">tokens exchange</text></g><g class="nd n-t" data-t="Normalize" data-d="The same again before the next part."><rect x="383.5" y="2.0" width="87.0" height="51" rx="9"/><text class="nt" x="427.0" y="24.0" text-anchor="middle">Normalize</text><text class="ns" x="427.0" y="39.0" text-anchor="middle">same size</text></g><g class="nd n-a" data-t="Feed-forward" data-d="Each token is processed by itself. Most weights, and much of the knowledge, are here."><rect x="504.5" y="2.0" width="111.2" height="51" rx="9"/><text class="nt" x="560.1" y="24.0" text-anchor="middle">Feed-forward</text><text class="ns" x="560.1" y="39.0" text-anchor="middle">each token alone</text></g><g class="nd n-r" data-t="Scores" data-d="After the last block: one score for each entry of the vocabulary."><rect x="649.7" y="2.0" width="94.1" height="51" rx="9"/><text class="nt" x="696.8" y="24.0" text-anchor="middle">Scores</text><text class="ns" x="696.8" y="39.0" text-anchor="middle">one per token</text></g><text class="el" x="363.3" y="74.5" text-anchor="middle">next block</text></svg></div><figcaption>One block of a transformer. A large model has 30 to 100 of them. Click a box.</figcaption></figure>
+<p>The vector of a token goes through all blocks like a <strong>shared notebook</strong>. Each part reads it, calculates something and <em>adds</em> the result. Nothing is overwritten. This is called the <strong><button type="button" class="tm" data-n="residual stream" data-x="The list of numbers that goes through all blocks of a transformer. Each block adds something to it and overwrites nothing.">residual stream</button></strong>, and it is the best picture to keep in your head.</p>
+<h2>Attention, by hand</h2>
+<div class="lvl must">Must know</div>
+<p>Attention answers one question for each token: <em>which earlier tokens matter to me now, and what do I take from them?</em> Take three earlier tokens and the word "it". To keep it small, each vector has four numbers.</p>
+<ol class="walk">
+<li><strong>Three vectors for each token.</strong> The model multiplies the token's vector with three learned tables. The results are the <strong>query</strong> (what am I looking for?), the <strong>key</strong> (what do I offer?) and the <strong>value</strong> (what do I give if I am chosen?).</li>
+<li><strong>Compare.</strong> The query of "it" is multiplied with each key, number by number, and the results are added. A large result means "this fits".</li>
+<li><strong>Divide</strong> by the square root of the vector length. Here √4 = 2.</li>
+<li><strong>Turn into shares</strong> with <button type="button" class="tm" data-n="softmax" data-x="Turns a list of scores into shares that are positive and add up to 100%. Large scores get much more than small ones.">softmax</button>. All shares are positive and add up to 1.</li>
+<li><strong>Mix the values</strong> with these shares.</li>
+</ol>
+<pre data-lang="text" data-file="The numbers"><code>                    trophy     suitcase     because
+query · key           4           2            0
+divided by 2          2           1            0
+shares (softmax)     67%         24%           9%
+values            [10, 0]     [0, 10]       [1, 1]          (only two numbers shown)
+
+result = 0.67 x [10,0] + 0.24 x [0,10] + 0.09 x [1,1] = [6.7, 2.5]        "mostly trophy"</code></pre>
+<p>The formula in papers says the same thing: <em>softmax(Q·Kᵀ / √d)·V</em>. Read it from the inside to the outside: compare, make smaller, turn into shares, mix.</p>
+<h3>Why divide by the square root?</h3>
+<p>Multiply two lists of random numbers and add up the results. The longer the lists, the larger the sum becomes, up or down.</p>
+<pre data-lang="text" data-file="How large the comparison gets, measured with random vectors"><code>Length of the vectors      Typical size of query · key
+   4                              2.0
+  64                              8.0
+ 512                             22.5         it grows with the square root of the length</code></pre>
+<p>Softmax reacts strongly to large numbers. With scores 4, 2, 0 the shares are 87%, 12% and 2%. With 16, 8, 0 the first one gets 99.97%. Then all other tokens get nothing, and almost no learning signal goes back to them. Dividing by √d keeps the scores at a normal size, whatever the length is.</p>
+<h3>Why only look back?</h3>
+<p>When a model writes, the later words do not exist yet. In training they do exist, because the whole text is given. So they must be hidden, or the model would simply copy the next word. The <strong><button type="button" class="tm" data-n="causal mask" data-x="Hides all later tokens in training, so that the model cannot copy the answer.">causal mask</button></strong> sets the score for all later tokens to minus infinity, and softmax makes it 0%.</p>
+<pre data-lang="text" data-file="Who may look at whom? (x = yes)"><code>            The   cat   sat   down
+The          x
+cat          x     x
+sat          x     x     x
+down         x     x     x     x</code></pre>
+<p>This has a great advantage: one text with 1,000 tokens gives 1,000 exercises at once, because every position predicts its next token at the same time.</p>
+<h3>Why several heads?</h3>
+<p>One head can look for one kind of thing. In "The keys that Priya left on the table <strong>are</strong> lost", the word "are" needs the subject ("keys", so plural) <em>and</em> the topic ("lost"). So the vector is cut into parts, and each part does its own attention.</p>
+<pre data-lang="text" data-file="An 8B model: 4,096 numbers, 32 heads"><code>Each head works with 4,096 / 32 = 128 numbers.
+32 heads x 128 = 4,096. So 32 heads cost about the same as one large head, but they can look at 32 different things.</code></pre>
+<div class="live"><h4>The interviewer keeps asking &quot;why&quot;</h4><div class="tn i"><b>Interviewer</b><p>If I train a model without the causal mask, what do I see?</p></div><div class="tn y"><b>You</b><p>The training error falls to almost zero very quickly, because the model copies the next word from the input. Then I let it write, and it produces nonsense, because now there is nothing to copy. An error that falls too fast is the typical sign.</p></div><div class="tn i"><b>Interviewer</b><p>What does it cost to make the text twice as long?</p></div><div class="tn y"><b>You</b><p>Each token looks at all earlier ones. So twice the length means four times the comparisons. The feed-forward part only doubles. For short texts, the feed-forward part is the larger one. At some ten thousand tokens, attention takes over.</p></div><div class="tn i"><b>Interviewer</b><p>Is the attention table an explanation of what the model thinks?</p></div><div class="tn y"><b>You</b><p>Only partly. It shows from where information <em>can</em> flow. But it does not show what was done with it later. Tests have found cases where other attention shares lead to the same answer. So I use it as a hint and not as a proof.</p></div><div class="tn n"><b>What just happened</b><p>Three "why" questions, and each answer names something that you could observe. That is how you show that you have understood it and not only read it.</p></div></div>
+<h2>The feed-forward part</h2>
+<div class="lvl must">Must know</div>
+<p>After the tokens have exchanged information, each one is processed alone:</p>
+<ol class="walk">
+<li>The vector is made <strong>wider</strong>: from 4,096 to 14,336 numbers.</li>
+<li>A simple curve decides which of these numbers stay active. Without this bend, all layers together would be only <em>one</em> large multiplication.</li>
+<li>The vector is made <strong>narrow</strong> again, and the result is added to the notebook.</li>
+</ol>
+<p>You can imagine it as a very large set of "if this pattern, then add that" rules. Researchers could change a fact, such as the city of the Eiffel Tower, by editing one of these parts. So a good short answer is: <em>attention moves information, feed-forward looks things up</em>.</p>
+<pre data-lang="text" data-file="Where the weights of an 8B model are"><code>Attention         42 million for each block
+Feed-forward     176 million for each block         81% of the block
+32 blocks                                           6.98 billion
+Two token tables    2 x 128,256 x 4,096             1.05 billion
+Total                                               8.03 billion</code></pre>
+<h2>Two small things that make deep models possible</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Part</th>
+<th>What it does</th>
+<th>Without it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Residual connection</strong> ("add the result")</td>
+<td>The signal can go directly through 80 blocks, and the learning signal can come back</td>
+<td>The early blocks learn almost nothing. Deep models become <em>worse</em> than flat ones</td>
+</tr>
+<tr>
+<td><strong>Normalization</strong></td>
+<td>Keeps the numbers at a similar size in each block</td>
+<td>The numbers grow or shrink from block to block, and training breaks</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Before or after?</strong> The first transformer normalized <em>after</em> adding. Almost all models today normalize <em>before</em> each part. Then the notebook itself is never changed, the learning signal has a free way, and the training starts more stable. A good short answer: "pre-norm keeps the residual path clean."</p>
+<pre data-lang="text" data-file="Why adding helps: the learning signal after 50 blocks"><code>Without adding    each block multiplies the signal, for example by 0.8       0.8^50 = 0.00001     nothing arrives
+With adding       each block multiplies by (1 + a small number)              stays near 1</code></pre>
+<h2>From the last vector to a word</h2>
+<div class="lvl must">Must know</div>
+<p>After the last block, the vector of the last token is compared with all entries of the vocabulary. Each gets a score, called a <strong>logit</strong>. Softmax makes chances out of them, and <a href="#llm-basics">sampling</a> chooses one.</p>
+<p>Small models often use the same table at the entrance and at the exit. It is called <strong>weight tying</strong> and saves memory: in a 1B model, the table can be a fifth of all weights. Large models usually keep two tables, because there it saves only a few percent.</p>
+<h2>What changed since 2017?</h2>
+<div class="lvl must">Must know</div>
+<p>Interviewers like this question, because it shows if you read about models or only use them.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Part</th>
+<th>2017</th>
+<th>A typical open model today</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Shape</td>
+<td>Encoder and decoder</td>
+<td>Decoder only</td>
+<td>One simple task for all: predict the next token</td>
+</tr>
+<tr>
+<td>Position</td>
+<td>Added to the input</td>
+<td>Rotation inside attention (<button type="button" class="tm" data-n="RoPE" data-x="Rotary position embedding: queries and keys are turned by an angle for each position, so that their comparison depends on the distance.">RoPE</button>)</td>
+<td>Works better for long texts, see <a href="#positions">Positions</a></td>
+</tr>
+<tr>
+<td>Normalization</td>
+<td>LayerNorm, after</td>
+<td>RMSNorm, before</td>
+<td>More stable, a little cheaper</td>
+</tr>
+<tr>
+<td>Bend in the feed-forward</td>
+<td>ReLU</td>
+<td>SwiGLU, with a gate</td>
+<td>Better quality for the same number of weights</td>
+</tr>
+<tr>
+<td>Keys and values</td>
+<td>One set per head</td>
+<td>Shared by groups, or compressed</td>
+<td>Smaller <button type="button" class="tm" data-n="KV cache" data-x="The stored keys and values of all earlier tokens. It saves reading them again at each step, and it grows with the text.">KV cache</button></td>
+</tr>
+<tr>
+<td>Feed-forward</td>
+<td>One for all tokens</td>
+<td>Often many experts</td>
+<td>More knowledge for the same work</td>
+</tr>
+</tbody>
+</table>
+<h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: the mask that was forgotten</h4><p>A team trains a small model to complete addresses. The error in training is 0.02, better than all large models. Everybody is happy. In production, it repeats the last word. A young engineer prints the input of the attention: the mask had the wrong shape and was silently ignored.</p></div>
+<p>They added two tests that every transformer should have. They run in a second:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Test</th>
+<th>How</th>
+<th>What it finds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Look into the future</strong></td>
+<td>Change the last token of the input. The outputs of all <em>earlier</em> positions must stay exactly the same</td>
+<td>A missing or wrong mask</td>
+</tr>
+<tr>
+<td><strong>Learn one example by heart</strong></td>
+<td>Train on the same 5 texts for 300 steps. The error must go to almost 0</td>
+<td>Any broken connection in the model</td>
+</tr>
+<tr>
+<td><strong>First error</strong></td>
+<td>Before training, the error must be near ln(vocabulary). For 128,256 entries that is 11.8</td>
+<td>A wrong start or wrong targets</td>
+</tr>
+</tbody>
+</table>
+<p>You find these tests as working code in <a href="#ml-coding">ML coding from scratch</a>.</p>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pre-norm or post-norm</td>
+<td>Pre-norm</td>
+<td>Stable without tricks</td>
+<td>Very deep models use mixtures of both</td>
+</tr>
+<tr>
+<td>Number of heads</td>
+<td>So that each head has 64 to 128 numbers</td>
+<td>Enough for one relation</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Width of the feed-forward</td>
+<td>About 2.7 to 4 times the vector</td>
+<td>Knowledge needs place</td>
+<td>You use experts</td>
+</tr>
+<tr>
+<td>Own implementation</td>
+<td>For learning and interviews only</td>
+<td>Libraries have fast, tested attention</td>
+<td>Research</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"A transformer is a stack of equal blocks. Each token has a vector, and the blocks add information to it. In attention, a token compares its query with the keys of all earlier tokens, turns the results into shares, and mixes the values. Then the feed-forward part processes each token alone. We divide by the square root of the size so that softmax does not become extreme, we mask the future so that training is honest, and residual connections with normalization make it possible to train 80 blocks."</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Vaswani et al., "Attention Is All You Need", NeurIPS 2017. The authors replaced recurrent networks for translation by attention alone. On two translation tests, the quality was better than the best systems of that time, and training was much faster, because all words are processed at the same time. What it means for you: the speed was as important as the quality. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/1706.03762">Paper</a></li>
+<li>Xiong et al., "On Layer Normalization in the Transformer Architecture", ICML 2020. The authors compared normalization before and after each part. With "after", the learning signal at the start was very large near the output, so training needed a slow start. With "before", it could be left out. What it means for you: this is the reason for pre-norm. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2002.04745">Paper</a></li>
+<li>Shazeer, "GLU Variants Improve Transformer", 2020. The author tested several gated forms of the feed-forward part with the same number of weights, and they were better than the usual one. He wrote openly that he has no explanation for it. What it means for you: not every choice has a deep reason, and you may say so. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2002.05202">Paper</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<details class="qa"><summary><span>&quot;Attention is where the model stores its knowledge.&quot;</span></summary><div><p>Mostly not. It moves information between tokens. Most weights, and many facts, are in the feed-forward parts.</p></div></details>
+<details class="qa"><summary><span>&quot;More heads make the model more expensive.&quot;</span></summary><div><p>The vector is divided between the heads. 32 heads with 128 numbers cost about the same as one head with 4,096.</p></div></details>
+<details class="qa"><summary><span>&quot;The transformer understands the order of the words by itself.&quot;</span></summary><div><p>No. Without position information, "dog bites man" and "man bites dog" give the same mix. See <a href="#positions">Positions</a>.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>In the example, change the score of &quot;suitcase&quot; from 2 to 4. What are the shares?</span></summary><div><p>Now two tokens have the score 4. After dividing by 2: 2, 2, 0. The shares are 47%, 47% and 6%. The model is undecided between trophy and suitcase.</p></div></details>
+<details class="qa"><summary><span>Why can all tokens of a prompt be read at the same time, but an answer only token by token?</span></summary><div><p>In a prompt, all tokens are known. Each looks only at earlier ones, which are there. In an answer, token 5 must be chosen before token 6 can be calculated.</p></div></details>
+<details class="qa"><summary><span>You remove all feed-forward parts. What happens?</span></summary><div><p>The model can still move information, for example copy a name from before. But it has lost most of its weights and its bends, so it knows and calculates much less.</p></div></details></section>

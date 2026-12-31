@@ -9,12 +9,16 @@ Interview-depth system designs for GenAI. All concept pages and all twenty cases
 | Group | Concept pages |
 |---|---|
 | Foundations | How LLMs generate text, GPU and capacity math, Latency and cost |
+| Inside the model | Tokenizers, The transformer step by step, Positions and long context, Model families |
+| How models learn | How a network learns, Pretraining and scaling laws, Fine-tuning and RL, LoRA, RLHF and DPO and GRPO, Reasoning models, Training across many GPUs |
+| Using models | Prompting, Hallucination, Machine learning basics |
 | Serving | KV cache and batching, Prompt caching, Models across many GPUs, Streaming, Smaller and faster models |
-| Retrieval | Embeddings and vector search, Chunking and hybrid search and reranking, Permissions and freshness |
-| Agents | Tools and the agent loop, Context and memory, Saving state and recovery |
-| Quality | Evaluation, Safety and prompt injection, Observability |
-| Systems | Queues and retries and failures, Rate limits and many customers |
-| Training | Fine-tuning and reinforcement learning, Training across many GPUs |
+| Retrieval | Embeddings and vector search, Chunking and hybrid search and reranking, Permissions and freshness, Training embedding models, Advanced RAG |
+| Agents | Tools and the agent loop, Context and memory, Saving state and recovery, Agent patterns |
+| Quality | Evaluation, Safety and prompt injection, Observability, Benchmarks and metrics |
+| Systems | Queues and retries and failures, Rate limits and many customers, Releasing and operating |
+| Images | Vision-language models, Image generation |
+| Safety and research | Alignment and red teaming, Looking inside a model |
 
 | Cases | |
 |---|---|
@@ -39,7 +43,7 @@ Interview-depth system designs for GenAI. All concept pages and all twenty cases
 | 19 | Research agent with citations |
 | 20 | Text-to-SQL |
 
-There is also a method for the 45 minutes, a ten-week and a ten-day study plan, coding round practice and a list of technical terms.
+For the other rounds: a question bank by level, ML coding from scratch, debugging a training run, and a page on projects, behaviour and roles. There is also a method for the 45 minutes, a study plan, systems coding practice and a list of technical terms.
 
 Every case has a live interview with weak and strong answers, a clickable architecture, a request followed step by step, deep dives, a flawed design to review, a decision log and follow-up questions.
 
@@ -66,7 +70,7 @@ Then open http://localhost:8000.
 Edit the file in `src/`, then rebuild:
 
 ```bash
-pip install markdown
+pip install markdown numpy torch   # torch only for the programs on the ML coding page
 python3 tools/build.py    # src/*.md -> pages/*.html
 python3 tools/shell.py    # template + navigation -> index.html
 ```

@@ -1,6 +1,6 @@
 group: Start here
 title: Introduction
-lead: Twenty GenAI system designs asked at AI labs and big tech companies, each worked through at interview depth, with the concepts behind them explained separately and only once.
+lead: Twenty GenAI system designs at interview depth, the concepts behind them, how models work inside and how they learn, and practice for all other rounds of an AI interview.
 ---
 ## What this site prepares you for
 A GenAI design interview gives you one open question and about 45 minutes. "Design an API that serves a large language model" is a complete prompt. The interviewer watches four things:
@@ -9,6 +9,18 @@ A GenAI design interview gives you one open question and about 45 minutes. "Desi
 2. **Can you put numbers on it?** Tokens per second, GPUs, gigabytes and seconds, not "it should scale".
 3. **Do you choose?** Name the options, pick one, and say what you gave up.
 4. **Do you know how it breaks?** GPUs die, users disconnect and one customer sends half the traffic.
+
+## Which round do you prepare for?
+| Round | Start with |
+|---|---|
+| **System design** | [How to answer in 45 minutes](#answer-method), then the cases |
+| **Fast questions about LLMs** | [Question bank by level](#questions), then the pages "Inside the model" and "How models learn" |
+| **Machine learning basics** | [Machine learning basics](#ml-basics), [How a network learns](#how-learn) |
+| **ML coding** | [ML coding from scratch](#ml-coding), [Debugging a training run](#ml-debugging) |
+| **Systems coding** | [Systems coding practice](#coding-practice) |
+| **Your project, behaviour, values, a paper** | [Projects, behaviour and roles](#projects) |
+
+Not sure which role fits these rounds? The first table on [Projects, behaviour and roles](#projects) connects roles, rounds and pages.
 
 ## Concepts and cases
 @flow How the two kinds of page work together. Click a box.
@@ -87,4 +99,4 @@ The order follows how often each design appears in public interview reports. Ran
 | 20 | [Text-to-SQL](#case-text2sql) | A wrong number without an error |
 
 ## About the numbers
-Hardware figures come from vendor datasheets. Figures marked *assumed* are reasonable planning values, not measurements, and you should say so in an interview too. Simulation results in the cases come from programs that were run. You can read those programs under [Coding round practice](#coding-practice).
+Hardware figures come from vendor datasheets. Figures marked *assumed* are reasonable planning values, not measurements, and you should say so in an interview too. Simulation results in the cases come from programs that were run. You can read those programs under [Systems coding practice](#coding-practice).

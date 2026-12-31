@@ -1,4 +1,4 @@
-group: Concepts: training
+group: Concepts: how models learn
 title: Training across many GPUs
 lead: How 16,000 GPUs work on one model at the same time, why they wait for each other, and what happens when one of them breaks every three hours.
 ---

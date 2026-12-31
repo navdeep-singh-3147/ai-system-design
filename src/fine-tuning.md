@@ -1,4 +1,4 @@
-group: Concepts: training
+group: Concepts: how models learn
 title: Fine-tuning and reinforcement learning
 lead: When you should train a model yourself, how it learns from examples, from comparisons and from tasks that can be checked, and what it costs.
 ---

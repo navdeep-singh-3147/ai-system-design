@@ -1,0 +1,203 @@
+<header class="ph"><div class="eb">Concepts: inside the model</div><h1>Positions and long context</h1><p class="lead">How a model knows which word came first, why a model that was trained with 8,000 tokens fails at 9,000, and what &quot;1 million tokens&quot; really means.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>Attention compares tokens like a bag of words. Mix the words of a sentence, and the comparison gives the same results. But the order carries the meaning: "Refund Priya, not Arun" is not "Refund Arun, not Priya". So the model must get the position from somewhere. How this is done decides how long a text can be.</p>
+<div id="lvUI"></div>
+
+<h2>Four ways to say "I am number 5"</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Way</th>
+<th>How it works</th>
+<th>Problem</th>
+<th>Used in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A learned table</td>
+<td>Position 5 has its own vector, which is added to the token</td>
+<td>Position 1,025 does not exist, if the table has 1,024 rows</td>
+<td>GPT-2, BERT</td>
+</tr>
+<tr>
+<td>Fixed waves</td>
+<td>A pattern of sine waves is added to the token</td>
+<td>Weak for long texts</td>
+<td>The first transformer</td>
+</tr>
+<tr>
+<td>Distance as a penalty (ALiBi)</td>
+<td>The further away a token is, the more is subtracted from its score</td>
+<td>Far tokens are almost ignored</td>
+<td>Some models</td>
+</tr>
+<tr>
+<td><strong>Rotation (<button type="button" class="tm" data-n="RoPE" data-x="Rotary position embedding: queries and keys are turned by an angle for each position, so that their comparison depends on the distance.">RoPE</button>)</strong></td>
+<td>The query and the key are turned by an angle that depends on the position</td>
+<td>Needs care when texts get longer</td>
+<td>Most open models today</td>
+</tr>
+</tbody>
+</table>
+<h2>Rotation, with a clock</h2>
+<div class="lvl must">Must know</div>
+<p>RoPE sounds difficult and is not. Imagine the hand of a clock. Each position turns the hand by the same angle, for example 10 degrees.</p>
+<pre data-lang="text" data-file="A token at position 3 looks at a token at position 1"><code>Position 1     hand at 10°
+Position 3     hand at 30°            difference 20°
+
+The same two tokens later in the text, at 101 and 103
+Position 101   hand at 1,010° = 290°
+Position 103   hand at 1,030° = 310°  difference 20°       the same!</code></pre>
+<p>Attention compares two vectors, and the result depends on the <em>angle between them</em>. So it depends only on the <strong>distance</strong> of the two tokens and not on the absolute position. "The word two places before me" looks the same everywhere in the text. That is exactly what language needs.</p>
+<p><strong>Why many clocks?</strong> One hand is not enough. After 36 positions of 10 degrees, it is back at the start, and position 1 looks like position 37. So the vector is cut into pairs, and each pair is a clock with its own speed.</p>
+<pre data-lang="text" data-file="A head with 128 numbers = 64 clocks"><code>Clock          One full turn after       Useful for
+first                 6 tokens           the next word, grammar
+number 17            63 tokens           the sentence
+number 33           628 tokens           the page
+last             54,000 tokens           the chapter</code></pre>
+<p>It is the same idea as seconds, minutes and hours.</p>
+<div class="live"><h4>The interviewer asks about RoPE</h4><div class="tn i"><b>Interviewer</b><p>Why do you rotate the query and the key, but not the value?</p></div><div class="tn y"><b>You</b><p>The position should decide <em>where</em> the token looks. This is the comparison of query and key. The value is <em>what</em> it takes. If I rotated the value, the content of the word "refund" would change with its place in the text.</p></div><div class="tn i"><b>Interviewer</b><p>What is better than a learned table?</p></div><div class="tn y"><b>You</b><p>Two things. It has no last row, so I can at least try longer texts. And it knows distances. With a table, the model must learn separately that 5 and 7 are as far apart as 505 and 507.</p></div><div class="tn i"><b>Interviewer</b><p>So RoPE works for any length?</p></div><div class="tn y"><b>You</b><p>No, and this is the trap. The slow clocks have only made a small part of their turn in training. If I trained with 8,000 tokens, the model has never seen the angles for 20,000. It gets angles that mean nothing, and the text becomes nonsense.</p></div><div class="tn n"><b>What just happened</b><p>The last answer corrects a common half-truth: "RoPE generalizes to longer texts". It does, but only with help.</p></div></div>
+<h2>Making the window longer</h2>
+<div class="lvl must">Must know</div>
+<p>You have a model for 8,000 tokens, and you need 32,000. Training a new one is not possible.</p>
+<ol class="walk">
+<li><strong>Slow the clocks down.</strong> If all hands turn four times slower, position 32,000 has the angle that 8,000 had before. All angles are known again. This is <strong>position interpolation</strong>.</li>
+<li><strong>But then the fast clocks are too slow.</strong> Neighbors are hard to tell apart now: "not" before or after a word matters. So change mostly the slow clocks and leave the fast ones. This is the idea of <strong>YaRN</strong>, used by many open models.</li>
+<li><strong>Train a little with long texts.</strong> Some hundred to some thousand steps are enough, because the model already knows the language.</li>
+<li><strong>Test with long texts.</strong> See below. "It gives no error" is not a test.</li>
+</ol>
+<pre data-lang="text" data-file="What each step brings (typical picture, invented numbers)"><code>                                       8,000 tokens      32,000 tokens
+Original model                              91%                12%     nonsense
+Only slowed down                            87%                61%     short texts are a little worse
+Slow clocks changed more, + training        91%                84%</code></pre>
+<h2>"1 million tokens" on the box</h2>
+<div class="lvl must">Must know</div>
+<p>A long window has three different limits. Always ask which one is meant.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Limit</th>
+<th>Question</th>
+<th>Who solves it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Memory</strong></td>
+<td>Does the <button type="button" class="tm" data-n="KV cache" data-x="The stored keys and values of all earlier tokens. It saves reading them again at each step, and it grows with the text.">KV cache</button> fit?</td>
+<td>Smaller KV cache, more GPUs. See <a href="#architectures">Model families</a></td>
+</tr>
+<tr>
+<td><strong>Angles</strong></td>
+<td>Does the model know such positions?</td>
+<td>RoPE with changes, and training</td>
+</tr>
+<tr>
+<td><strong>Use</strong></td>
+<td>Does it <em>find and combine</em> what is there?</td>
+<td>Only training with long tasks, and tests</td>
+</tr>
+</tbody>
+</table>
+<p>The third one is the honest limit. A model can accept 1 million tokens and still use only a part of them well.</p>
+<pre data-lang="text" data-file="Three tests with the same 100,000 tokens, from easy to hard"><code>Find       "What is the secret number?"  It stands in one sentence.             almost all models: near 100%
+Many       "List all 12 deadlines in this contract."                            some are missing
+Combine    "Which of the 12 deadlines would change if clause 4 is removed?"     much worse</code></pre>
+<p>The first test is called <strong>needle in a haystack</strong>. It is in every advertisement, because it is the easiest one. Ask for the other two.</p>
+<div class="live"><h4>The interviewer pushes on long context</h4><div class="tn i"><b>Interviewer</b><p>The new model takes 1 million tokens. So we can close the retrieval team?</p></div><div class="tn y"><b>You</b><p>Let me calculate one question. 1 million tokens at $0.50 per million is 50 cents. With search, I send 5,000 tokens: a quarter of a cent. That is 200 times cheaper. A cache helps for the same documents, but not if each user has others.</p></div><div class="tn i"><b>Interviewer</b><p>Money is not a problem.</p></div><div class="tn y"><b>You</b><p>Then there are three more reasons. Our documents have 24 billion tokens, so I must choose anyway. Permissions: I cannot put everything into one prompt if people may see different things. And quality: for questions that need several places, I would test it before I believe it.</p></div><div class="tn i"><b>Interviewer</b><p>When would you use the long window?</p></div><div class="tn y"><b>You</b><p>When the whole document is needed: compare two contracts, find contradictions, work in a code project. There, search would cut away exactly the connections that matter. So I would use both: search finds the documents, and the long window reads them completely.</p></div><div class="tn n"><b>What just happened</b><p>Cost, amount, rights, quality, and then a clear case <em>for</em> it. The candidate was not defending a side.</p></div></div>
+<section class="xtra"><h2>Why the first token gets so much attention</h2>
+<div class="lvl extra">Extra depth</div>
+<p>If you look inside a model, you see something strange. Many heads give 50% or more of their attention to the very first token, even if it is only a start mark. This is called an <strong>attention sink</strong>.</p>
+<p>The reason: the shares must add up to 100%. If a head finds nothing useful, it must put its attention somewhere. The first token is always visible, so it becomes the place for "nothing".</p>
+<p>This matters in practice. A chat becomes too long, and somebody removes the oldest tokens from the KV cache. The model breaks at once. If you keep the first few tokens and remove the ones after them, it continues normally. The same finding is used in many engines.</p>
+</section><h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: the setting that nobody read</h4><p>A team runs an open model with a "128K" window. For short chats it is perfect. With contracts over 30,000 tokens, it repeats sentences. The settings file of the model has a block with the name <code>rope_scaling</code>. Their engine was old, did not know this block, and ignored it with one line in the log.</p></div>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nonsense after a certain length, always the same one</td>
+<td>The angle settings are not used</td>
+<td>Compare the settings of engine and model. Test at 90% of the window</td>
+</tr>
+<tr>
+<td>Good with short, slightly worse than before</td>
+<td>The window was made longer without training</td>
+<td>Use the original for short texts</td>
+</tr>
+<tr>
+<td>Facts from the middle are missing</td>
+<td>It accepts the length but does not use it</td>
+<td>Put important text first and last, or send less</td>
+</tr>
+<tr>
+<td>The first word is very late</td>
+<td>Reading grows with the square of the length</td>
+<td><a href="#prompt-caching">Cache</a>, or send less</td>
+</tr>
+</tbody>
+</table>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Window of an open model</td>
+<td>The one it was trained for</td>
+<td>Longer needs training and tests</td>
+<td>You can train</td>
+</tr>
+<tr>
+<td>Long window or search</td>
+<td>Search to choose, window to read</td>
+<td>Cost, rights, quality</td>
+<td>Everything fits and is asked many times</td>
+</tr>
+<tr>
+<td>Test for long texts</td>
+<td>Several facts that must be combined</td>
+<td>Finding one needle is too easy</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Shortening a chat</td>
+<td>Keep the start, summarize the middle</td>
+<td>The start holds rules, and the attention sink</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"Attention alone does not know the order, so we add positions. Most models use rotary embeddings: the query and key are rotated by an angle that depends on the position, so their comparison depends only on the distance. For longer texts than in training, the angles are unknown, so we slow the rotation down and train a little more. But a long window has three limits: memory, positions, and if the model really uses the text. I test the third one with questions that combine several places."</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Su et al., "RoFormer: Enhanced Transformer with Rotary Position <button type="button" class="tm" data-n="embedding" data-x="A list of numbers that stands for the meaning of a text. Similar meanings have similar numbers.">Embedding</button>", 2021. The authors turned queries and keys by an angle for each position and compared it with other methods in several language tasks. It was as good or better. What it means for you: this is the method in most open models. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2104.09864">Paper</a></li>
+<li>Peng et al., "YaRN", ICLR 2024. The authors made the window of Llama models up to 128,000 tokens long. They changed fast and slow rotations differently and needed only a short extra training. What it means for you: look for <code>yarn</code> in the settings of a model, and check that your engine supports it. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2309.00071">Paper</a></li>
+<li>Hsieh et al., "RULER: What's the Real Context Size of Your Long-Context Language Models?", 2024. The authors gave 17 models tasks of increasing length, not only finding one fact but also collecting, counting and following names. Almost all were perfect at finding one needle, and most became clearly worse in the other tasks, long before the promised length. What it means for you: test your own task at your own length. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2404.06654">Paper</a></li>
+<li>Xiao et al., "Efficient Streaming Language Models with Attention Sinks", ICLR 2024. The authors found that models put much attention on the first tokens. If these stayed in the cache, models could write very long texts with a small window. If not, they failed. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2309.17453">Paper</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<details class="qa"><summary><span>&quot;It passed the needle test at 1 million tokens, so it understands long documents.&quot;</span></summary><div><p>It can find one sentence. Combining ten places is another task, and usually much worse.</p></div></details>
+<details class="qa"><summary><span>&quot;RoPE adds the position to the token.&quot;</span></summary><div><p>It adds nothing. It <em>turns</em> queries and keys inside each attention layer. The notebook of the token stays clean.</p></div></details>
+<details class="qa"><summary><span>&quot;The model got a longer window, and nothing else changed.&quot;</span></summary><div><p>Often the short texts become a little worse. Compare both.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>With 10 degrees per position, which positions look the same as position 4 for this one clock?</span></summary><div><p>40, 76, 112 and so on, always 36 later. Only the slower clocks can tell them apart.</p></div></details>
+<details class="qa"><summary><span>Your engine supports a 128,000 window, but you allow only 32,000. Name three good reasons.</span></summary><div><p>Memory for each user, time to the first word, and your own test shows that the answers get worse after 32,000.</p></div></details></section>

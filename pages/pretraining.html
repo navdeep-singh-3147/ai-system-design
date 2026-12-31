@@ -1,0 +1,168 @@
+<header class="ph"><div class="eb">Concepts: how models learn</div><h1>Pretraining, data and scaling laws</h1><p class="lead">How a model gets its knowledge, why the data matters more than the design, and how to predict the quality of a training that costs millions before you start it.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>You get 1,000 GPUs for one month. How large should the model be? How many tokens? Which texts? You have one try. This question is asked at every company that trains models, and the answer is a calculation.</p>
+<p>The machines are on <a href="#training-scale">Training across many GPUs</a>. This page is about size, data and prediction.</p>
+<div id="lvUI"></div>
+
+<h2>What pretraining teaches</h2>
+<div class="lvl must">Must know</div>
+<p>There is only one task: predict the next token, in trillions of places. It sounds too simple. But look what is needed to be good at it:</p>
+<pre data-lang="text" data-file="To predict the last word well, the model must have learned ..."><code>"The capital of France is ___"                                    a fact
+"She opened the box and saw that ___ was empty"                   grammar, and who is meant
+"17 + 25 = ___"                                                   to calculate
+"def is_even(n): return n % 2 == ___"                             to program
+"The detective looked at all of us. The murderer is ___"          to understand the whole story</code></pre>
+<p>After pretraining, you have a <strong>base model</strong>. It continues text. If you ask it "What is the capital of France?", it may write "What is the capital of Spain?", because on the internet, questions often come in lists. To make an assistant of it is the next step, see <a href="#fine-tuning">Fine-tuning</a>.</p>
+<h2>The three numbers that belong together</h2>
+<div class="lvl must">Must know</div>
+<p>The quality depends on three things: size of the model, number of tokens, and calculation. They are connected:</p>
+<blockquote>
+<p><strong>calculation = 6 × weights × tokens</strong></p>
+</blockquote>
+<p>Why 6? Each weight does about 2 operations for each token when the model reads (multiply and add), and learning costs twice as much again: 2 + 4 = 6.</p>
+<pre data-lang="text" data-file="What can we do with 1,000 GPUs for 30 days?"><code>1,000 x 30 x 24                                    = 720,000 GPU-hours
+One H100 does 989 trillion operations per second on paper, about 40% in practice
+720,000 x 3,600 s x 989e12 x 0.4                   = 1.0e24 operations</code></pre>
+<p>Now you can spend this on a large model with few tokens, or a small one with many. What is best?</p>
+<h2>Scaling laws</h2>
+<div class="lvl must">Must know</div>
+<p>If you train many models of different sizes, you find a surprisingly regular picture: each time you use ten times more calculation, the loss falls by about the same share. It is a straight line on a logarithmic paper. So you can train ten small models, draw the line and predict the large one.</p>
+<p><strong>The Chinchilla result (2022):</strong> for a fixed amount of calculation, the loss is lowest with about <strong>20 tokens for each weight</strong>. Earlier models were too large and had read too little.</p>
+<pre data-lang="text" data-file="Our 1.0e24 operations, divided in the best way"><code>6 x N x (20 x N) = 1.0e24        N x N = 8.3e21        N = 91 billion weights, 1.8 trillion tokens</code></pre>
+<p><strong>But this is not what companies do.</strong> The rule finds the best model for the <em>training</em> money. A model is trained once and used for years. A smaller model that has read more costs more to train, and much less for each answer.</p>
+<pre data-lang="text" data-file="Same quality, two ways (estimated)"><code>                              Weights     Tokens for each weight     Training      Each answer
+Best for training               91B              20                   $1.8M           1.0
+Best for many users             30B             250                   about 1.3 x     0.33</code></pre>
+<p>Llama 3.1 8B read about 15 trillion tokens. That is almost 1,900 for each weight, and nearly 100 times more than the rule says.</p>
+<div class="live"><h4>The interviewer pushes on size</h4><div class="tn i"><b>Interviewer</b><p>So how large is your model?</p></div><div class="tn y"><b>You</b><p>First I ask: how many people will use it? If it is a research test, I take the 90 billion. If a million people use it each day, the answers cost more than the training after some weeks. Then I take about 30 billion and train it longer. I would also ask if there is enough <em>good</em> text. 30 billion times 250 are 7.5 trillion tokens.</p></div><div class="tn i"><b>Interviewer</b><p>How do you know that your model will be good before you spend the money?</p></div><div class="tn y"><b>You</b><p>I train five small models, from 100 million to 3 billion weights, with exactly the same data and settings. I draw the line and predict the loss of the large one. In the first two days of the large run, I compare. If it is above the line, something is wrong, and I stop.</p></div><div class="tn i"><b>Interviewer</b><p>The loss is as predicted. But the users are not happy.</p></div><div class="tn y"><b>You</b><p>The line predicts the <em>loss</em>, not if the model can follow an instruction or solve a task. Those can come late or suddenly. So I also test some tasks at each size.</p></div><div class="tn n"><b>What just happened</b><p>Size from the use, a prediction before the money, and the limits of the prediction. This is the reasoning of somebody who has responsibility for a budget.</p></div></div>
+<h3>Do abilities appear suddenly?</h3>
+<p>You may hear: "At 10 billion weights it could not add, at 100 billion it suddenly could." Such jumps are called <strong>emergent abilities</strong>. Part of the jump comes from how we measure. If only a completely right result counts, 5 digits with 80% each give 33%, and with 95% each 77%. The skill grew slowly, and the score jumped. So look at a finer measure before you speak of magic.</p>
+<h2>The data</h2>
+<div class="lvl must">Must know</div>
+<p>Everybody has nearly the same design and the same formulas. The data is the difference.</p>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 857 55" style="width:857px" role="img" aria-label="From the internet to training text. The shares are typical examples. Click a box."><defs><marker id="mkpretraining1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M91.0 27.5H120.0" marker-end="url(#mkpretraining1)"/><path class="ed" d="M213.4 27.5H242.4" marker-end="url(#mkpretraining1)"/><path class="ed" d="M364.3 27.5H393.3" marker-end="url(#mkpretraining1)"/><path class="ed" d="M509.5 27.5H538.5" marker-end="url(#mkpretraining1)"/><path class="ed" d="M694.6 27.5H723.6" marker-end="url(#mkpretraining1)"/><g class="nd n-bx" data-t="Web pages" data-d="Billions of pages, plus code, books with a license, papers."><rect x="2.0" y="2.0" width="87.0" height="51" rx="9"/><text class="nt" x="45.5" y="24.0" text-anchor="middle">Web pages</text><text class="ns" x="45.5" y="39.0" text-anchor="middle">100%</text></g><g class="nd n-b" data-t="Text only" data-d="Keep the article, throw away navigation, advertising and cookie notes."><rect x="123.0" y="2.0" width="88.4" height="51" rx="9"/><text class="nt" x="167.2" y="24.0" text-anchor="middle">Text only</text><text class="ns" x="167.2" y="39.0" text-anchor="middle">remove menus</text></g><g class="nd n-r" data-t="Remove copies" data-d="The same text on 1,000 pages would be learned by heart." data-w="Each copy wastes calculation and makes the model repeat texts." data-o="Keep everything." data-x="The same licence text ten million times."><rect x="245.4" y="2.0" width="116.9" height="51" rx="9"/><text class="nt" x="303.9" y="24.0" text-anchor="middle">Remove copies</text><text class="ns" x="303.9" y="39.0" text-anchor="middle">exact and similar</text></g><g class="nd n-a" data-t="Quality" data-d="A small model gives each page points. Only the best part stays." data-w="A few good tokens teach more than many bad ones." data-o="Only simple rules." data-x="It also removes dialects and unusual topics."><rect x="396.3" y="2.0" width="111.2" height="51" rx="9"/><text class="nt" x="451.9" y="24.0" text-anchor="middle">Quality</text><text class="ns" x="451.9" y="39.0" text-anchor="middle">small classifier</text></g><g class="nd n-r" data-t="Clean" data-d="Remove personal data, and remove the questions of the tests that will be used later."><rect x="541.5" y="2.0" width="151.1" height="51" rx="9"/><text class="nt" x="617.0" y="24.0" text-anchor="middle">Clean</text><text class="ns" x="617.0" y="39.0" text-anchor="middle">private, harmful, tests</text></g><g class="nd n-t" data-t="Mix" data-d="How much of each kind. This is tested with small models. About 10 to 15% of the start is left."><rect x="726.6" y="2.0" width="128.3" height="51" rx="9"/><text class="nt" x="790.8" y="24.0" text-anchor="middle">Mix</text><text class="ns" x="790.8" y="39.0" text-anchor="middle">web, code, math ...</text></g></svg></div><figcaption>From the internet to training text. The shares are typical examples. Click a box.</figcaption></figure>
+<table class="stack">
+<thead>
+<tr>
+<th>Question</th>
+<th>Good answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Why remove copies?</td>
+<td>Repeated texts are learned word by word, so private data can come out again. And calculation is wasted</td>
+</tr>
+<tr>
+<td>How do you choose the mix?</td>
+<td>Train small models with different mixes and compare. Code helps with logic, also outside of code</td>
+</tr>
+<tr>
+<td>May a text be used twice?</td>
+<td>A few times is fine. After about four rounds, it brings less and less</td>
+</tr>
+<tr>
+<td>Is there enough text?</td>
+<td>Good text is limited. So people use better filters, other languages, images, and generated text</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Generated text (synthetic data).</strong> A strong model writes textbooks, exercises and explanations for a smaller one. This works well if three things are true: there is a <em>check</em> (does the program run, is the result right?), there is <em>variety</em> (many topics, many styles), and real text stays in the mix. If models learn again and again only from their own unchecked texts, rare things disappear first, and then the quality. This is called <strong>model collapse</strong>.</p>
+<div class="live"><h4>The interviewer pushes on data</h4><div class="tn i"><b>Interviewer</b><p>Your quality filter is a model. Who decides what is "quality"?</p></div><div class="tn y"><b>You</b><p>That is the important question. If I train the filter with encyclopedia pages as "good", it prefers formal English. Forum posts of a nurse with practical tips get low points. So I look at samples of what is <em>removed</em>, for each language and topic, and I set the limits for each group. And in the end, only the test with a small model counts: does the mix make it better?</p></div><div class="tn i"><b>Interviewer</b><p>How do you find out if your test questions are in the training data?</p></div><div class="tn y"><b>You</b><p>I search for longer word groups, for example 13 words in a row, of all test questions in the training texts, and remove these pages. It does not find translated or rewritten questions. So I also use a test that was written after the data was collected.</p></div><div class="tn n"><b>What just happened</b><p>"Look at what is removed" is a habit of people who have really built such a pipeline.</p></div></div>
+<h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: the model that loved cookies</h4><p>A team trains a 3B model. The loss is excellent, better than predicted. But the model ends many answers with "We use cookies to improve your experience." The step that removes menus had failed for one large site, and 2% of all pages had this line. It is so easy to predict that it <em>improved</em> the average loss.</p></div>
+<p>They learned to read 200 random texts from the final data before each training. It takes one hour. Since then they also compare the loss for each source and not only the average.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Loss below the prediction</td>
+<td>Copies, or text that is too easy</td>
+<td>Look at the loss per source</td>
+</tr>
+<tr>
+<td>Loss above the prediction</td>
+<td>Damaged data, wrong learning rate</td>
+<td>Compare with the small models</td>
+</tr>
+<tr>
+<td>Great in public tests, weak with users</td>
+<td>Test questions in the data</td>
+<td>New tests, search for word groups</td>
+</tr>
+<tr>
+<td>Writes private phone numbers</td>
+<td>Copies, no cleaning</td>
+<td>Remove copies, filter personal data</td>
+</tr>
+</tbody>
+</table>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Size</td>
+<td>By use: smaller and trained longer</td>
+<td>Each answer costs money, for years</td>
+<td>Research only</td>
+</tr>
+<tr>
+<td>Tokens for each weight</td>
+<td>20 is the lowest cost for training, 100 to 2,000 in practice</td>
+<td>See above</td>
+<td>Good text runs out</td>
+</tr>
+<tr>
+<td>Before the large run</td>
+<td>Five small ones, one line</td>
+<td>One try costs millions</td>
+<td>Never leave it out</td>
+</tr>
+<tr>
+<td>Generated text</td>
+<td>Checked, varied, mixed with real text</td>
+<td>Else the quality falls</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Train from zero at all?</td>
+<td>Almost never. Continue with an open model</td>
+<td>It costs millions</td>
+<td>Another language or kind of data</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"Pretraining is next-token prediction on trillions of tokens. The calculation is six times weights times tokens. For a fixed budget, about 20 tokens for each weight gives the lowest loss, but if many people will use the model, I take a smaller one and train it much longer, because each answer is cheaper. I train small models first and predict the large one from the line. And most of the quality comes from the data: remove copies, filter, choose the mix with small tests, and remove the test questions."</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Hoffmann et al., "Training Compute-Optimal Large Language Models" (Chinchilla), 2022. The authors trained more than 400 models and found that size and tokens should grow together. Their 70B model with 1.4 trillion tokens was better than a 280B model that had used the same calculation. What it means for you: quote the 20 tokens for each weight, and say when you do not follow it. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2203.15556">Paper</a></li>
+<li>Kaplan et al., "Scaling Laws for Neural Language Models", 2020. The first large study that showed the regular lines over many sizes. Its advice on size was corrected later by Chinchilla. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2001.08361">Paper</a></li>
+<li>Penedo et al., "The FineWeb Datasets", 2024. The authors built an open data set with 15 trillion tokens and tested each filter by training small models. A filter for educational pages helped clearly on knowledge tests. What it means for you: the best open description of a data pipeline. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2406.17557">Paper</a></li>
+<li>Schaeffer et al., "Are Emergent Abilities of Large Language Models a Mirage?", NeurIPS 2023. Many sudden jumps disappeared when the authors used a smoother measure. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2304.15004">Paper</a></li>
+<li>Shumailov et al., "AI models collapse when trained on recursively generated data", Nature 2024. Models that learned only from the texts of earlier models became worse in each round. <a target="_blank" rel="noopener" href="https://www.nature.com/articles/s41586-024-07566-y">Paper</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<details class="qa"><summary><span>&quot;Chinchilla says the best model has 20 tokens for each weight.&quot;</span></summary><div><p>It is the best for a fixed <em>training</em> budget. For a product with many users, much more training on a smaller model is cheaper.</p></div></details>
+<details class="qa"><summary><span>&quot;More data is always better.&quot;</span></summary><div><p>More good data. A filter that throws away 80% can make the model better with the same calculation.</p></div></details>
+<details class="qa"><summary><span>&quot;Our model has a lower loss than theirs, so it is better.&quot;</span></summary><div><p>Only if both use the same test text and the same unit. Another tokenizer or easier text changes the number.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>You have 100 GPUs for 10 days. Which size does the 20-token rule give?</span></summary><div><p>100 x 240 h = 24,000 GPU-hours x 3,600 x 989e12 x 0.4 = 3.4e22 operations. N x N = 3.4e22 / 120 = 2.8e20, so N is about 17 billion, with 340 billion tokens.</p></div></details>
+<details class="qa"><summary><span>A startup wants a model for Indian law. Pretrain from zero?</span></summary><div><p>No. Take an open model, continue the pretraining with the law texts (some billion tokens), then fine-tune. And use search for the exact text of the laws, because they change.</p></div></details></section>

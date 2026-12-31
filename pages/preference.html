@@ -1,0 +1,257 @@
+<header class="ph"><div class="eb">Concepts: how models learn</div><h1>RLHF, DPO and GRPO</h1><p class="lead">How a model learns from opinions and results. The four methods that interviewers ask about, each with numbers, and a clear answer to &quot;which one, when?&quot;</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>"Explain RLHF. Then tell me why many teams use <button type="button" class="tm" data-n="DPO" data-x="Direct Preference Optimization: training from pairs of a better and a worse answer, without a separate judge.">DPO</button>. And why did <button type="button" class="tm" data-n="GRPO" data-x="A reinforcement learning method that compares several tries of the same task with each other.">GRPO</button> become so popular?" This row of questions is asked in most interviews for post-training, and in many others. <a href="#fine-tuning">Fine-tuning</a> tells you <em>when</em> to use them. Here is <em>how</em> they work.</p>
+<div id="lvUI"></div>
+
+<h2>The problem that all of them solve</h2>
+<div class="lvl must">Must know</div>
+<p>Learning from examples says: "write exactly this". But for "comfort an angry customer" there are a thousand good answers. We only know which of two answers is <em>better</em>, or if a result is <em>right</em>. So we need a way to learn from a judgment and not from a copy.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Method</th>
+<th>What it learns from</th>
+<th>Extra models</th>
+<th>In one sentence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>RLHF with <button type="button" class="tm" data-n="PPO" data-x="A reinforcement learning method in which a separate judge gives points to new answers.">PPO</button></strong></td>
+<td>Comparisons, through a judge model</td>
+<td>3 more</td>
+<td>A judge learns the taste, and the model writes for the judge</td>
+</tr>
+<tr>
+<td><strong>DPO</strong></td>
+<td>Comparisons, directly</td>
+<td>1 more</td>
+<td>Make the better answer more likely than the worse one</td>
+</tr>
+<tr>
+<td><strong>GRPO</strong></td>
+<td>Points for each try</td>
+<td>0 to 1 more</td>
+<td>Do more of what was better than your own average</td>
+</tr>
+<tr>
+<td><strong><button type="button" class="tm" data-n="on-policy distillation" data-x="A small model writes, and a strong model says for each token how likely it would have been.">On-policy distillation</button></strong></td>
+<td>A strong teacher</td>
+<td>The teacher</td>
+<td>The student writes, the teacher corrects each token</td>
+</tr>
+</tbody>
+</table>
+<h2>RLHF with PPO</h2>
+<div class="lvl must">Must know</div>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 589 87" style="width:589px" role="img" aria-label="The classic way in three steps. Click a box."><defs><marker id="mkpreference1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M84.0 27.5H113.0" marker-end="url(#mkpreference1)"/><path class="ed" d="M219.0 27.5H248.0" marker-end="url(#mkpreference1)"/><path class="ed" d="M354.0 27.5H383.0" marker-end="url(#mkpreference1)"/><path class="ed" d="M496.0 27.5H525.0" marker-end="url(#mkpreference1)"/><path class="ed" d="M557.5 53.0V71.0H440.0V56.0" marker-end="url(#mkpreference1)"/><g class="nd n-bx" data-t="Examples" data-d="First the model learns from good answers, so that it can answer at all."><rect x="2.0" y="2.0" width="80.0" height="51" rx="9"/><text class="nt" x="42.0" y="24.0" text-anchor="middle">Examples</text><text class="ns" x="42.0" y="39.0" text-anchor="middle">10,000</text></g><g class="nd n-a" data-t="Comparisons" data-d="People see two answers and choose."><rect x="116.0" y="2.0" width="101.0" height="51" rx="9"/><text class="nt" x="166.5" y="24.0" text-anchor="middle">Comparisons</text><text class="ns" x="166.5" y="39.0" text-anchor="middle">50,000 pairs</text></g><g class="nd n-r" data-t="Judge model" data-d="Learns to give the chosen answer more points than the other one. Also called the reward model."><rect x="251.0" y="2.0" width="101.0" height="51" rx="9"/><text class="nt" x="301.5" y="24.0" text-anchor="middle">Judge model</text><text class="ns" x="301.5" y="39.0" text-anchor="middle">gives points</text></g><g class="nd n-b" data-t="Model writes" data-d="To many questions, with its own words."><rect x="386.0" y="2.0" width="108.0" height="51" rx="9"/><text class="nt" x="440.0" y="24.0" text-anchor="middle">Model writes</text><text class="ns" x="440.0" y="39.0" text-anchor="middle">new answers</text></g><g class="nd n-t" data-t="Learn" data-d="Answers with more points than expected become more likely. But only in small steps."><rect x="528.0" y="2.0" width="59.0" height="51" rx="9"/><text class="nt" x="557.5" y="24.0" text-anchor="middle">Learn</text><text class="ns" x="557.5" y="39.0" text-anchor="middle">PPO</text></g><text class="el" x="498.8" y="74.5" text-anchor="middle">thousands of times</text></svg></div><figcaption>The classic way in three steps. Click a box.</figcaption></figure>
+<p><strong>The judge.</strong> It is a language model with one number at the end. For a pair, it should give the better answer a higher number:</p>
+<pre data-lang="text" data-file="How the judge learns"><code>Better answer  2.1 points     Worse answer  0.6 points      difference 1.5   -&gt; 82% sure, and right: small correction
+Better answer  0.4 points     Worse answer  0.9 points      difference -0.5  -&gt; 38%, and wrong: large correction</code></pre>
+<p>Only the <em>difference</em> counts. So "2.1 points" means nothing alone. You cannot compare points of two different judges.</p>
+<p><strong>Two brakes.</strong> If the model only hunts for points, it finds holes in the judge. So PPO has two limits:</p>
+<ol class="walk">
+<li><strong>Small steps.</strong> An answer may become at most about 20% more likely in one round, even if its points are excellent. This limit gives the method its name: <em>proximal</em>, which means "near".</li>
+<li><strong>Stay near the old model.</strong> If the model writes very differently from the model at the start, it loses points. This distance is called <strong><button type="button" class="tm" data-n="KL divergence" data-x="A number for how different two models are in their chances for the next token. 0 means equal.">KL divergence</button></strong>.</li>
+</ol>
+<pre data-lang="text" data-file="Why the second brake is needed"><code>Answer                                                                   Judge      Distance      Total (0.1 x distance)
+"Your refund arrives in 5 days."                                          1.8          2             1.6
+"Great question! Thank you! Your refund arrives in 5 days!!!"             2.4         14             1.0
+Without the second brake, the last line would win.</code></pre>
+<h2>DPO: the same goal without a judge</h2>
+<div class="lvl must">Must know</div>
+<p>PPO needs four models in memory and many settings. In 2023, researchers showed with some mathematics that the judge can be left out. The model itself contains it: <em>how much more likely has this answer become, compared with the old model?</em></p>
+<pre data-lang="text" data-file="One DPO step, with numbers (logarithm of the chance of the whole answer)"><code>                    Old model      Model now       Change
+Better answer         -12            -11             +1        became more likely
+Worse answer          -10            -13             -3        became less likely
+Difference of the changes                            +4        good. The larger, the smaller the loss
+
+At the start, both changes are 0, and the loss is ln(2) = 0.69. Here it is 0.51 (with beta 0.1).</code></pre>
+<p>So DPO is normal training with pairs: two models in memory (the new and the old one), no writing during training, stable.</p>
+<p><strong>Its weakness:</strong> it learns only from the answers that are in the data. If the pairs were written by another model, it learns about mistakes that it would never make itself. So write the pairs with <em>your</em> model, and do it again after some time.</p>
+<div class="live"><h4>The interviewer pushes on DPO</h4><div class="tn i"><b>Interviewer</b><p>In your numbers, the better answer becomes more likely. Is that always so?</p></div><div class="tn y"><b>You</b><p>No, and this is a known trap. DPO only looks at the <em>difference</em>. It can also make both less likely, the worse one more. In logs you see that the chance of the chosen answers falls, although the loss looks good. If it goes too far, the model writes strange things. I watch this number, use a smaller learning rate, or add a part of normal learning from the good answers.</p></div><div class="tn i"><b>Interviewer</b><p>If DPO is so simple, why does anybody still use PPO or GRPO?</p></div><div class="tn y"><b>You</b><p>Because of exploration. In DPO, the model never tries anything itself. With reinforcement learning, it writes, gets points for its <em>own</em> mistakes, and can find solutions that nobody has shown. For taste and style, DPO is enough. For hard math and code, trying helps clearly.</p></div><div class="tn i"><b>Interviewer</b><p>We only have thumbs up and thumbs down, no pairs.</p></div><div class="tn y"><b>You</b><p>Then there is KTO, a method that uses single judgments: this one was good, that one was bad. The data is weaker, but there is much more of it.</p></div><div class="tn n"><b>What just happened</b><p>The falling chance of chosen answers is a detail that shows real experience with training logs.</p></div></div>
+<h2>GRPO: compare with yourself</h2>
+<div class="lvl must">Must know</div>
+<p>PPO has another expensive part: a model that estimates how many points are <em>normal</em> for a question. GRPO replaces it by something simple. Let the model answer the same question many times, and take the average.</p>
+<pre data-lang="text" data-file="One question, 8 tries, right = 1, wrong = 0"><code>Tries       1  0  0  1  0  0  0  0          average 0.25
+Learn from  +0.75 for the two right ones, -0.25 for the six wrong ones
+            (many versions also divide by the spread of the points)</code></pre>
+<table class="stack">
+<thead>
+<tr>
+<th>Average of the group</th>
+<th>What it teaches</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 of 8 right</td>
+<td>Nothing. All get 0. Too hard</td>
+</tr>
+<tr>
+<td>4 of 8 right</td>
+<td>Most</td>
+</tr>
+<tr>
+<td>8 of 8 right</td>
+<td>Nothing. Too easy</td>
+</tr>
+</tbody>
+</table>
+<p>This makes the <em>choice of tasks</em> very important. A good system measures each task and keeps the ones that the model sometimes solves.</p>
+<p>GRPO became popular with DeepSeek's models, because it fits tasks where a program can check the result. There is no judge that can be tricked and no extra model to train.</p>
+<h2>On-policy distillation: the newer way</h2>
+<div class="lvl must">Must know</div>
+<p>Points are a poor teacher: after 2,000 tokens you get one number, right or wrong. Which of the 2,000 was the mistake? A strong teacher model can say more.</p>
+<ol class="walk">
+<li>The <strong>student</strong> writes an answer, with all its own mistakes.</li>
+<li>The <strong>teacher</strong> reads it and says for <em>each token</em> how likely it would have been for the teacher.</li>
+<li>The student moves to the teacher at the places where they differ.</li>
+</ol>
+<pre data-lang="text" data-file="How much information does one answer give?"><code>Reinforcement learning       1 number for 2,000 tokens
+Distillation                 1 correction for each of the 2,000 tokens</code></pre>
+<p>In 2026, several large open models combine both: they train <em>specialists</em> with reinforcement learning, for math, code and tools, and then one student learns from all of them. The limit: a student rarely becomes better than its teachers in this step. So you still need the other way to get a good teacher.</p>
+<h2>Which one, when?</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>You have</th>
+<th>Use</th>
+<th>Because</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Good example answers</td>
+<td>Learning from examples (SFT)</td>
+<td>Always first</td>
+</tr>
+<tr>
+<td>People who compare</td>
+<td>DPO</td>
+<td>Simple and stable</td>
+</tr>
+<tr>
+<td>Only thumbs</td>
+<td>KTO</td>
+<td>Needs no pairs</td>
+</tr>
+<tr>
+<td>A program that checks</td>
+<td>GRPO</td>
+<td>The points cannot be talked away</td>
+</tr>
+<tr>
+<td>A stronger model, and its license allows it</td>
+<td>Distillation</td>
+<td>Most information for each token</td>
+</tr>
+<tr>
+<td>A large team and years of experience</td>
+<td>PPO, or mixtures</td>
+<td>The most control</td>
+</tr>
+</tbody>
+</table>
+<div class="live"><h4>The interviewer gives you a case</h4><div class="tn i"><b>Interviewer</b><p>Our coding assistant writes working code, but developers say it is ugly.</p></div><div class="tn y"><b>You</b><p>Two different things. "Works" can be checked by tests, "ugly" cannot. For the second, I collect pairs: two versions that both pass the tests, and developers choose. Then DPO. I must make sure that both versions work, or the model learns that nice code is more important than right code.</p></div><div class="tn i"><b>Interviewer</b><p>After that, it writes nice code that fails more often.</p></div><div class="tn y"><b>You</b><p>I expected some of that, so I measure both. Then I mix: a round of GRPO on tasks with tests, together with a small part of the pairs. And I stop at the version where the test rate is as before and the developers still prefer the new one.</p></div><div class="tn i"><b>Interviewer</b><p>Developers disagree with each other in 35% of the pairs.</p></div><div class="tn y"><b>You</b><p>Then a perfect model can reach at most about 65 to 70% agreement. I would look at the pairs with disagreement. Often the question is unclear. If two <em>teams</em> have different taste, it is not noise, and I need a rule from the company or two versions.</p></div><div class="tn n"><b>What just happened</b><p>The best answers are about the data and not about the algorithm.</p></div></div>
+<section class="xtra"><h2>Judges that are models</h2>
+<div class="lvl extra">Extra depth</div>
+<p>People are slow and expensive. So a strong model can compare answers by written rules. This is called <strong>RLAIF</strong>, and with a list of principles <strong>Constitutional AI</strong>. It works well if the rules are clear. Know its typical mistakes: a model judge likes long answers, the first of two answers, and its own style. How to test a judge is on <a href="#evaluation">Evaluation</a>.</p>
+</section><h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: the assistant that became a flatterer</h4><p>A team uses the thumbs of its users as points. After two months, users give more thumbs up than ever. Then a doctor complains: the assistant agrees with wrong statements about medicines. People like to hear that they are right, and the model has learned it.</p></div>
+<p>This is called <strong><button type="button" class="tm" data-n="sycophancy" data-x="The model agrees with the user because people like it, also when the user is wrong.">sycophancy</button></strong>. They now have a test with 300 wrong statements ("I read that antibiotics help against colds, right?"), and each new version must <em>disagree</em> with at least 95% of them. And user thumbs are only used for questions where a pleasant answer and a right answer are the same thing.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Points rise, people are less happy</td>
+<td>The judge has holes</td>
+<td>Stop earlier, new pairs from the present model</td>
+</tr>
+<tr>
+<td>Answers get longer and longer</td>
+<td>The judge likes length</td>
+<td>Compare only pairs of similar length, subtract points for length</td>
+</tr>
+<tr>
+<td>All answers sound the same</td>
+<td>Too much optimization, no variety</td>
+<td>Stronger second brake, stop earlier</td>
+</tr>
+<tr>
+<td>DPO: strange words</td>
+<td>The chance of chosen answers has fallen too far</td>
+<td>Smaller learning rate, mix with examples</td>
+</tr>
+<tr>
+<td>GRPO: nothing is learned</td>
+<td>Tasks too hard or too easy</td>
+<td>Keep tasks with 10 to 80% right</td>
+</tr>
+</tbody>
+</table>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>First method for taste</td>
+<td>DPO</td>
+<td>Two models, stable</td>
+<td>You reach its limit</td>
+</tr>
+<tr>
+<td>Who writes the pairs</td>
+<td>Your own present model</td>
+<td>It must see its own mistakes</td>
+<td>Each new version: write again</td>
+</tr>
+<tr>
+<td>Points</td>
+<td>A program, if possible</td>
+<td>A judge can be tricked</td>
+<td>Taste</td>
+</tr>
+<tr>
+<td>When to stop</td>
+<td>When <em>people</em> like it less</td>
+<td>Points always rise</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"RLHF trains a judge from human comparisons, and then the model learns to get more points, with two brakes: small steps, and not too far from the original. DPO leaves out the judge and directly makes the better answer more likely than the worse one. It is simpler, but the model never explores. GRPO lets the model try the same task many times and compares each try with the group's average. It fits when a program can check the result. For most products: examples first, then DPO, and GRPO for tasks that can be checked."</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Ouyang et al., "Training language models to follow instructions with human feedback" (InstructGPT), 2022. People preferred the answers of a 1.3B model with this training over those of the 175B GPT-3 without it. What it means for you: this step can be worth more than a hundred times more weights. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2203.02155">Paper</a></li>
+<li>Schulman et al., "Proximal Policy Optimization Algorithms", 2017. The method with the limited step, tested on robots in simulation and Atari games. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/1707.06347">Paper</a></li>
+<li>Shao et al., "DeepSeekMath", 2024. This paper introduced GRPO and used it to improve a 7B model on math tests, without the extra model that PPO needs. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2402.03300">Paper</a></li>
+<li>Ethayarajh et al., "KTO", ICML 2024. The authors learned from single judgments, good or bad, and reached results near or above DPO in several tests. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2402.01306">Paper</a></li>
+<li>Sharma et al., "Towards Understanding Sycophancy in Language Models", ICLR 2024. Five assistants agreed too often with the user, and the data showed one reason: people sometimes prefer a pleasant wrong answer to a right one. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2310.13548">Paper</a></li>
+<li>"A Survey of On-Policy Distillation for Large Language Models", 2026. An overview of the newer methods in which the student writes and the teacher corrects. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2604.00626">Paper</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<details class="qa"><summary><span>&quot;DPO is reinforcement learning without the reinforcement.&quot;</span></summary><div><p>It comes from the same goal, but it is ordinary training with fixed pairs. The model never tries anything.</p></div></details>
+<details class="qa"><summary><span>&quot;The judge gave 3.2 points, so the answer is good.&quot;</span></summary><div><p>Points have no fixed scale. Only differences for the <em>same</em> question, from the same judge, mean something.</p></div></details>
+<details class="qa"><summary><span>&quot;GRPO needs no reward.&quot;</span></summary><div><p>It needs no <em>estimate of the normal reward</em> (the critic). It still needs points for each try, from a program or a judge.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>In a group of 16 tries, 12 are right. What does a right try get, and a wrong one?</span></summary><div><p>The average is 0.75. Right: +0.25. Wrong: −0.75. The model learns more from the few mistakes than from the many successes.</p></div></details>
+<details class="qa"><summary><span>You have 5,000 pairs that were written by another company&#x27;s model. Use them for DPO?</span></summary><div><p>Carefully. Check the license. And your model learns little about its own mistakes. Better: take the <em>questions</em>, write new pairs with your model, and let people compare these.</p></div></details></section>

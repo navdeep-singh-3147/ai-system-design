@@ -1,6 +1,6 @@
 group: Start here
 title: Study plan
-lead: Ten weeks for all concept pages and all twenty cases, about one hour a day. If you have less time, look at the short plan at the end. Each day ends with something you do, not something you read.
+lead: Ten weeks for the design round, then three weeks for models, training and the other rounds, about one hour a day. If you have less time, look at the short plan at the end. Each day ends with something you do, not something you read.
 ---
 ## How to read a page
 @steps
@@ -44,7 +44,7 @@ lead: Ten weeks for all concept pages and all twenty cases, about one hour a day
 |---|---|---|
 | 22 | [Case 6](#case-weights), live interview, then up to "Architecture" | Work out the 40 seconds, and the 83 minutes |
 | 23 | Case 6, the rest | Its design review |
-| 24 | [Coding round practice](#coding-practice), only if you have a coding round | Write the batcher in 35 minutes |
+| 24 | [Systems coding practice](#coding-practice), only if you have a coding round | Write the batcher in 35 minutes |
 | 25 | Extra depth in your weakest case | The follow-up questions of that case |
 | 26 | - | Case 4 in 45 minutes |
 | 27 | - | Case 6 in 45 minutes |
@@ -101,6 +101,30 @@ One case each day. Do the live interview first, with the blue answers covered. T
 | 66 | [Case 17, post-training](#case-posttraining) | Explain why the order is examples, comparisons, tasks |
 | 67 | [Case 18, large-scale training](#case-training) | Calculate the best time between saves for a failure every hour |
 | 68 to 70 | Nothing new | One full round each day, on a case that somebody else chooses |
+
+## Weeks 11 to 13: models from inside, and the other rounds
+Do this part *first* if you apply for a research or ML role. For an applied role, the days with a star are enough.
+
+| Day | Read | Then do this |
+|---|---|---|
+| 71 | [Tokenizers](#tokens) | Do six rounds of BPE with a pencil |
+| 72 * | [The transformer](#transformer) | Calculate the attention example with other scores |
+| 73 | [Positions and long context](#positions) | Explain rotation with a clock, in one minute |
+| 74 * | [Model families](#architectures) | Read the config of a new open model and calculate its KV cache |
+| 75 | [How a network learns](#how-learn) | Follow one weight for three steps |
+| 76 | [Pretraining and scaling laws](#pretraining) | Size a model for 500 GPUs and 20 days |
+| 77 | [LoRA](#lora), [RLHF, DPO and GRPO](#preference) | Say for three tasks which method you would use, and why |
+| 78 * | [Reasoning models](#reasoning) | When does a vote help, and when does it harm? |
+| 79 * | [Prompting](#prompting), [Hallucination](#hallucination) | Sort 20 real mistakes of a prompt by cause |
+| 80 | [Training embedding models](#embedding-training) | Find five hard negatives in your own search |
+| 81 * | [Advanced RAG](#advanced-rag), [Agent patterns](#agent-patterns) | Say "no" to a graph and to five agents, with reasons |
+| 82 * | [Benchmarks](#benchmarks), [Releasing and operating](#llmops) | Take a public table apart with the four questions |
+| 83 | [Vision-language models](#vision), [Image generation](#diffusion) | Calculate tokens and GPUs for one product |
+| 84 | [Alignment](#alignment), [Looking inside a model](#interpretability) | Explain "there" and "used" |
+| 85 * | [Machine learning basics](#ml-basics) | The ten short answers, aloud |
+| 86 to 88 | [ML coding](#ml-coding), [Debugging](#ml-debugging) | Two programs a day with a timer |
+| 89 * | [Projects, behaviour and roles](#projects) | Write your project with the seven steps |
+| 90 * | [Question bank](#questions) | All questions, 30 seconds each. Mark the weak ones |
 
 ## Which cases first?
 If you have an interview soon, start with the cases for your kind of company.

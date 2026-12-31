@@ -1,0 +1,298 @@
+<header class="ph"><div class="eb">Concepts: inside the model</div><h1>Model families</h1><p class="lead">Encoder or decoder, dense or experts, attention or Mamba. What the names mean, what each design buys, and how to read the settings of a new model in two minutes.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>Every week a new model appears: "a 420B <button type="button" class="tm" data-n="mixture of experts" data-x="A model with many specialist parts, of which only a few are used for each token. All must still be in memory.">mixture of experts</button> with 24B active, hybrid linear attention and latent KV". An interviewer may ask: "What does this mean for our servers?" You cannot know every model. But there are only a few building blocks, and each one saves something and costs something.</p>
+<div id="lvUI"></div>
+
+<h2>Encoder, decoder, or both?</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Family</th>
+<th>Who may look at whom</th>
+<th>Trained by</th>
+<th>Good for</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Encoder</strong></td>
+<td>Every token sees all others, before and after</td>
+<td>Filling gaps: "The [?] sat on the mat"</td>
+<td>Understanding: classify, search, compare</td>
+<td>BERT, <button type="button" class="tm" data-n="embedding" data-x="A list of numbers that stands for the meaning of a text. Similar meanings have similar numbers.">embedding</button> models, rerankers</td>
+</tr>
+<tr>
+<td><strong>Decoder</strong></td>
+<td>Only earlier tokens</td>
+<td>Predicting the next token</td>
+<td>Writing, and with prompts almost everything</td>
+<td>GPT, Llama, Claude, Qwen</td>
+</tr>
+<tr>
+<td><strong>Both</strong></td>
+<td>The encoder reads all, the decoder writes and looks into it</td>
+<td>Repairing damaged text</td>
+<td>Translation, speech to text</td>
+<td>T5, Whisper</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Why did decoders win?</strong> One simple task fits all text on the internet, every position is an exercise, and a new task needs only a new prompt. An encoder needs a new training for each task.</p>
+<p><strong>When is an encoder still the better answer?</strong> When you must <em>classify</em> a lot. This is a good way to show practical sense:</p>
+<pre data-lang="text" data-file="Sort 50 million messages a day into 12 topics"><code>Small decoder, 8B       200 tokens in, 5 out       some GPUs, all day
+Encoder, 300 million    one pass, no writing       one GPU, a part of the day, and a real probability for each topic</code></pre>
+<div class="live"><h4>The interviewer asks a &quot;why not&quot; question</h4><div class="tn i"><b>Interviewer</b><p>Why not use BERT to write text?</p></div><div class="tn y"><b>You</b><p>It learned to use the words on <em>both</em> sides. When it writes, the right side does not exist yet. You can force it, but it was never trained for it.</p></div><div class="tn i"><b>Interviewer</b><p>And why not use GPT for embeddings?</p></div><div class="tn y"><b>You</b><p>You can, and many good embedding models today are decoders with extra training. The problem is that the first words of a sentence have not seen the last ones. So one takes the vector of the <em>last</em> token, which has seen everything, and trains it with pairs of similar texts. See <a href="#embedding-training">Training embedding models</a>.</p></div><div class="tn n"><b>What just happened</b><p>Both answers come from one fact: who may look at whom.</p></div></div>
+<h2>Making the KV cache smaller</h2>
+<div class="lvl must">Must know</div>
+<p>The <a href="#kv-batching">KV cache</a> limits how many users fit on a GPU and how long a text can be. So most changes in the last years are about it.</p>
+<pre data-lang="text" data-file="KV cache for one token of a 70B model, 16-bit numbers"><code>Every head has its own keys and values (64 sets)        2.6 MB
+Groups of heads share them (8 sets), GQA                0.33 MB        8 times smaller. This is Llama 3.1 70B
+All heads share one set, MQA                            0.04 MB        64 times smaller, some quality is lost
+Latent (MLA), DeepSeek-V3, other model with 671B        0.07 MB        only a short summary is stored</code></pre>
+<table class="stack">
+<thead>
+<tr>
+<th>Method</th>
+<th>Idea</th>
+<th>You pay with</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>GQA</strong> (grouped-query)</td>
+<td>Several heads use the same notes</td>
+<td>A little quality</td>
+</tr>
+<tr>
+<td><strong>MLA</strong> (latent)</td>
+<td>Store a short form of the notes, and unfold it when needed</td>
+<td>More calculation, more complicated</td>
+</tr>
+<tr>
+<td><strong>Sliding window</strong></td>
+<td>Look only at the last 4,000 tokens in most layers</td>
+<td>Far text is only seen through some other layers</td>
+</tr>
+<tr>
+<td><strong>Sparse attention</strong></td>
+<td>A small, fast part chooses the 2,000 most important earlier tokens, and only these are read</td>
+<td>The choice can miss something</td>
+</tr>
+</tbody>
+</table>
+<p>In a list of 110 open models from December 2026, about two thirds used GQA, mostly the smaller ones. Among the largest ones, with 500B and more weights, two thirds used MLA.</p>
+<h2>Dense, or a mixture of experts?</h2>
+<div class="lvl must">Must know</div>
+<p>In a <strong>dense</strong> model, every token uses all weights. In a <strong>mixture of experts (MoE)</strong>, each block has many feed-forward parts, and a small router chooses a few for each token.</p>
+<pre data-lang="text" data-file="DeepSeek-V3 as an example"><code>All weights           671 billion          this must fit into memory
+Used for each token    37 billion          this decides the speed
+Experts               256 in each block, 8 are chosen, and 1 is always used</code></pre>
+<table class="stack">
+<thead>
+<tr>
+<th></th>
+<th>Dense 70B</th>
+<th>MoE with 671B, 37B active</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Memory for the weights, 8 bits</td>
+<td>70 GB</td>
+<td>671 GB</td>
+</tr>
+<tr>
+<td>Calculation for each token</td>
+<td>70B</td>
+<td>37B</td>
+</tr>
+<tr>
+<td>Knowledge</td>
+<td>Less</td>
+<td>More</td>
+</tr>
+<tr>
+<td>With few users</td>
+<td>Fine</td>
+<td>Wasteful: a whole server for one person</td>
+</tr>
+<tr>
+<td>Fine-tuning</td>
+<td>Simple</td>
+<td>Difficult, the router can lose its balance</td>
+</tr>
+</tbody>
+</table>
+<p>So the rule: <strong>MoE saves calculation and costs memory.</strong> For a service with thousands of users it is excellent. For a laptop with one user, it is good only if the memory is large. How it is divided over GPUs is on <a href="#multi-gpu">Models across many GPUs</a>.</p>
+<div class="live"><h4>The interviewer pushes on experts</h4><div class="tn i"><b>Interviewer</b><p>Are the experts specialists, one for law, one for medicine?</p></div><div class="tn y"><b>You</b><p>That is what the name suggests, but it is mostly not true. If you look inside, experts often specialize in kinds of tokens: numbers, punctuation, parts of code. Nobody assigned topics. The router learned what was useful.</p></div><div class="tn i"><b>Interviewer</b><p>What stops the router from always sending everything to the same expert?</p></div><div class="tn y"><b>You</b><p>At the start, one expert is a little better by chance, gets more tokens, learns more and becomes even better. So training needs a balance. Either a penalty if the shares are uneven, or, as in DeepSeek-V3, a small correction that makes overloaded experts less attractive. Without this, you pay for 256 experts and use ten.</p></div><div class="tn i"><b>Interviewer</b><p>I run it with one user. Why is it slow?</p></div><div class="tn y"><b>You</b><p>The time goes into reading weights from memory. With many users, each expert that is read serves many tokens. With one user, I read 8 experts in each block for a single token.</p></div><div class="tn n"><b>What just happened</b><p>The first answer removes a myth. This is a question where a wrong but pretty answer is very common.</p></div></div>
+<h2>Without attention: Mamba and hybrids</h2>
+<div class="lvl must">Must know</div>
+<p>Attention keeps notes about <em>every</em> earlier token. A <strong>state space model</strong>, such as Mamba, keeps one notebook of fixed size and updates it with each token.</p>
+<table class="stack">
+<thead>
+<tr>
+<th></th>
+<th>Attention</th>
+<th>State space model (Mamba)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Memory per user</td>
+<td>Grows with each token</td>
+<td>Always the same</td>
+</tr>
+<tr>
+<td>Time for token 100,000</td>
+<td>More than for token 100</td>
+<td>The same</td>
+</tr>
+<tr>
+<td>Exact words from far back</td>
+<td>Very good, all notes are there</td>
+<td>Weak, the notebook had to forget something</td>
+</tr>
+<tr>
+<td>Example for the weakness</td>
+<td>-</td>
+<td>"What was the order number in the third message?"</td>
+</tr>
+</tbody>
+</table>
+<p>So researchers combine both. In a <strong>hybrid</strong>, most blocks are the cheap kind, and every fourth or tenth block is normal attention, for the exact words. <strong>Linear attention</strong> follows the same idea with another formula: a fixed-size summary of the past. In 2026, many open models are hybrids, some of them very large. So the question "is attention dead?" has the answer: no, but it is used more rarely.</p>
+<pre data-lang="text" data-file="KV memory for one user with 100,000 tokens (a 70B-like model, 80 blocks)"><code>Attention in all 80 blocks            33 GB
+Attention in 20 blocks, 60 linear      8 GB + a small fixed amount</code></pre>
+<section class="xtra"><h2>Models that write differently</h2>
+<div class="lvl extra">Extra depth</div>
+<p><strong>Diffusion language models</strong> do not write from left to right. They begin with an answer full of gaps and fill the gaps in several rounds, many at the same time. This can be faster, because one round writes many tokens. The quality for long and exact texts is still being developed. Know the idea, and say that it is not standard.</p>
+<p><strong>Several tokens at once.</strong> Some models have a small extra part that guesses the next two or three tokens (multi-token prediction). In training, this gives more signal. In production, the guesses are used for <a href="#smaller-faster">speculative decoding</a>.</p>
+</section><h2>Read a new model in two minutes</h2>
+<div class="lvl must">Must know</div>
+<p>Every open model has a settings file. These eight lines tell you almost everything for a design:</p>
+<pre data-lang="json" data-file="config.json of Llama 3.1 8B (shortened, comments added in the table below)"><code>{
+  "hidden_size": 4096,
+  "num_hidden_layers": 32,
+  "num_attention_heads": 32,
+  "num_key_value_heads": 8,
+  "intermediate_size": 14336,
+  "vocab_size": 128256,
+  "max_position_embeddings": 131072,
+  "rope_scaling": {"rope_type": "llama3", "factor": 8.0}
+}</code></pre>
+<table class="stack">
+<thead>
+<tr>
+<th>Line</th>
+<th>What you read from it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>hidden_size, layers</td>
+<td>The size of the model</td>
+</tr>
+<tr>
+<td>32 heads, 8 key-value heads</td>
+<td>GQA, <button type="button" class="tm" data-n="KV cache" data-x="The stored keys and values of all earlier tokens. It saves reading them again at each step, and it grows with the text.">KV cache</button> 4 times smaller</td>
+</tr>
+<tr>
+<td>intermediate_size</td>
+<td>3.5 times the hidden size: a normal dense model. MoE models have lines with "experts"</td>
+</tr>
+<tr>
+<td>rope_scaling, factor 8</td>
+<td>The window was made much longer than in the original training (8,192 tokens). Test long texts</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="text" data-file="KV cache from the same lines"><code>2 x layers x key-value heads x (hidden_size / heads) x bytes
+2 x 32 x 8 x 128 x 2 = 131,072 bytes = 0.13 MB for each token
+100 users with 4,000 tokens = 52 GB</code></pre>
+<h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: the cheap model that needed a second server</h4><p>A team replaces a dense 70B model by an MoE with "only 24B active". They expect a third of the cost. But the weights are 420 GB and do not fit on their server with 8 GPUs of 48 GB. They rent larger machines, and with 15 users the cost for each answer doubles.</p></div>
+<p>They had looked at the active weights, which decide speed, and forgot the total, which decides memory. After they moved all six internal products to the same MoE model, it had 400 users at the same time, and <em>then</em> it was cheaper.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MoE is slow with few users</td>
+<td>Each expert is read for one token</td>
+<td>Put more products on it, or use a small dense model</td>
+</tr>
+<tr>
+<td>A hybrid forgets exact names</td>
+<td>Too few attention blocks</td>
+<td>Test exact quotes, repeat important data at the end</td>
+</tr>
+<tr>
+<td>The engine does not start</td>
+<td>A new kind of block</td>
+<td>Check support <em>before</em> you choose the model</td>
+</tr>
+</tbody>
+</table>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Classify millions of texts</td>
+<td>An encoder</td>
+<td>One pass, a real probability</td>
+<td>The classes change every week</td>
+</tr>
+<tr>
+<td>Many users, high quality</td>
+<td>MoE</td>
+<td>More knowledge for the same work</td>
+<td>Under about 50 users at once</td>
+</tr>
+<tr>
+<td>One customer server, few users</td>
+<td>Dense, small</td>
+<td>Less memory</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Very long texts</td>
+<td>Hybrid or MLA</td>
+<td>Small KV memory</td>
+<td>Exact quotes from far back are needed</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"Almost all chat models are decoders: each token sees only earlier ones. The differences are in three places. The KV cache: groups of heads share keys and values, or a short latent form is stored. The feed-forward part: dense, or many experts, where the total weights decide memory and the active ones decide speed. And the attention itself: hybrids replace most of it by blocks with a fixed-size memory, which helps for long texts but is weaker for exact words from far back."</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Devlin et al., "BERT", NAACL 2019. The authors trained an encoder by hiding words and then adapted it to eleven language tasks, with the best results of that time. What it means for you: for classification and search, this family is still used every day. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/1810.04805">Paper</a></li>
+<li>DeepSeek-AI, "DeepSeek-V3 Technical Report", 2024. It describes a model with 671B weights of which 37B are active, <button type="button" class="tm" data-n="latent attention" data-x="The model stores a short summary and calculates the keys and values from it when they are needed.">latent attention</button>, and a way to balance experts without a penalty. What it means for you: the best single document to understand a modern large model. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2412.19437">Paper</a></li>
+<li>Gu and Dao, "Mamba", 2023. The authors built a model with a fixed-size state that chooses what to keep. In tests with up to 2.8B weights, it was as good as transformers of the same size or better, and its cost grows only with the length and not with its square. What it means for you: know the trade, constant memory against exact <button type="button" class="tm" data-n="recall" data-x="Of everything that should be found, the share that is found.">recall</button>. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2312.00752">Paper</a></li>
+<li>Ainslie et al., "GQA", EMNLP 2023. Sharing keys and values in groups had nearly the quality of the full version and nearly the speed of the smallest one. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2305.13245">Paper</a></li>
+<li>Raschka, "Which Attention Mechanisms Do Open-Weight LLMs Use in 2026?". A count over 110 open models, the source of the shares on this page. <a target="_blank" rel="noopener" href="https://sebastianraschka.com/blog/2026/attention-in-open-weight-llms.html">Article</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<details class="qa"><summary><span>&quot;The model has 671 billion weights, so each token costs ten times more than with 70 billion.&quot;</span></summary><div><p>Only 37 billion are used for each token. It is <em>cheaper</em> in calculation, and more expensive in memory.</p></div></details>
+<details class="qa"><summary><span>&quot;Mamba has no memory limit, so it never forgets.&quot;</span></summary><div><p>The opposite. Its notebook has a fixed size, so it must forget. Attention forgets nothing, and pays for it.</p></div></details>
+<details class="qa"><summary><span>&quot;BERT is old, nobody uses it.&quot;</span></summary><div><p>Its family is in search, <button type="button" class="tm" data-n="reranker" data-x="A model that reads the question and one text together and says how well the text answers it.">reranking</button>, spam filters and routers. You use it whenever you search.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>A model has 48 blocks, 40 heads, 10 key-value heads, hidden size 5,120. KV cache for each token in 16 bits?</span></summary><div><p>Each head has 5,120 / 40 = 128 numbers. 2 x 48 x 10 x 128 x 2 bytes = 245,760 bytes, about 0.25 MB.</p></div></details>
+<details class="qa"><summary><span>Your product has 20 users and secret data, and it must run on one server with 96 GB. Dense or MoE?</span></summary><div><p>A dense model of 30B to 70B in 4 or 8 bits. A large MoE does not fit. There are small MoE models too, for example 30B with 3B active. These are worth a test, because they are very fast for few users.</p></div></details></section>

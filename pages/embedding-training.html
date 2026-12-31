@@ -1,0 +1,221 @@
+<header class="ph"><div class="eb">Concepts: retrieval</div><h1>Training embedding models</h1><p class="lead">How a model learns that two sentences mean the same, why the difficult wrong examples matter most, and how to adapt an embedding model or a reranker to your own documents.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>Your search finds "delivery is late" for the question "Where is my parcel?". But it does not know that in your company "RTO" means "returned to origin". The <button type="button" class="tm" data-n="embedding" data-x="A list of numbers that stands for the meaning of a text. Similar meanings have similar numbers.">embedding</button> model has never seen your words. Can you teach it? This is one of the most useful trainings for a company, and one of the cheapest.</p>
+<p>How embeddings are used is on <a href="#vector-search">Embeddings and vector search</a>.</p>
+<div id="lvUI"></div>
+
+<h2>The idea: pull together, push apart</h2>
+<div class="lvl must">Must know</div>
+<p>The model gets a question and a text and gives each a vector. For a right pair, the vectors should be near. For a wrong pair, they should be far apart. This is called <strong><button type="button" class="tm" data-n="contrastive learning" data-x="Training that pulls right pairs together and pushes wrong pairs apart.">contrastive learning</button></strong>.</p>
+<pre data-lang="text" data-file="One step: a question, its right text and three wrong ones"><code>Question: "money not back after RTO"
+                                                    Similarity now     Wanted
+Refund after a returned parcel      right               0.80             up
+Refund after you send it back       wrong, similar      0.62             down
+Delivery times                      wrong               0.30             down
+Login problems                      wrong               0.10             down</code></pre>
+<p>The loss is the same as in a language model: choose the right one among four. The similarities become chances with <button type="button" class="tm" data-n="softmax" data-x="Turns a list of scores into shares that are positive and add up to 100%. Large scores get much more than small ones.">softmax</button>, and the right one should get 100%.</p>
+<p><strong>The temperature.</strong> Similarities lie close together. So they are divided by a small number, such as 0.05, before softmax:</p>
+<pre data-lang="text" data-file="Why the small number is needed"><code>Similarities          0.80    0.62    0.30    0.10
+Divided by 1          34%     28%     21%     17%       the model thinks it is nearly guessing, and pushes everything
+Divided by 0.05       97%      3%      0%      0%       only the similar wrong text still teaches something</code></pre>
+<h3>Where do the wrong texts come from?</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Source</th>
+<th>Cost</th>
+<th>How much it teaches</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>The other pairs in the batch.</strong> With 256 pairs, each question has 255 wrong texts for free</td>
+<td>Nothing</td>
+<td>Little. Most are too easy</td>
+</tr>
+<tr>
+<td><strong><button type="button" class="tm" data-n="hard negative" data-x="A wrong text that looks right to the present search. It teaches the most.">Hard negatives</button>:</strong> texts that the present search puts at place 2 to 20, but that are wrong</td>
+<td>One search</td>
+<td>A lot. They are the real mistakes of your system</td>
+</tr>
+</tbody>
+</table>
+<p>This is the most important point of the page. A model that only sees easy wrong texts learns "refund is not login". It already knew that. A model with hard ones learns the difference between "return by the customer" and "return by the courier".</p>
+<p><strong>Danger: false negatives.</strong> The text at place 3 may be a second <em>right</em> answer. Then you teach the model something wrong. So let a strong model or a <button type="button" class="tm" data-n="reranker" data-x="A model that reads the question and one text together and says how well the text answers it.">reranker</button> check them first, and throw doubtful ones away.</p>
+<div class="live"><h4>The interviewer pushes on negatives</h4><div class="tn i"><b>Interviewer</b><p>Why does a larger batch make the model better here? In normal training, the batch size is only about speed.</p></div><div class="tn y"><b>You</b><p>Here, the batch is also the exam. With 8 pairs, the model must find the right text among 8. With 4,096, among 4,096. The task becomes harder and more similar to a real search. So here the batch changes <em>what</em> is learned.</p></div><div class="tn i"><b>Interviewer</b><p>4,096 does not fit in my memory.</p></div><div class="tn y"><b>You</b><p>Then I use fewer, but well-chosen hard negatives. 32 pairs with 4 hard ones each often teach more than 1,000 random ones. There are also tricks that calculate the vectors in small parts and the loss over all of them.</p></div><div class="tn i"><b>Interviewer</b><p>Your training loss is nearly zero after an hour. Are you finished?</p></div><div class="tn y"><b>You</b><p>No. That only means that the wrong texts are too easy. I search for new hard ones with the <em>new</em> model, because its mistakes are different now, and train another round. Two or three rounds are usually enough.</p></div><div class="tn n"><b>What just happened</b><p>"The loss is zero, so my data is too easy" is an answer that separates people who have done it from people who have read about it.</p></div></div>
+<h2>Teach it your words, in five steps</h2>
+<div class="lvl must">Must know</div>
+<ol class="walk">
+<li><strong>Questions from texts.</strong> You have 50,000 pieces of text and no questions. Let a language model write two or three questions for each: "Which question would an employee ask, if this is the answer? Use the words that employees use." Add real questions from your log.</li>
+<li><strong>Remove bad ones.</strong> "What does the text say?" fits every text. Test: does the present search find the text in the first 100? If not, a person looks at it.</li>
+<li><strong>Hard negatives</strong> from your own search, checked by a reranker.</li>
+<li><strong>Train</strong> a small open embedding model. One GPU, one to three hours.</li>
+<li><strong>Compare</strong> on real questions that you kept outside. And <em>calculate all vectors again</em>: old and new vectors do not fit together.</li>
+</ol>
+<pre data-lang="text" data-file="A typical result (invented numbers): the right text is in the first 10"><code>                              General questions     Questions with company words
+Model as downloaded                  88%                     61%
+After training                       87%                     84%</code></pre>
+<p><strong>Cost:</strong> 60 million pieces must be embedded again. That is the largest part, see the import in <a href="#case-rag">case 2</a>. So do it once and well, and not each week.</p>
+<h2>Three shapes of a search model</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Shape</th>
+<th>How it compares</th>
+<th>Speed</th>
+<th>Exactness</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Bi-encoder</strong></td>
+<td>One vector for the question, one for each text. Texts are calculated before</td>
+<td>Millions in milliseconds</td>
+<td>Good</td>
+<td>First search</td>
+</tr>
+<tr>
+<td><strong>Cross-encoder</strong> (reranker)</td>
+<td>Reads question and text <em>together</em></td>
+<td>50 texts in 80 ms</td>
+<td>Best</td>
+<td>The last 50</td>
+</tr>
+<tr>
+<td><strong>Late interaction</strong> (ColBERT)</td>
+<td>One vector for each <em>word</em>. Each word of the question looks for its best partner</td>
+<td>Between</td>
+<td>Between</td>
+<td>If one vector is too rough, and you have space</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="text" data-file="Why one vector loses something"><code>Text:      a page about returns, warranty, and at the end one line about "assembly service costs 499"
+Question:  "price of assembly"
+One vector for the page     mostly "returns and warranty". The line about assembly is nearly lost
+One for each word           "assembly" finds "assembly". Found
+Price                       a page has 300 words, so up to 300 small vectors and not one</code></pre>
+<section class="xtra"><h2>Vectors that can be cut</h2>
+<div class="lvl extra">Extra depth</div>
+<p><strong>Matryoshka training</strong> (named after the Russian dolls) teaches the model to put the most important information into the first numbers. Then you can cut a vector of 1,024 numbers to 256, and it still works.</p>
+<pre data-lang="text" data-file="60 million texts, 8 bits for each number"><code>1,024 numbers     61 GB        full quality
+  256 numbers     15 GB        a little worse. Search with these, then compare the best 200 with the full ones</code></pre>
+<p>With a normal model, cutting destroys the vector. So check if your model was trained for it.</p>
+</section><section class="xtra"><h2>Train the reranker too</h2>
+<div class="lvl extra">Extra depth</div>
+<p>Often this brings more than training the embedding model, and you need <em>no</em> new index.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Step</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Data</td>
+<td>For 1,000 questions: the first 20 results, with a grade from 0 to 3. A strong model gives the grades, people check 200 of them</td>
+</tr>
+<tr>
+<td>Training</td>
+<td>The model reads question and text and gives a number. Better texts must get larger ones</td>
+</tr>
+<tr>
+<td>Test</td>
+<td>Is the right text in the first 5 more often?</td>
+</tr>
+</tbody>
+</table>
+<div class="live"><h4>The interviewer gives you a choice</h4><div class="tn i"><b>Interviewer</b><p>You have one week. Embedding model, reranker, or better cutting of the documents?</p></div><div class="tn y"><b>You</b><p>First I look where the right text gets lost, with 100 questions. If it is not in the first 100 results, the first search or the cutting is the problem. If it is in the 100 but not in the 5, it is the reranker. I would guess cutting first, because bad pieces cannot be repaired by any model.</p></div><div class="tn i"><b>Interviewer</b><p>It is in the first 100 for 95% of the questions, but only for 70% in the first 5.</p></div><div class="tn y"><b>You</b><p>Then the reranker. One week is enough: 1,000 questions, grades by a strong model, one night of training. No new index, and I can switch it off with one click.</p></div><div class="tn n"><b>What just happened</b><p>Measure the place of the loss, then choose the cheapest repair with a way back.</p></div></div>
+</section><h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: the half-updated index</h4><p>A team trains a better embedding model and switches the <em>question</em> side on Monday. The 60 million texts are being recalculated, and that takes until Thursday. For three days, new questions are compared with old vectors. The similarities look like normal numbers, between 0.2 and 0.6. The results are almost random.</p></div>
+<p>Vectors of two models live in different worlds, even if they have the same length. Now each index stores the name of its model, the service refuses a question vector from another one, and the new index is built <em>beside</em> the old one. The switch takes one second.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Better in the test, not in use</td>
+<td>Test questions were written by the same model as the training questions</td>
+<td>Test only with real questions</td>
+</tr>
+<tr>
+<td>General questions became worse</td>
+<td>Trained only with company data</td>
+<td>Mix in general pairs, train shorter</td>
+</tr>
+<tr>
+<td>All similarities are between 0.7 and 0.9</td>
+<td>Normal for some models</td>
+<td>Compare places, never use a fixed limit from another model</td>
+</tr>
+<tr>
+<td>No gain</td>
+<td>Negatives too easy</td>
+<td>Hard ones from your own search</td>
+</tr>
+</tbody>
+</table>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Train at all?</td>
+<td>Only if company words fail in a test</td>
+<td>A new index costs time</td>
+<td>A new and better base model</td>
+</tr>
+<tr>
+<td>Negatives</td>
+<td>4 to 8 hard ones for each question, checked</td>
+<td>They carry the learning</td>
+<td>The search changes</td>
+</tr>
+<tr>
+<td>First thing to train</td>
+<td>The reranker</td>
+<td>No new index</td>
+<td>The right text is not in the first 100</td>
+</tr>
+<tr>
+<td>New vectors</td>
+<td>A second index, then switch</td>
+<td>Old and new do not fit together</td>
+<td>Never mix</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"An embedding model learns by contrast: pull the right pair together, push wrong ones apart. The hard wrong texts, which the present search ranks high, teach the most, but I must check that they are really wrong. For a company, I let a language model write questions for our texts, take hard negatives from our own search, and train a small model in some hours. The expensive part is to calculate all vectors again, so I look first if a trained reranker is enough. And I test only with real questions."</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Reimers and Gurevych, "Sentence-BERT", EMNLP 2019. With normal BERT, comparing 10,000 sentences with each other took 65 hours. With one vector for each sentence, it took about 5 seconds, with nearly the same quality. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/1908.10084">Paper</a></li>
+<li>Karpukhin et al., "Dense Passage Retrieval", EMNLP 2020. A search by vectors, trained with question and answer pairs, found the right passage in the first 20 clearly more often than word search in most tests. One hard wrong text for each question helped a lot. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2004.04906">Paper</a></li>
+<li>Khattab and Zaharia, "ColBERT", SIGIR 2020. One vector for each word, compared at the end, was nearly as exact as a full reranker and much faster. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2004.12832">Paper</a></li>
+<li>Kusupati et al., "Matryoshka Representation Learning", NeurIPS 2022. The authors trained vectors whose first part works alone. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2205.13147">Paper</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<details class="qa"><summary><span>&quot;We changed the embedding model. The old vectors stay, because both have 1,024 numbers.&quot;</span></summary><div><p>The numbers mean something else. All texts must be calculated again.</p></div></details>
+<details class="qa"><summary><span>&quot;The similarity is 0.82, so the text is relevant.&quot;</span></summary><div><p>0.82 can be high for one model and low for another. Only the order for one question is reliable.</p></div></details>
+<details class="qa"><summary><span>&quot;We need labeled data from people, and we have none.&quot;</span></summary><div><p>A language model can write questions for your texts. Keep some real questions for the test.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>In the example with temperature 0.05, what does the &quot;login&quot; text teach?</span></summary><div><p>Almost nothing. Its share is 0.00008%. It is already far away.</p></div></details>
+<details class="qa"><summary><span>Your search works well in English and badly in Hindi, with the same texts in both languages. What do you do?</span></summary><div><p>Train with pairs across languages: a Hindi question with its English text, and the same text in both languages as a right pair. First test a model that was made for many languages.</p></div></details></section>

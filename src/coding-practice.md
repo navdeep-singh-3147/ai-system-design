@@ -1,5 +1,5 @@
 group: Practice
-title: Coding round practice
+title: Systems coding practice
 lead: Two programs worth writing yourself, because AI labs ask similar problems in separate coding rounds. In a design round you only explain them.
 meta: 9 programs, all of them run
 ---

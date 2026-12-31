@@ -1,4 +1,4 @@
-<header class="ph"><div class="eb">Start here</div><h1>Introduction</h1><p class="lead">Twenty GenAI system designs asked at AI labs and big tech companies, each worked through at interview depth, with the concepts behind them explained separately and only once.</p><div class="meta"></div></header>
+<header class="ph"><div class="eb">Start here</div><h1>Introduction</h1><p class="lead">Twenty GenAI system designs at interview depth, the concepts behind them, how models work inside and how they learn, and practice for all other rounds of an AI interview.</p><div class="meta"></div></header>
 <h2>What this site prepares you for</h2>
 <p>A GenAI design interview gives you one open question and about 45 minutes. "Design an API that serves a large language model" is a complete prompt. The interviewer watches four things:</p>
 <ol>
@@ -7,6 +7,42 @@
 <li><strong>Do you choose?</strong> Name the options, pick one, and say what you gave up.</li>
 <li><strong>Do you know how it breaks?</strong> GPUs die, users disconnect and one customer sends half the traffic.</li>
 </ol>
+<h2>Which round do you prepare for?</h2>
+<table class="stack">
+<thead>
+<tr>
+<th>Round</th>
+<th>Start with</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>System design</strong></td>
+<td><a href="#answer-method">How to answer in 45 minutes</a>, then the cases</td>
+</tr>
+<tr>
+<td><strong>Fast questions about LLMs</strong></td>
+<td><a href="#questions">Question bank by level</a>, then the pages "Inside the model" and "How models learn"</td>
+</tr>
+<tr>
+<td><strong>Machine learning basics</strong></td>
+<td><a href="#ml-basics">Machine learning basics</a>, <a href="#how-learn">How a network learns</a></td>
+</tr>
+<tr>
+<td><strong>ML coding</strong></td>
+<td><a href="#ml-coding">ML coding from scratch</a>, <a href="#ml-debugging">Debugging a training run</a></td>
+</tr>
+<tr>
+<td><strong>Systems coding</strong></td>
+<td><a href="#coding-practice">Systems coding practice</a></td>
+</tr>
+<tr>
+<td><strong>Your project, behaviour, values, a paper</strong></td>
+<td><a href="#projects">Projects, behaviour and roles</a></td>
+</tr>
+</tbody>
+</table>
+<p>Not sure which role fits these rounds? The first table on <a href="#projects">Projects, behaviour and roles</a> connects roles, rounds and pages.</p>
 <h2>Concepts and cases</h2>
 <figure class="ix flow"><div class="fs"><svg viewBox="0 0 573 87" style="width:573px" role="img" aria-label="How the two kinds of page work together. Click a box."><defs><marker id="mkintro1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M105.0 27.5H134.0" marker-end="url(#mkintro1)"/><path class="ed" d="M282.0 27.5H311.0" marker-end="url(#mkintro1)"/><path class="ed" d="M431.0 27.5H460.0" marker-end="url(#mkintro1)"/><path class="ed" d="M517.0 53.0V71.0H52.5V56.0" marker-end="url(#mkintro1)"/><g class="nd n-b" data-t="Pick a case" data-d="Open a design, such as the LLM inference API. Its first section lists the concepts it depends on."><rect x="2.0" y="2.0" width="101.0" height="51" rx="9"/><text class="nt" x="52.5" y="24.0" text-anchor="middle">Pick a case</text><text class="ns" x="52.5" y="39.0" text-anchor="middle">start here</text></g><g class="nd n-t" data-t="Read its concepts" data-d="Each concept page explains how one thing works, step by step, with an example you can check."><rect x="137.0" y="2.0" width="143.0" height="51" rx="9"/><text class="nt" x="208.5" y="24.0" text-anchor="middle">Read its concepts</text><text class="ns" x="208.5" y="39.0" text-anchor="middle">only those it links</text></g><g class="nd n-a" data-t="Work the case" data-d="The case page does not explain the concept again. It decides which option fits this design, and why."><rect x="314.0" y="2.0" width="115.0" height="51" rx="9"/><text class="nt" x="371.5" y="24.0" text-anchor="middle">Work the case</text><text class="ns" x="371.5" y="39.0" text-anchor="middle">numbers, choices</text></g><g class="nd n-r" data-t="Answer aloud" data-d="Close the page and do the whole design from memory. The follow-up questions at the end of each case are the test."><rect x="463.0" y="2.0" width="108.0" height="51" rx="9"/><text class="nt" x="517.0" y="24.0" text-anchor="middle">Answer aloud</text><text class="ns" x="517.0" y="39.0" text-anchor="middle">45 minutes</text></g><text class="el" x="284.8" y="74.5" text-anchor="middle">next case</text></svg></div><figcaption>How the two kinds of page work together. Click a box.</figcaption></figure>
 <p>A concept page tells you <em>how something works</em>. A case page tells you <em>what you would choose here</em>. For example:</p>
@@ -156,4 +192,4 @@ Case page      LLM inference API
 </tbody>
 </table>
 <h2>About the numbers</h2>
-<p>Hardware figures come from vendor datasheets. Figures marked <em>assumed</em> are reasonable planning values, not measurements, and you should say so in an interview too. Simulation results in the cases come from programs that were run. You can read those programs under <a href="#coding-practice">Coding round practice</a>.</p>
+<p>Hardware figures come from vendor datasheets. Figures marked <em>assumed</em> are reasonable planning values, not measurements, and you should say so in an interview too. Simulation results in the cases come from programs that were run. You can read those programs under <a href="#coding-practice">Systems coding practice</a>.</p>

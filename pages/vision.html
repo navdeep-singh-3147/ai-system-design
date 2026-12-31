@@ -1,0 +1,195 @@
+<header class="ph"><div class="eb">Concepts: images</div><h1>Vision-language models</h1><p class="lead">How a model that only knows tokens can look at a picture, why it misreads small numbers, and what CLIP, ViT and &quot;patches&quot; mean.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>You send a photo of a bill, and the model answers: "The total is 1,284 rupees." How did pixels become language? And why does the same model say that there are five people in a photo with seven? The answer explains most limits of these systems.</p>
+<p>How to <em>build a product</em> with images is in <a href="#case-multimodal">case 13</a>. Here is how the model works.</p>
+<div id="lvUI"></div>
+
+<h2>From pixels to tokens</h2>
+<div class="lvl must">Must know</div>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 759 55" style="width:759px" role="img" aria-label="A picture becomes a row of tokens. Click a box."><defs><marker id="mkvision1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M77.0 27.5H106.0" marker-end="url(#mkvision1)"/><path class="ed" d="M199.4 27.5H228.4" marker-end="url(#mkvision1)"/><path class="ed" d="M341.4 27.5H370.4" marker-end="url(#mkvision1)"/><path class="ed" d="M475.2 27.5H504.2" marker-end="url(#mkvision1)"/><path class="ed" d="M603.3 27.5H632.3" marker-end="url(#mkvision1)"/><g class="nd n-bx" data-t="Picture" data-d="600,000 numbers: red, green and blue for each pixel."><rect x="2.0" y="2.0" width="73.0" height="51" rx="9"/><text class="nt" x="38.5" y="24.0" text-anchor="middle">Picture</text><text class="ns" x="38.5" y="39.0" text-anchor="middle">448 x 448</text></g><g class="nd n-b" data-t="Cut" data-d="Small squares, for example 14 x 14 pixels. Here 32 x 32 = 1,024 squares."><rect x="109.0" y="2.0" width="88.4" height="51" rx="9"/><text class="nt" x="153.2" y="24.0" text-anchor="middle">Cut</text><text class="ns" x="153.2" y="39.0" text-anchor="middle">into patches</text></g><g class="nd n-a" data-t="Vision model" data-d="A transformer in which each square looks at all others. After it, each square knows what is around it."><rect x="231.4" y="2.0" width="108.0" height="51" rx="9"/><text class="nt" x="285.4" y="24.0" text-anchor="middle">Vision model</text><text class="ns" x="285.4" y="39.0" text-anchor="middle">ViT</text></g><g class="nd n-t" data-t="Join" data-d="To save tokens, neighbors are joined. 256 are left."><rect x="373.4" y="2.0" width="99.8" height="51" rx="9"/><text class="nt" x="423.3" y="24.0" text-anchor="middle">Join</text><text class="ns" x="423.3" y="39.0" text-anchor="middle">4 squares to 1</text></g><g class="nd n-r" data-t="Translate" data-d="Changes the vectors into the size and &quot;language&quot; of the text model. Also called projector."><rect x="507.2" y="2.0" width="94.1" height="51" rx="9"/><text class="nt" x="554.2" y="24.0" text-anchor="middle">Translate</text><text class="ns" x="554.2" y="39.0" text-anchor="middle">small network</text></g><g class="nd n-b" data-t="Language model" data-d="Sees 256 picture tokens and then your question, all in one row."><rect x="635.3" y="2.0" width="122.0" height="51" rx="9"/><text class="nt" x="696.3" y="24.0" text-anchor="middle">Language model</text><text class="ns" x="696.3" y="39.0" text-anchor="middle">text + picture</text></g></svg></div><figcaption>A picture becomes a row of tokens. Click a box.</figcaption></figure>
+<p>The language model does not know that the first 256 tokens come from a picture. For it, they are vectors like all others. Only training taught it what they mean.</p>
+<p><strong>ViT</strong> (vision transformer) is the transformer from <a href="#transformer">this page</a> with squares as words. There is no mask, because a picture has no "future": each square may look at all others.</p>
+<pre data-lang="text" data-file="What a square of 14 x 14 pixels can hold"><code>Photo of a dog at 448 x 448         one square = a part of the ear. Fine
+A bill in A4, made small to 448     one square = about 6 mm of paper = three letters, blurred. Not readable</code></pre>
+<p>This explains the most frequent failure: <strong>the picture was made too small before the model saw it.</strong> The model cannot read what is not there. But it does not say so. It writes a number that looks like a total.</p>
+<div class="live"><h4>The interviewer asks about counting</h4><div class="tn i"><b>Interviewer</b><p>Why do these models count badly?</p></div><div class="tn y"><b>You</b><p>There are three reasons. The picture is cut into squares without any idea of things: one person can be in six squares, and one square can hold parts of two. Then nobody marked in the training text how many there are: captions say "a group of friends" and not "seven friends". And the answer comes in one step, while a person points at each one.</p></div><div class="tn i"><b>Interviewer</b><p>So what helps?</p></div><div class="tn y"><b>You</b><p>Let it do the same as a person: "List each person with the position and one detail, then count the list." For a business, I would use a detector: a small model that draws a box around each thing. Counting boxes is code.</p></div><div class="tn i"><b>Interviewer</b><p>And reading a chart?</p></div><div class="tn y"><b>You</b><p>The title and the trend are usually right. Exact values between two lines are guessed. If the numbers matter, I ask for the data behind the chart.</p></div><div class="tn n"><b>What just happened</b><p>Cause, cheap repair, robust repair. And the candidate said where the model should <em>not</em> be used.</p></div></div>
+<h2>How the picture part learned to see: CLIP</h2>
+<div class="lvl must">Must know</div>
+<p>Take 400 million pictures with their captions from the internet. Train two models at the same time, one for pictures and one for text:</p>
+<pre data-lang="text" data-file="A batch of 4 pairs. Which caption belongs to which picture?"><code>                  "a red bus"    "two cats"    "a birthday cake"    "Marine Drive at night"
+picture 1            HIGH            low             low                    low
+picture 2            low             HIGH            low                    low
+picture 3            low             low             HIGH                   low
+picture 4            low             low             low                    HIGH</code></pre>
+<p>This is the same <strong><button type="button" class="tm" data-n="contrastive learning" data-x="Training that pulls right pairs together and pushes wrong pairs apart.">contrastive learning</button></strong> as for <a href="#embedding-training">text search</a>: pull the right pair together, push the others apart. After it, pictures and texts live in <em>one</em> space. So you can do things that nobody trained:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Use</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Search pictures by text</strong></td>
+<td>Vector of "red shoes with white soles", then the nearest pictures</td>
+</tr>
+<tr>
+<td><strong>Classify without training</strong></td>
+<td>Compare the picture with "a photo of a damaged parcel" and "a photo of a good parcel"</td>
+</tr>
+<tr>
+<td><strong>Eyes for a language model</strong></td>
+<td>Take the picture half and connect it</td>
+</tr>
+<tr>
+<td><strong>Steer the drawing of pictures</strong></td>
+<td>See <a href="#diffusion">Image generation</a></td>
+</tr>
+</tbody>
+</table>
+<p><strong>What CLIP does not see well:</strong> relations and order. "A cup on a book" and "a book on a cup" are nearly the same for it, because a caption can usually be matched by the <em>things</em> alone. Also counting and small text. A language model that uses these eyes inherits their weakness.</p>
+<h2>How the two parts are joined</h2>
+<div class="lvl must">Must know</div>
+<ol class="walk">
+<li>Take a finished vision model and a finished language model.</li>
+<li><strong>Train only the translator</strong> between them, with some hundred thousand pictures and captions. The two large models are frozen. This takes hours.</li>
+<li><strong>Train with questions:</strong> "What is broken here?", "Read the total." Now the language model is trained too, sometimes also the eyes.</li>
+<li><strong>Preferences and reinforcement learning,</strong> as for text.</li>
+</ol>
+<p>This is the idea of LLaVA, and it made it possible for small teams to build such models. Large labs today often train with pictures and text <em>together from the beginning</em> ("native"). Then the model can also learn from documents in which text and pictures are mixed.</p>
+<table class="stack">
+<thead>
+<tr>
+<th></th>
+<th>Eyes added later</th>
+<th>Trained together</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cost</td>
+<td>Low: days</td>
+<td>Very high</td>
+</tr>
+<tr>
+<td>Quality for text and charts</td>
+<td>Limited by the eyes</td>
+<td>Better</td>
+</tr>
+<tr>
+<td>You can do it yourself</td>
+<td>Yes</td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h2>Size and cost of a picture</h2>
+<div class="lvl must">Must know</div>
+<p>Old models had one fixed size. Today most cut a large picture into several parts or accept any size. The rule for the number of tokens is simple:</p>
+<blockquote>
+<p>tokens = (width / 28) × (height / 28), for a model with 28-pixel squares after joining</p>
+</blockquote>
+<pre data-lang="text" data-file="What you pay for"><code>Small photo, 448 x 448                256 tokens
+Full HD screenshot, 1,920 x 1,080     about 2,650
+A4 page, sharp, 1,240 x 1,754         about 2,770
+Phone photo, 4,000 x 3,000            about 15,300       make it smaller, except for tiny text
+Video, 1 minute, 1 picture a second, 448 x 448     60 x 256 = 15,400</code></pre>
+<p>So "analyze this video of one hour" at one picture per second is 920,000 tokens. The real question for videos is therefore: <em>which</em> pictures do you take?</p>
+<div class="live"><h4>The interviewer pushes on a design</h4><div class="tn i"><b>Interviewer</b><p>Check photos of 200,000 parcels a day for damage. Large vision-language model?</p></div><div class="tn y"><b>You</b><p>I calculate first. 200,000 times about 1,000 tokens are 200 million tokens a day. At 50 cents per million, that is 100 dollars. So the money is possible. But the question is a yes or no with a fixed task, and a small picture classifier does this in some milliseconds, on one GPU, and gives a real probability.</p></div><div class="tn i"><b>Interviewer</b><p>We have no labeled pictures.</p></div><div class="tn y"><b>You</b><p>Then I use the large model as a teacher: it judges 20,000 pictures and describes the damage, people check 1,000 of them. With this I train the small one. The large one stays for the unclear 5%, because it can say <em>what</em> is broken.</p></div><div class="tn i"><b>Interviewer</b><p>What is your largest worry?</p></div><div class="tn y"><b>You</b><p>Damage is rare, perhaps 1%. So I need a test set with enough damaged parcels, and I look at how many I miss and not at accuracy. A model that always says "good" has 99%.</p></div><div class="tn n"><b>What just happened</b><p>The large model as a teacher and for the difficult cases, the small one for the mass. This pattern fits many questions.</p></div></div>
+<section class="xtra"><h2>Pictures and invented things</h2>
+<div class="lvl extra">Extra depth</div>
+<p>Vision-language models invent <em>things that are usually there</em>. In a photo of a kitchen without a sink, many say "there is a sink". The language part knows kitchens better than the eyes see this one.</p>
+<pre data-lang="text" data-file="A simple test for it"><code>"Is there a sink in the picture?"        Yes  (wrong)
+"Is there an elephant in the picture?"   No   (easy)
+Ask for things that are LIKELY but not there. This is what the test POPE does.</code></pre>
+</section><h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: the receipts of 2025</h4><p>A company reads receipts. In the test: 97% right. In production, the <em>date</em> is wrong in 11%. The app of the phone made each photo smaller to 800 pixels "to save data". Totals are printed large and survived. The date is small, so the model guessed, and it liked the present year.</p></div>
+<p>The model was fine. The picture was damaged on its way. Now the app sends the lower part of the receipt in full size, and the model must give the place of the date in the picture. If the letters there are less than 10 pixels high, the answer is "not readable".</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Small text is wrong</td>
+<td>Picture made smaller</td>
+<td>Measure the height of letters, send parts in full size</td>
+</tr>
+<tr>
+<td>It describes things that are not there</td>
+<td>It follows its expectation</td>
+<td>Ask "what do you see at this place?", test with likely missing things</td>
+</tr>
+<tr>
+<td>Left and right are mixed up</td>
+<td>Relations are weak</td>
+<td>Use a detector with positions, calculate by code</td>
+</tr>
+<tr>
+<td>Text in the picture gives orders</td>
+<td>Hidden instruction</td>
+<td>Treat it like a web page, see <a href="#agent-safety">Safety</a></td>
+</tr>
+</tbody>
+</table>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fixed yes-or-no question, millions of pictures</td>
+<td>A small classifier, taught by a large model</td>
+<td>Cheap, real probability</td>
+<td>The question changes often</td>
+</tr>
+<tr>
+<td>Open questions, documents</td>
+<td>Vision-language model</td>
+<td>Reads and explains</td>
+<td>Exact numbers: also use the text of the file</td>
+</tr>
+<tr>
+<td>Size of the picture</td>
+<td>By the smallest thing that matters</td>
+<td>Tokens cost, but lost text is lost</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Counting, positions</td>
+<td>A detector plus code</td>
+<td>Models are weak there</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"A picture is cut into squares, a vision transformer gives each a vector, and a small translator brings them into the space of the language model. For the language model, they are only tokens. The vision part often comes from CLIP, which learned to match 400 million pictures and captions. That explains the limits: small text disappears if the picture is made small, and counting and positions are weak. The number of tokens grows with the area. For fixed questions with many pictures, I use the large model as a teacher for a small one."</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Dosovitskiy et al., "An Image is Worth 16x16 Words" (ViT), ICLR 2021. A transformer on squares of a picture was as good as the best older networks, if it was trained with very many pictures. With few, it was worse. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2010.11929">Paper</a></li>
+<li>Radford et al., "Learning Transferable Visual Models From Natural Language Supervision" (CLIP), 2021. Trained with 400 million pairs, it classified pictures from a well-known test without any training for it, as well as an older network that had learned from its 1.3 million labeled pictures. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2103.00020">Paper</a></li>
+<li>Liu et al., "Visual Instruction Tuning" (LLaVA), NeurIPS 2023. The authors connected CLIP's eyes with a language model and trained it with questions that another language model had written. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2304.08485">Paper</a></li>
+<li>Li et al., "Evaluating Object Hallucination in Large Vision-Language Models" (POPE), EMNLP 2023. Models often said yes to things that were not in the picture, most of all to things that usually appear together with what was there. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2305.10355">Paper</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<details class="qa"><summary><span>&quot;The model has an OCR program inside, so it reads all text.&quot;</span></summary><div><p>No. It learned to read from pictures, like everything else. If the letters are too small, it guesses.</p></div></details>
+<details class="qa"><summary><span>&quot;We send the picture in the largest size, then it is most exact.&quot;</span></summary><div><p>Many services make it smaller without telling you. Look up the limit, and cut the picture yourself.</p></div></details>
+<details class="qa"><summary><span>&quot;CLIP understands the sentence &#x27;the dog bites the man&#x27;.&quot;</span></summary><div><p>It understands dog, man and bite. Who bites whom is mostly lost.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>How many tokens has a screenshot with 1,120 x 560 pixels, at 28 pixels for each token?</span></summary><div><p>40 x 20 = 800.</p></div></details>
+<details class="qa"><summary><span>You want to find a photo with &quot;my son with the blue bicycle&quot;. Which part of this page do you use?</span></summary><div><p>CLIP-like vectors for "child with a blue bicycle". "My son" is not in the picture. For that, you need names that the user has given to faces, which is a question of privacy too.</p></div></details></section>

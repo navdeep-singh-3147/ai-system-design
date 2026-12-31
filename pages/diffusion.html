@@ -1,0 +1,286 @@
+<header class="ph"><div class="eb">Concepts: images</div><h1>Image generation</h1><p class="lead">How a model draws a picture from noise, what &quot;guidance&quot; and &quot;latent&quot; mean, and why drawing scales so differently from writing.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>"Explain diffusion to me" is asked for every role near images and video, and often as a general question for GenAI roles. You do not need the mathematics. You need the idea, the three tricks that made it usable, and what it means for servers.</p>
+<div id="lvUI"></div>
+
+<h2>The idea: learn to remove noise</h2>
+<div class="lvl must">Must know</div>
+<p>Drawing a picture in one step is very hard. Removing a little noise from a picture is easy. So make many small easy steps out of one hard one.</p>
+<ol class="walk">
+<li><strong>Destroy (only in training).</strong> Take a real picture and add noise in many steps, until only noise is left. This needs no model.</li>
+<li><strong>Learn to repair.</strong> Show the network a noisy picture and the step number. It must say: <em>which part of this is noise?</em> The right answer is known, because we have added the noise ourselves.</li>
+<li><strong>Draw.</strong> Start with pure random noise. Ask the network for the noise in it, remove a part. Repeat 20 to 50 times. A picture appears that never existed.</li>
+</ol>
+<pre data-lang="text" data-file="Drawing: the large things come first"><code>Step  1    noise
+Step 10    "something dark below, something light above"
+Step 20    a beach, a person
+Step 35    face, waves, shadows
+Step 50    hair, sand, small light</code></pre>
+<p><strong>Why does noise become a picture, and not always the same one?</strong> Each start noise is different, and each leads to another picture. The same start number (<strong>seed</strong>) gives the same picture again.</p>
+<div class="live"><h4>The interviewer checks if you have understood it</h4><div class="tn i"><b>Interviewer</b><p>Why not train a network that draws the picture in one step?</p></div><div class="tn y"><b>You</b><p>For one description, "a dog", there are millions of right pictures. A network that must give one answer learns the <em>average</em> of all of them, and that is a grey, blurred spot. In small steps, there is not much to choose in each one, so the average is harmless. The choice is made slowly, step by step.</p></div><div class="tn i"><b>Interviewer</b><p>The network is trained to find the noise and not the picture. Is that different?</p></div><div class="tn y"><b>You</b><p>It is the same information: if I know the noise, I get the picture by subtracting. But for the training it is useful, because noise always has the same size, at each step. Newer methods let the network say the <em>direction</em> from noise to picture. The idea is the same.</p></div><div class="tn n"><b>What just happened</b><p>"The average of all dogs is a blurred spot" is the sentence that shows real understanding.</p></div></div>
+<h2>Trick 1: draw in a small space</h2>
+<div class="lvl must">Must know</div>
+<p>A picture with 1,024 × 1,024 pixels has 3 million numbers. To calculate 50 steps on it is very expensive. Most of these numbers are details that the eye hardly sees.</p>
+<p>So a second network first learns to pack a picture into a small form, and to unpack it. This small form is called <strong>latent</strong>. All steps happen there.</p>
+<pre data-lang="text" data-file="How much smaller?"><code>Pixels      512 x 512 x 3     = 786,432 numbers
+Latent       64 x  64 x 4     =  16,384 numbers       48 times less</code></pre>
+<p>This made it possible to draw pictures on a normal graphics card. The price: what is lost in packing cannot be drawn. That is one reason why small text and small faces were bad for a long time. Newer models keep more numbers for each place.</p>
+<h2>Trick 2: listen to the text</h2>
+<div class="lvl must">Must know</div>
+<p>A text model turns "a red bus in the rain" into vectors. In each step, the drawing network looks at them, with the same attention as in a <a href="#transformer">transformer</a>: each place in the picture asks "which word matters for me?"</p>
+<h2>Trick 3: guidance</h2>
+<div class="lvl must">Must know</div>
+<p>With the text alone, the pictures follow it only loosely. <strong><button type="button" class="tm" data-n="classifier-free guidance" data-x="The drawing network runs with and without the text, and the difference is made stronger.">Classifier-free guidance</button></strong> makes it stronger. In each step, ask the network twice:</p>
+<pre data-lang="text" data-file="One step, twice"><code>A    with the text          "remove noise so that it becomes a red bus"
+B    without any text       "remove noise so that it becomes some picture"
+Step = B + 5 x (A - B)      go in the direction that the text adds, but five times as far</code></pre>
+<table class="stack">
+<thead>
+<tr>
+<th>Guidance</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Varied, natural, often ignores your text</td>
+</tr>
+<tr>
+<td>3 to 7</td>
+<td>Usual</td>
+</tr>
+<tr>
+<td>15</td>
+<td>Follows each word, but hard colors, all pictures look similar</td>
+</tr>
+</tbody>
+</table>
+<p>It costs double, because the network runs twice in each step. This is important for your calculation of GPUs.</p>
+<section class="xtra"><h2>Which network does the work?</h2>
+<div class="lvl extra">Extra depth</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Network</th>
+<th>Idea</th>
+<th>Used</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>U-Net</strong></td>
+<td>Makes the picture smaller, then larger again, with connections between equal sizes</td>
+<td>First generation</td>
+</tr>
+<tr>
+<td><strong>DiT</strong> (diffusion transformer)</td>
+<td>The latent is cut into squares, and a transformer works on them</td>
+<td>Most new models, also for video</td>
+</tr>
+</tbody>
+</table>
+<p>With DiT, the known rule came back: larger models with more calculation become better in a regular way. For video, the squares get a third direction: time.</p>
+</section><h2>Faster: from 50 steps to 4</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Way</th>
+<th>How</th>
+<th>Price</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Better step rules (samplers)</td>
+<td>Same network, 20 steps and not 50</td>
+<td>Nearly nothing</td>
+</tr>
+<tr>
+<td><strong>Flow matching</strong></td>
+<td>Train the way from noise to picture as a nearly <em>straight</em> line. On a straight road you can take large steps</td>
+<td>A new training. Standard for many new models</td>
+</tr>
+<tr>
+<td><strong>Distillation</strong></td>
+<td>A student learns to do 10 steps of the teacher in one. 1 to 4 steps</td>
+<td>Less variety, a little quality</td>
+</tr>
+</tbody>
+</table>
+<pre data-lang="text" data-file="What it means for one GPU (example: 0.05 s for each run of the network)"><code>50 steps, with guidance       50 x 2 x 0.05 = 5.0 s        720 pictures an hour
+20 steps, with guidance       20 x 2 x 0.05 = 2.0 s      1,800
+4 steps, guidance built in     4 x 1 x 0.05 = 0.2 s     18,000</code></pre>
+<h2>Writing and drawing need different servers</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th></th>
+<th>Language model</th>
+<th>Drawing model</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Length of the work</td>
+<td>Unknown</td>
+<td><strong>Known before:</strong> steps × time</td>
+</tr>
+<tr>
+<td>Limited by</td>
+<td>Memory speed</td>
+<td>Calculation</td>
+</tr>
+<tr>
+<td>Batch</td>
+<td>Requests join and leave</td>
+<td>All start and end together</td>
+</tr>
+<tr>
+<td>Many users on one GPU</td>
+<td>Helps very much</td>
+<td>Helps little, the GPU is already full</td>
+</tr>
+<tr>
+<td>Can be shown early</td>
+<td>Yes, word by word</td>
+<td>Only a rough preview</td>
+</tr>
+<tr>
+<td>Memory for each user</td>
+<td>Grows (<button type="button" class="tm" data-n="KV cache" data-x="The stored keys and values of all earlier tokens. It saves reading them again at each step, and it grows with the text.">KV cache</button>)</td>
+<td>Small and fixed</td>
+</tr>
+</tbody>
+</table>
+<p>So the clever parts of <a href="#kv-batching">LLM serving</a> do not help here. A simple queue with one job for each GPU is good, and you can tell users the waiting time exactly. The scheduler in <a href="#case-gpu-scheduler">case 4</a> has a section about video.</p>
+<div class="live"><h4>The interviewer gives you a product</h4><div class="tn i"><b>Interviewer</b><p>Design the backend for an app: four pictures for each text, one million users a day.</p></div><div class="tn y"><b>You</b><p>Each user makes perhaps three requests a day: 3 million, times 4 pictures, are 12 million pictures. With 0.2 seconds each, that is 2.4 million GPU-seconds a day, 28 GPUs on average, about 70 at the peak, 100 with reserve. With the 5-second version, it would be 25 times more. So the first decision is the fast model.</p></div><div class="tn i"><b>Interviewer</b><p>The fast one is less good.</p></div><div class="tn y"><b>You</b><p>So I show four quick ones, and the user chooses one. Only this one is made again in high quality, 5 seconds, perhaps for one of three requests. That costs 1 million times 5 seconds, another 58 GPUs on average. Still much less than everything in high quality.</p></div><div class="tn i"><b>Interviewer</b><p>Users enter names of real people.</p></div><div class="tn y"><b>You</b><p>Three checks: the text before, the picture after, and a mark in the picture that says it was made by a machine. For real people I would refuse realistic pictures. And I keep the request with the picture, so that a complaint can be followed.</p></div><div class="tn n"><b>What just happened</b><p>Preview fast, final slow. It saves more than each optimization of the GPU.</p></div></div>
+<section class="xtra"><h2>How do you measure a picture?</h2>
+<div class="lvl extra">Extra depth</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Measure</th>
+<th>Question</th>
+<th>Weakness</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>FID</strong></td>
+<td>Do 10,000 drawn pictures look like real ones, as a group?</td>
+<td>Says nothing about one picture</td>
+</tr>
+<tr>
+<td><strong>CLIP score</strong></td>
+<td>Does the picture fit the text?</td>
+<td>Weak for numbers and positions</td>
+</tr>
+<tr>
+<td><strong>People compare</strong></td>
+<td>Which one is better?</td>
+<td>Expensive, taste</td>
+</tr>
+<tr>
+<td><strong>Checked by a question</strong></td>
+<td>"Are there three cats?" asked to a vision model</td>
+<td>Its own mistakes</td>
+</tr>
+</tbody>
+</table>
+</section><section class="xtra"><h2>Can language models draw too?</h2>
+<div class="lvl extra">Extra depth</div>
+<p>Yes. A picture can be packed into <em>tokens</em>, and a language model writes them one after another. Several large assistants draw in this or in a mixed way. Its advantage: it understands the conversation, follows long instructions, and writes text in pictures better. Its disadvantage: it is slower. Often both are joined: the language model plans, and a diffusion part draws the details.</p>
+</section><h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: the same face</h4><p>A shop lets a fast model draw people for its product photos. After a month, a customer writes: "Why do all your models have the same face?" The fast student had lost variety, and the guidance was set to 12. For the prompt "a professional woman", it had one answer.</p></div>
+<p>They reduced the guidance to 4, used the slower model for people, and added variety to the text itself: age, light, place. They also began to look at <em>100 pictures for one prompt</em> side by side, because no single picture shows this problem.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wrong colors for things ("red car, blue house" exchanged)</td>
+<td>Words are assigned to wrong places</td>
+<td>A newer model, or draw parts one after another</td>
+</tr>
+<tr>
+<td>Burned, hard colors</td>
+<td>Guidance too high</td>
+<td>3 to 7</td>
+</tr>
+<tr>
+<td>All pictures look alike</td>
+<td>Student model, high guidance</td>
+<td>More steps, vary the text</td>
+</tr>
+<tr>
+<td>Text in the picture is wrong</td>
+<td>Latent too small</td>
+<td>Put text on it by code</td>
+</tr>
+</tbody>
+</table>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Interactive app</td>
+<td>A 4-step model for previews</td>
+<td>25 times cheaper</td>
+<td>Quality for the final one</td>
+</tr>
+<tr>
+<td>Guidance</td>
+<td>About 5</td>
+<td>Balance</td>
+<td>Variety is more important: lower</td>
+</tr>
+<tr>
+<td>Text in pictures</td>
+<td>By code, over the picture</td>
+<td>Always right</td>
+<td>The model can do it in your test</td>
+</tr>
+<tr>
+<td>Your own style or product</td>
+<td>A small <button type="button" class="tm" data-n="LoRA" data-x="A small set of extra weights that changes a model&#x27;s behaviour. Many of them can share one base model.">LoRA</button> with 20 to 50 pictures</td>
+<td>Hours, not weeks</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"A diffusion model learns to remove noise. To draw, it starts with random noise and removes a little in each of 20 to 50 steps. Three tricks made it practical: it works in a small packed space and not on pixels, it looks at the text by attention, and guidance runs the network twice to follow the text more strongly. Newer models learn a nearly straight way, so a few steps are enough. For servers it is simpler than a language model: the time is known, calculation is the limit, and batches bring little."</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Ho et al., "Denoising Diffusion Probabilistic Models", NeurIPS 2020. The paper that made the idea work well for pictures, with a very simple learning task: predict the noise. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2006.11239">Paper</a></li>
+<li>Rombach et al., "High-Resolution Image Synthesis with Latent Diffusion Models", CVPR 2022. Drawing in the packed space cut the cost strongly at nearly the same quality. This is the base of Stable Diffusion. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2112.10752">Paper</a></li>
+<li>Ho and Salimans, "Classifier-Free Diffusion Guidance", 2022. The trick with two runs, and the trade between quality and variety. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2207.12598">Paper</a></li>
+<li>Peebles and Xie, "Scalable Diffusion Models with Transformers" (DiT), ICCV 2023. A transformer in place of the U-Net, and larger models were regularly better. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2212.09748">Paper</a></li>
+<li>Lipman et al., "Flow Matching for Generative Modeling", ICLR 2023. A simpler way to train, with straighter ways from noise to picture. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2210.02747">Paper</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<details class="qa"><summary><span>&quot;The model searches for a similar picture and changes it.&quot;</span></summary><div><p>It has no pictures inside. It has weights. But very frequent training pictures can be drawn nearly the same, and that is a legal question.</p></div></details>
+<details class="qa"><summary><span>&quot;Batching gives ten times more pictures per GPU, as with language models.&quot;</span></summary><div><p>No. One picture already uses most of the calculation. Expect a small gain.</p></div></details>
+<details class="qa"><summary><span>&quot;More steps are always better.&quot;</span></summary><div><p>After about 30, almost nobody sees a difference. You only pay more.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>30 steps, guidance, 0.04 seconds for each run. How many pictures in an hour?</span></summary><div><p>30 x 2 x 0.04 = 2.4 seconds. 3,600 / 2.4 = 1,500.</p></div></details>
+<details class="qa"><summary><span>A user wants the same picture again, only with a green bus. What do you keep, and what do you change?</span></summary><div><p>Keep the seed, the size, the steps and the guidance. Change only the word. The picture is similar but not equal. For an exact change of one part, the rest is masked and only the bus is drawn again.</p></div></details></section>

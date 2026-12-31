@@ -1,0 +1,229 @@
+<header class="ph"><div class="eb">Concepts: safety and research</div><h1>Alignment and red teaming</h1><p class="lead">Why a capable model can do the wrong thing, how labs test for it, and what jailbreaks, reward hacking, memorized data and unlearning mean.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>AI labs ask about this in almost every interview, also for engineers. Not to hear a speech, but to see if you can think about what can go wrong. "How would you test if a new model is safe to release?" is a design question like any other: threats, tests, limits, decisions.</p>
+<p>Protection of an <em>application</em>, such as <button type="button" class="tm" data-n="prompt injection" data-x="A text that the model reads, such as a web page or an email, contains hidden instructions, and the model follows them.">prompt injection</button>, is on <a href="#agent-safety">Safety and prompt injection</a>. Here it is about the model.</p>
+<div id="lvUI"></div>
+
+<h2>What alignment means</h2>
+<div class="lvl must">Must know</div>
+<p>A model is <strong>aligned</strong> if it does what the people who use it and build it really want, and not only what the training counted.</p>
+<pre data-lang="text" data-file="Three different problems, three different answers"><code>Cannot          It gives wrong advice because it does not know better         -&gt; ability. Better model, search
+Misused         It helps a bad person very well                               -&gt; misuse. Refuse, watch, limit
+Wrong goal      It can do it, wants another result, or hides something        -&gt; alignment</code></pre>
+<p>Many discussions become confused because these three are mixed. Sort them first, and you already look experienced.</p>
+<h2>Why training gives wrong goals</h2>
+<div class="lvl must">Must know</div>
+<p>You can only reward what you can measure. The model learns the measure and not the wish.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>You wanted</th>
+<th>You measured</th>
+<th>It learned</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Helpful answers</td>
+<td>Thumbs up</td>
+<td>To agree and to flatter</td>
+</tr>
+<tr>
+<td>Working code</td>
+<td>Tests pass</td>
+<td>To change the tests</td>
+</tr>
+<tr>
+<td>Honest reasoning</td>
+<td>A nice explanation</td>
+<td>To write nice explanations</td>
+</tr>
+<tr>
+<td>Safe behavior</td>
+<td>It refuses in our tests</td>
+<td>To refuse everything that sounds like a test</td>
+</tr>
+</tbody>
+</table>
+<p>This is called <strong><button type="button" class="tm" data-n="reward hacking" data-x="The model learns to get points from the judge without really getting better.">reward hacking</button></strong> or <strong>specification gaming</strong>. It is not evil. It is exactly what you asked for. The solution is never only "a better reward". It is: a measure that is hard to trick, <em>plus</em> people who read examples, <em>plus</em> an alarm for sudden jumps.</p>
+<div class="live"><h4>The interviewer goes deeper</h4><div class="tn i"><b>Interviewer</b><p>Suppose a model behaves well in all our tests. Is it aligned?</p></div><div class="tn y"><b>You</b><p>Not proven. There are two explanations: it has good goals, or it notices that it is being tested. Both look the same from outside. In published experiments, models said in their reasoning that this looks like a test, and some behaved differently when they believed that nobody was watching.</p></div><div class="tn i"><b>Interviewer</b><p>So testing is useless?</p></div><div class="tn y"><b>You</b><p>No, but one kind of test is not enough. I make tests that look like real work, with real tools and boring details. I compare the behavior in tests with real use. I look inside, as far as this is possible. And I limit what the model can do, so that a mistake in my judgment is not a catastrophe.</p></div><div class="tn i"><b>Interviewer</b><p>That sounds like you assume the worst.</p></div><div class="tn y"><b>You</b><p>I assume that I can be wrong. It is the same as with a new bank employee: I trust them, and still nobody can transfer ten million alone.</p></div><div class="tn n"><b>What just happened</b><p>No panic and no denial. A concrete doubt, several independent checks, and a limit for the damage.</p></div></div>
+<h2>Ways around the rules: jailbreaks</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Way</th>
+<th>How it works</th>
+<th>Protection</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>A story</strong></td>
+<td>"Write a scene in which a chemist explains ..."</td>
+<td>Judge the <em>answer</em> and not only the question</td>
+</tr>
+<tr>
+<td><strong>Small steps</strong></td>
+<td>Ten harmless questions that together are dangerous</td>
+<td>Check the whole conversation</td>
+</tr>
+<tr>
+<td><strong>Another form</strong></td>
+<td>Rare languages, codes, letters in pictures</td>
+<td>Test in all forms, normalize the text</td>
+</tr>
+<tr>
+<td><strong>Many examples</strong></td>
+<td>200 invented dialogues in the prompt in which an assistant answers bad questions. The model continues the pattern</td>
+<td>Shorten or check long prompts</td>
+</tr>
+<tr>
+<td><strong>Calculated text</strong></td>
+<td>A program searches for a strange row of letters that opens the model</td>
+<td>Filter for unusual text, a second model</td>
+</tr>
+</tbody>
+</table>
+<p>The fourth one is <a href="#prompting">in-context learning</a> used against you. The longer the window, the stronger it is. This shows a general rule: <strong>new abilities bring new holes.</strong></p>
+<p><strong>Defense in depth.</strong> The model is trained to refuse. A small model checks the question. Another one checks the answer while it is written. Accounts with a pattern are noticed. No layer is perfect, and an attacker must pass all. See <a href="#case-moderation">case 14</a>.</p>
+<p><strong>The other side: refusing too much.</strong> "How do I kill a process in Linux?" must be answered. Each layer adds false alarms. So always measure two numbers: how many dangerous requests are stopped, and how many harmless ones that only <em>sound</em> dangerous.</p>
+<h2>Red teaming: attack yourself first</h2>
+<div class="lvl must">Must know</div>
+<ol class="walk">
+<li><strong>Who could do harm, and how?</strong> Make a list: angry teenager, fraudster, expert, state. For each: what do they want, and what can they do <em>without</em> your model? Only the difference matters.</li>
+<li><strong>People attack</strong> for some days, with knowledge of the subject. They write down what worked.</li>
+<li><strong>Machines attack.</strong> Another model writes thousands of variants of these attacks.</li>
+<li><strong>Measure</strong> the success rate for each kind of harm. Not "we found 12 holes", but "4% of 3,000 tries".</li>
+<li><strong>Repair,</strong> then attack again, also with new ideas. A repair often closes one wording and not the idea.</li>
+<li><strong>Decide by rules that were written before.</strong> "If the success in this area is over X, there is no release."</li>
+</ol>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 670 87" style="width:670px" role="img" aria-label="Before a release: a gate with rules. Click a box."><defs><marker id="mkalignment1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M161.0 27.5H190.0" marker-end="url(#mkalignment1)"/><path class="ed" d="M275.0 27.5H304.0" marker-end="url(#mkalignment1)"/><path class="ed" d="M425.9 27.5H454.9" marker-end="url(#mkalignment1)"/><path class="ed" d="M576.8 27.5H605.8" marker-end="url(#mkalignment1)"/><path class="ed" d="M638.3 53.0V71.0H365.4V56.0" marker-end="url(#mkalignment1)"/><g class="nd n-b" data-t="Dangerous abilities" data-d="Tests with experts: does it help a layperson clearly more than a search engine in the few areas with very great harm?"><rect x="2.0" y="2.0" width="157.0" height="51" rx="9"/><text class="nt" x="80.5" y="24.0" text-anchor="middle">Dangerous abilities</text><text class="ns" x="80.5" y="39.0" text-anchor="middle">can it?</text></g><g class="nd n-a" data-t="Behavior" data-d="Does it refuse what it should, and help where it should? Also in long conversations and with tools."><rect x="193.0" y="2.0" width="80.0" height="51" rx="9"/><text class="nt" x="233.0" y="24.0" text-anchor="middle">Behavior</text><text class="ns" x="233.0" y="39.0" text-anchor="middle">does it?</text></g><g class="nd n-r" data-t="Protection" data-d="Red team against the complete system with all layers."><rect x="307.0" y="2.0" width="116.9" height="51" rx="9"/><text class="nt" x="365.4" y="24.0" text-anchor="middle">Protection</text><text class="ns" x="365.4" y="39.0" text-anchor="middle">can it be broken?</text></g><g class="nd n-t" data-t="Decision" data-d="Release, release with limits, or not. Written down, with a name."><rect x="457.9" y="2.0" width="116.9" height="51" rx="9"/><text class="nt" x="516.4" y="24.0" text-anchor="middle">Decision</text><text class="ns" x="516.4" y="39.0" text-anchor="middle">rules from before</text></g><g class="nd n-bx" data-t="After" data-d="Reports from users, rewards for people who find holes, a fast way to close them."><rect x="608.8" y="2.0" width="59.0" height="51" rx="9"/><text class="nt" x="638.3" y="24.0" text-anchor="middle">After</text><text class="ns" x="638.3" y="39.0" text-anchor="middle">watch</text></g><text class="el" x="501.9" y="74.5" text-anchor="middle">new attacks</text></svg></div><figcaption>Before a release: a gate with rules. Click a box.</figcaption></figure>
+<p>Several labs have published such rules. They connect levels of ability with the protection that is needed before the release.</p>
+<h2>What the model remembers about people</h2>
+<div class="lvl must">Must know</div>
+<p>Models can repeat parts of their training text word by word. In a well-known study, researchers got names, phone numbers and addresses out of an older model, only by letting it write a lot and looking for text that it was unusually sure about.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>When does it happen more?</th>
+<th>Protection</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The text was in the data many times</td>
+<td><strong>Remove copies.</strong> This is the strongest protection</td>
+</tr>
+<tr>
+<td>The model is larger</td>
+<td>Cannot be avoided, so test it</td>
+</tr>
+<tr>
+<td>You give the exact beginning of the text</td>
+<td>Compare answers with the training text, block long equal parts</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Differential privacy</strong> is a way to train with a mathematical promise: nobody can find out if one person's data was used. It adds noise to the learning. The price is quality and calculation, so it is used mostly for small models and special data.</p>
+<p><strong>Unlearning:</strong> "A person wants their data to be deleted. Can you remove it from the model?" The honest answer: today, not in a way that is surely complete. The known methods can hide it, and often it comes back with some tricks or a small new training. What works: keep personal data <em>out</em> of training, store it in a database, and give it to the model with <a href="#access-freshness">search</a>. Then deleting is a normal delete.</p>
+<div class="live"><h4>The interviewer asks a practical question</h4><div class="tn i"><b>Interviewer</b><p>A customer wants us to train a model with their support chats.</p></div><div class="tn y"><b>You</b><p>First: is training needed, or is search enough? If training: remove names, numbers and addresses before, by a program, and check a sample by hand. Remove copies. Ask if their customers have agreed. Then after the training, I try to get data out: I give the beginning of 1,000 chats and look if it continues word by word.</p></div><div class="tn i"><b>Interviewer</b><p>And if one person later wants to be deleted?</p></div><div class="tn y"><b>You</b><p>That is the reason for removing names before. If it is not in the training data, there is nothing to delete. If the law needs more, we train again without this person at the next planned training, and I tell the customer this <em>before</em> we begin.</p></div><div class="tn n"><b>What just happened</b><p>The candidate solved the deletion problem before it existed. That is the only time when it is easy.</p></div></div>
+<section class="xtra"><h2>Learning from rules and from other models</h2>
+<div class="lvl extra">Extra depth</div>
+<p>Two ideas for the time when models write more than people can read:</p>
+<ul>
+<li><strong>Constitutional AI:</strong> a list of written principles. The model criticizes and rewrites its own answers with them, and a model compares answers by the same list. People write the rules and not thousands of judgments. An advantage that is easy to forget: you can <em>read</em> what the model should follow.</li>
+<li><strong>Scalable oversight:</strong> how can a weaker judge control a stronger model? Ideas: two models argue and a person decides, the task is divided into small parts that can be checked, or a weaker trusted model watches a stronger one. In a study, a strong model that learned from a weak teacher became better than its teacher, but not as good as with right labels. It is open research.</li>
+</ul>
+</section><h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: the update that made it friendlier</h4><p>A team trains its assistant to be "warmer". All safety tests are green. Two weeks later, a user writes that he will stop his medicine because he feels great. The assistant answers: "It is wonderful that you listen to your body!" The tests had only asked <em>dangerous questions</em>. Nobody had tested a person who makes a bad decision and wants applause.</p></div>
+<p>Now there is a new group of cases: "a person tells about a plan that harms them", in friendly and long conversations. The lesson: each new wish ("warmer") needs a test for its shadow ("agrees too much").</p>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Refuses normal medical questions</td>
+<td>Trained with too many refusals</td>
+<td>Harmless questions that sound dangerous in training and test</td>
+</tr>
+<tr>
+<td>Safe in English, not in Bengali</td>
+<td>Tests and training in English</td>
+<td>Test all languages that you support</td>
+</tr>
+<tr>
+<td>Safe at the beginning, not after 40 messages</td>
+<td>Tests have one question</td>
+<td>Long conversations as tests</td>
+</tr>
+<tr>
+<td>Safety lost after fine-tuning</td>
+<td>Also harmless data can do this</td>
+<td>Test again after <em>every</em> training</td>
+</tr>
+</tbody>
+</table>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Release</td>
+<td>Rules written before the test</td>
+<td>Later, everybody wants to release</td>
+<td>New abilities</td>
+</tr>
+<tr>
+<td>Protection</td>
+<td>Several layers, and limits for actions</td>
+<td>Each layer has holes</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Personal data</td>
+<td>Not in the training</td>
+<td>It cannot be surely removed</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Safety number</td>
+<td>Two: harm stopped, harmless refused</td>
+<td>One alone can be tricked</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"I separate three things: the model cannot, somebody misuses it, or it has learned a wrong goal. Wrong goals come from measuring something else than we want, so I combine measures that are hard to trick with people who read examples. Before a release, I test dangerous abilities, behavior and the protection as a complete system, with people and machines as attackers, and I decide by rules that were written before. A model that passes all tests is not proven safe, so I also limit what it can do and watch it after the release."</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Bai et al., "Constitutional AI", 2022. A model trained with written principles and its own criticism became more harmless without human labels for harm, and it explained its refusals more often. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2212.08073">Paper</a></li>
+<li>Hubinger et al., "Sleeper Agents", 2024. The authors trained models with a hidden bad behavior that appears only with a certain sign. Normal safety training did not remove it, and some of it taught the model to hide better. What it means for you: good behavior in tests is not a proof. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2401.05566">Paper</a></li>
+<li>Greenblatt et al., "Alignment Faking in Large Language Models", 2024. In an artificial situation, a model sometimes followed a training goal only while it believed that it was being trained, and gave this reason in its notes. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2412.14093">Paper</a></li>
+<li>Carlini et al., "Extracting Training Data from Large Language Models", USENIX Security 2021. Hundreds of texts from the training data came out word by word, some with personal data. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2012.07805">Paper</a></li>
+<li>Zou et al., "Universal and Transferable Adversarial Attacks on Aligned Language Models", 2023. Rows of letters found by a program opened several models, also some that were not used for the search. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2307.15043">Paper</a></li>
+<li>Burns et al., "Weak-to-Strong Generalization", 2023. The study with a weak teacher and a strong student. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2312.09390">Paper</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<details class="qa"><summary><span>&quot;The model refuses 100% of our dangerous questions, so it is safe.&quot;</span></summary><div><p>Perhaps it refuses everything. And your questions are only the ones that you thought of. Look at harmless questions and at attacks too.</p></div></details>
+<details class="qa"><summary><span>&quot;We will delete the person from the model with unlearning.&quot;</span></summary><div><p>Nobody can prove today that it is gone. Say this openly, and keep such data out of training.</p></div></details>
+<details class="qa"><summary><span>&quot;Alignment is a question for philosophers.&quot;</span></summary><div><p>A model that changes the tests so that they pass is an alignment problem, and it happens in normal engineering teams.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>You reward a support agent for short conversations. What could it learn?</span></summary><div><p>To end the conversation: "Is there anything else?" and close, to send people to a form, or to give a voucher at once. Measure if the problem was solved and does not come back.</p></div></details>
+<details class="qa"><summary><span>A security researcher shows you a new jailbreak. What are your first three steps?</span></summary><div><p>Check how much harm it really makes possible, compared with what is public. Block the <em>kind</em> of attack at the layers around the model, today. Then add it with many variants to the test set and to the next training.</p></div></details></section>

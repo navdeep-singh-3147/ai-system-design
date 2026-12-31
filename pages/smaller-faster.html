@@ -277,7 +277,7 @@ Round 3     in  ten  minutes  .          1 right,   + "25"         2
 <h2>Trick 4: force the format</h2>
 <div class="lvl must">Must know</div>
 <p>Programs need exact formats. You can ask the model nicely: "Answer only in JSON." It works most of the time. With 100,000 answers a day, "most of the time" means many broken ones.</p>
-<p><strong><button type="button" class="tm" data-n="constrained decoding" data-x="Before each token, only tokens that fit the required format are allowed. The form is then always correct.">Constrained decoding</button></strong> makes it certain. Before each token, the engine checks which tokens fit the format at this place. All others get the chance <button type="button" class="tm" data-n="ZeRO / FSDP" data-x="The copies of a model in training divide the memory that they need, and do not all store the same.">zero</button>.</p>
+<p><strong><button type="button" class="tm" data-n="constrained decoding" data-x="Before each token, only tokens that fit the required format are allowed. The form is then always correct.">Constrained decoding</button></strong> makes it certain. Before each token, the engine checks which tokens fit the format at this place. All others get the chance zero.</p>
 <pre data-lang="text" data-file="Two fields: status is late or on_time, and minutes is a whole number"><code>Written so far                 Allowed next         The model wanted    Written
 (nothing)                      {                    Sure                {
 {                              "status"             "status"            "status"

@@ -1,4 +1,4 @@
-<header class="ph"><div class="eb">Start here</div><h1>Study plan</h1><p class="lead">Ten weeks for all concept pages and all twenty cases, about one hour a day. If you have less time, look at the short plan at the end. Each day ends with something you do, not something you read.</p><div class="meta"></div></header>
+<header class="ph"><div class="eb">Start here</div><h1>Study plan</h1><p class="lead">Ten weeks for the design round, then three weeks for models, training and the other rounds, about one hour a day. If you have less time, look at the short plan at the end. Each day ends with something you do, not something you read.</p><div class="meta"></div></header>
 <h2>How to read a page</h2>
 <ol class="walk">
 <li><strong>First time:</strong> press "Must know only". Answer the interviewer's questions before you read the blue answers.</li>
@@ -157,7 +157,7 @@
 </tr>
 <tr>
 <td>24</td>
-<td><a href="#coding-practice">Coding round practice</a>, only if you have a coding round</td>
+<td><a href="#coding-practice">Systems coding practice</a>, only if you have a coding round</td>
 <td>Write the batcher in 35 minutes</td>
 </tr>
 <tr>
@@ -409,6 +409,109 @@
 </tr>
 </tbody>
 </table>
+<h2>Weeks 11 to 13: models from inside, and the other rounds</h2>
+<p>Do this part <em>first</em> if you apply for a research or ML role. For an applied role, the days with a star are enough.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Day</th>
+<th>Read</th>
+<th>Then do this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>71</td>
+<td><a href="#tokens">Tokenizers</a></td>
+<td>Do six rounds of <button type="button" class="tm" data-n="BPE" data-x="Byte pair encoding: a way to learn a list of word parts by always joining the most frequent pair.">BPE</button> with a pencil</td>
+</tr>
+<tr>
+<td>72 *</td>
+<td><a href="#transformer">The transformer</a></td>
+<td>Calculate the attention example with other scores</td>
+</tr>
+<tr>
+<td>73</td>
+<td><a href="#positions">Positions and long context</a></td>
+<td>Explain rotation with a clock, in one minute</td>
+</tr>
+<tr>
+<td>74 *</td>
+<td><a href="#architectures">Model families</a></td>
+<td>Read the config of a new open model and calculate its <button type="button" class="tm" data-n="KV cache" data-x="The stored keys and values of all earlier tokens. It saves reading them again at each step, and it grows with the text.">KV cache</button></td>
+</tr>
+<tr>
+<td>75</td>
+<td><a href="#how-learn">How a network learns</a></td>
+<td>Follow one weight for three steps</td>
+</tr>
+<tr>
+<td>76</td>
+<td><a href="#pretraining">Pretraining and scaling laws</a></td>
+<td>Size a model for 500 GPUs and 20 days</td>
+</tr>
+<tr>
+<td>77</td>
+<td><a href="#lora">LoRA</a>, <a href="#preference">RLHF, DPO and GRPO</a></td>
+<td>Say for three tasks which method you would use, and why</td>
+</tr>
+<tr>
+<td>78 *</td>
+<td><a href="#reasoning">Reasoning models</a></td>
+<td>When does a vote help, and when does it harm?</td>
+</tr>
+<tr>
+<td>79 *</td>
+<td><a href="#prompting">Prompting</a>, <a href="#hallucination">Hallucination</a></td>
+<td>Sort 20 real mistakes of a prompt by cause</td>
+</tr>
+<tr>
+<td>80</td>
+<td><a href="#embedding-training">Training embedding models</a></td>
+<td>Find five <button type="button" class="tm" data-n="hard negative" data-x="A wrong text that looks right to the present search. It teaches the most.">hard negatives</button> in your own search</td>
+</tr>
+<tr>
+<td>81 *</td>
+<td><a href="#advanced-rag">Advanced RAG</a>, <a href="#agent-patterns">Agent patterns</a></td>
+<td>Say "no" to a graph and to five agents, with reasons</td>
+</tr>
+<tr>
+<td>82 *</td>
+<td><a href="#benchmarks">Benchmarks</a>, <a href="#llmops">Releasing and operating</a></td>
+<td>Take a public table apart with the four questions</td>
+</tr>
+<tr>
+<td>83</td>
+<td><a href="#vision">Vision-language models</a>, <a href="#diffusion">Image generation</a></td>
+<td>Calculate tokens and GPUs for one product</td>
+</tr>
+<tr>
+<td>84</td>
+<td><a href="#alignment">Alignment</a>, <a href="#interpretability">Looking inside a model</a></td>
+<td>Explain "there" and "used"</td>
+</tr>
+<tr>
+<td>85 *</td>
+<td><a href="#ml-basics">Machine learning basics</a></td>
+<td>The ten short answers, aloud</td>
+</tr>
+<tr>
+<td>86 to 88</td>
+<td><a href="#ml-coding">ML coding</a>, <a href="#ml-debugging">Debugging</a></td>
+<td>Two programs a day with a timer</td>
+</tr>
+<tr>
+<td>89 *</td>
+<td><a href="#projects">Projects, behaviour and roles</a></td>
+<td>Write your project with the seven steps</td>
+</tr>
+<tr>
+<td>90 *</td>
+<td><a href="#questions">Question bank</a></td>
+<td>All questions, 30 seconds each. Mark the weak ones</td>
+</tr>
+</tbody>
+</table>
 <h2>Which cases first?</h2>
 <p>If you have an interview soon, start with the cases for your kind of company.</p>
 <table class="stack">
@@ -452,7 +555,7 @@
 </tr>
 <tr>
 <td>3 and 4</td>
-<td><button type="button" class="tm" data-n="KV cache" data-x="The stored keys and values of all earlier tokens. It saves reading them again at each step, and it grows with the text.">KV cache</button> and batching, Prompt caching, then Case 1</td>
+<td>KV cache and batching, Prompt caching, then Case 1</td>
 </tr>
 <tr>
 <td>5 and 6</td>
