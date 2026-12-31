@@ -1,6 +1,6 @@
-<header class="ph"><div class="eb">Concepts: retrieval</div><h1>Embeddings and vector search</h1><p class="lead">How a computer finds a text that means the same but uses other words, and how it does this in 60 million texts in a few milliseconds.</p><div class="meta"></div></header>
+<header class="ph"><div class="eb">Concepts: retrieval</div><h1>Embeddings and vector search</h1><p class="lead">How a computer finds a text that means the same but uses other words, and how it does this in 67 million texts in a few milliseconds.</p><div class="meta"></div></header>
 <h2>The question behind this page</h2>
-<p>An employee asks: "Can I work from another country?" The right page has the title "Remote work abroad policy". The two texts share almost no words. A normal word search finds nothing useful. How can we find texts by their <em>meaning</em>? And how can we do it for a whole company, for thousands of people?</p>
+<p>An employee asks: "Can I work from another country?" The right page has the title "Remote work abroad policy". The two texts share almost no words. A normal keyword search finds nothing useful. How can we find texts by their <em>meaning</em>? And how can we do it for a whole company, for thousands of people?</p>
 <div id="lvUI"></div>
 
 <h2>What an embedding is</h2>
@@ -51,12 +51,12 @@ with "How to book a meeting room"   -0.71x0.20 + 0.10x0.81 - 0.32x0.15 + 0.55x0.
 </tr>
 </tbody>
 </table>
-<div class="live"><h4>The interviewer checks the basics</h4><div class="tn i"><b>Interviewer</b><p>Why not use the chat model itself to find the right page?</p></div><div class="tn y"><b>You</b><p>It would have to read all 10 million documents for each question. An embedding is calculated once for each text. At question time I only compare numbers, and that takes milliseconds.</p></div><div class="tn i"><b>Interviewer</b><p>Two texts have a score of 0.8. Is that good?</p></div><div class="tn y"><b>You</b><p>I cannot say from the number. Each embedding model has its own range. With some models, unrelated texts already have 0.7. So I do not use a fixed limit such as "above 0.8". I look at the order, and I let a second step decide what is really relevant.</p></div><div class="tn i"><b>Interviewer</b><p>What happens when a better embedding model comes out?</p></div><div class="tn y"><b>You</b><p>The numbers of two models cannot be compared, so I must calculate all texts again. For 60 million pieces that is about 5.6 days on one GPU, or 13 hours on ten. I build the new index beside the old one, test it, and then switch.</p></div><div class="tn n"><b>What just happened</b><p>Three short answers that show real use: it is cheap at question time, the score has no fixed meaning, and changing the model is a project.</p></div></div>
-<h2>Searching 60 million texts</h2>
+<div class="live"><h4>The interviewer checks the basics</h4><div class="tn i"><b>Interviewer</b><p>Why not use the chat model itself to find the right page?</p></div><div class="tn y"><b>You</b><p>It would have to read all 10 million documents for each question. An embedding is calculated once for each text. At question time I only compare numbers, and that takes milliseconds.</p></div><div class="tn i"><b>Interviewer</b><p>Two texts have a score of 0.8. Is that good?</p></div><div class="tn y"><b>You</b><p>I cannot say from the number. Each embedding model has its own range. With some models, unrelated texts already have 0.7. So I do not use a fixed limit such as "above 0.8". I look at the order, and I let a second step decide what is really relevant.</p></div><div class="tn i"><b>Interviewer</b><p>What happens when a better embedding model comes out?</p></div><div class="tn y"><b>You</b><p>The numbers of two models cannot be compared, so I must calculate all texts again. For 67 million chunks that is about 7.9 days on one GPU, or 19 hours on ten. I build the new index beside the old one, test it, and then switch.</p></div><div class="tn n"><b>What just happened</b><p>Three short answers that show real use: it is cheap at question time, the score has no fixed meaning, and changing the model is a project.</p></div></div>
+<h2>Searching 67 million texts</h2>
 <div class="lvl must">Must know</div>
-<p>Comparing the question with every text gives the perfect result. It is called <strong>exact search</strong>. For 60 million texts it is slow and expensive, because all numbers must be read each time:</p>
-<pre data-lang="text" data-file="How much must be read for one question?"><code>60 million texts x 1,024 numbers x 4 bytes  =  246 GB
-At 100 GB per second from memory            =  2.5 seconds for one question, on a whole server</code></pre>
+<p>Comparing the question with every text gives the perfect result. It is called <strong>exact search</strong>. For 67 million texts it is slow and expensive, because all numbers must be read each time:</p>
+<pre data-lang="text" data-file="How much must be read for one question?"><code>67 million texts x 1,024 numbers x 4 bytes  =  274 GB
+At 100 GB per second from memory            =  2.7 seconds for one question, on a whole server</code></pre>
 <p>So we accept a small mistake to be much faster. This is called <strong>approximate search</strong>: it finds <em>almost</em> all of the nearest texts. There are two main ideas.</p>
 <h3>Idea 1: sort the texts into groups</h3>
 <ol class="walk">
@@ -103,9 +103,9 @@ At 100 GB per second from memory            =  2.5 seconds for one question, on 
 </table>
 <p>Reading 4% of the data finds 96% of the right texts. The last 4% cost 28 times more. So "how exact?" is a setting that you choose, and it has a price. The share that is found is called <strong><button type="button" class="tm" data-n="recall" data-x="Of everything that should be found, the share that is found.">recall</button></strong>.</p>
 <h3>Idea 2: a network of neighbors</h3>
-<p>The second idea is used most often. Each text is a point, and it gets links to about 30 to 60 similar texts. This is called a <strong>graph index</strong>, and the best known one is <strong><button type="button" class="tm" data-n="HNSW" data-x="A search index in which each text is linked to its nearest neighbours. The search jumps from neighbour to neighbour.">HNSW</button></strong>.</p>
-<figure class="ix flow"><div class="fs"><svg viewBox="0 0 542 87" style="width:542px" role="img" aria-label="How a graph search finds the nearest text. Click a box."><defs><marker id="mkvectorsearch1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M105.0 27.5H134.0" marker-end="url(#mkvectorsearch1)"/><path class="ed" d="M254.0 27.5H283.0" marker-end="url(#mkvectorsearch1)"/><path class="ed" d="M393.5 27.5H422.5" marker-end="url(#mkvectorsearch1)"/><path class="ed" d="M338.8 53.0V71.0H194.5V56.0" marker-end="url(#mkvectorsearch1)"/><g class="nd n-bx" data-t="Start point" data-d="The search always begins at the same few points. A small upper level has long links, so that it can cross the whole collection in a few jumps."><rect x="2.0" y="2.0" width="101.0" height="51" rx="9"/><text class="nt" x="52.5" y="24.0" text-anchor="middle">Start point</text><text class="ns" x="52.5" y="39.0" text-anchor="middle">far away</text></g><g class="nd n-b" data-t="Look at links" data-d="Compare the question with all neighbors of the current point."><rect x="137.0" y="2.0" width="115.0" height="51" rx="9"/><text class="nt" x="194.5" y="24.0" text-anchor="middle">Look at links</text><text class="ns" x="194.5" y="39.0" text-anchor="middle">30 to 60 texts</text></g><g class="nd n-a" data-t="Jump closer" data-d="Go to the neighbor that is closest to the question. Keep a list of the best candidates that were seen."><rect x="286.0" y="2.0" width="105.5" height="51" rx="9"/><text class="nt" x="338.8" y="24.0" text-anchor="middle">Jump closer</text><text class="ns" x="338.8" y="39.0" text-anchor="middle">to the best one</text></g><g class="nd n-t" data-t="No better one" data-d="If no neighbor is closer, the search ends. The best texts in the list are the result."><rect x="425.5" y="2.0" width="115.0" height="51" rx="9"/><text class="nt" x="483.0" y="24.0" text-anchor="middle">No better one</text><text class="ns" x="483.0" y="39.0" text-anchor="middle">stop</text></g><text class="el" x="266.6" y="74.5" text-anchor="middle">repeat</text></svg></div><figcaption>How a graph search finds the nearest text. Click a box.</figcaption></figure>
-<p>It is like asking for the way: from each place you go to the neighbor that is nearest to your goal. For 60 million texts, only some thousand comparisons are needed, a few milliseconds.</p>
+<p>The second idea is used most often. Each text is a point, and it gets links to about 16 to 32 similar texts. This is called a <strong>graph index</strong>, and the best known one is <strong><button type="button" class="tm" data-n="HNSW" data-x="A search index in which each text is linked to its nearest neighbours. The search jumps from neighbour to neighbour.">HNSW</button></strong>.</p>
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 542 87" style="width:542px" role="img" aria-label="How a graph search finds the nearest text. Click a box."><defs><marker id="mkvectorsearch1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M105.0 27.5H134.0" marker-end="url(#mkvectorsearch1)"/><path class="ed" d="M254.0 27.5H283.0" marker-end="url(#mkvectorsearch1)"/><path class="ed" d="M393.5 27.5H422.5" marker-end="url(#mkvectorsearch1)"/><path class="ed" d="M338.8 53.0V71.0H194.5V56.0" marker-end="url(#mkvectorsearch1)"/><g class="nd n-bx" data-t="Start point" data-d="The search always begins at the same few points. A small upper level has long links, so that it can cross the whole collection in a few jumps."><rect x="2.0" y="2.0" width="101.0" height="51" rx="9"/><text class="nt" x="52.5" y="24.0" text-anchor="middle">Start point</text><text class="ns" x="52.5" y="39.0" text-anchor="middle">far away</text></g><g class="nd n-b" data-t="Look at links" data-d="Compare the question with all neighbors of the current point."><rect x="137.0" y="2.0" width="115.0" height="51" rx="9"/><text class="nt" x="194.5" y="24.0" text-anchor="middle">Look at links</text><text class="ns" x="194.5" y="39.0" text-anchor="middle">16 to 32 texts</text></g><g class="nd n-a" data-t="Jump closer" data-d="Go to the neighbor that is closest to the question. Keep a list of the best candidates that were seen."><rect x="286.0" y="2.0" width="105.5" height="51" rx="9"/><text class="nt" x="338.8" y="24.0" text-anchor="middle">Jump closer</text><text class="ns" x="338.8" y="39.0" text-anchor="middle">to the best one</text></g><g class="nd n-t" data-t="No better one" data-d="If no neighbor is closer, the search ends. The best texts in the list are the result."><rect x="425.5" y="2.0" width="115.0" height="51" rx="9"/><text class="nt" x="483.0" y="24.0" text-anchor="middle">No better one</text><text class="ns" x="483.0" y="39.0" text-anchor="middle">stop</text></g><text class="el" x="266.6" y="74.5" text-anchor="middle">repeat</text></svg></div><figcaption>How a graph search finds the nearest text. Click a box.</figcaption></figure>
+<p>It is like asking for the way: from each place you go to the neighbor that is nearest to your goal. For 67 million texts, only some thousand comparisons are needed, a few milliseconds.</p>
 <table class="stack">
 <thead>
 <tr>
@@ -123,7 +123,7 @@ At 100 GB per second from memory            =  2.5 seconds for one question, on 
 <tr>
 <td>Extra memory</td>
 <td>Almost none</td>
-<td>About 256 bytes for each text, 15 GB for 60 million</td>
+<td>About 140 bytes for each text, 9 GB for 67 million</td>
 </tr>
 <tr>
 <td>Adding texts</td>
@@ -151,7 +151,7 @@ At 100 GB per second from memory            =  2.5 seconds for one question, on 
 <tr>
 <th>Stored as</th>
 <th>For one text</th>
-<th>For 60 million</th>
+<th>For 67 million</th>
 <th>What you lose</th>
 </tr>
 </thead>
@@ -159,19 +159,19 @@ At 100 GB per second from memory            =  2.5 seconds for one question, on 
 <tr>
 <td>32-bit numbers</td>
 <td>4,096 bytes</td>
-<td>246 GB</td>
+<td>274 GB</td>
 <td>Nothing</td>
 </tr>
 <tr>
 <td>8-bit numbers</td>
 <td>1,024 bytes</td>
-<td>61 GB</td>
+<td>69 GB</td>
 <td>Very little</td>
 </tr>
 <tr>
 <td>1 bit for each number</td>
 <td>128 bytes</td>
-<td>8 GB</td>
+<td>9 GB</td>
 <td>A lot, so you must check again</td>
 </tr>
 </tbody>
@@ -182,15 +182,15 @@ At 100 GB per second from memory            =  2.5 seconds for one question, on 
 <li>Load the exact numbers of only these 200 from the disk.</li>
 <li>Sort them again, and keep the best 50.</li>
 </ol>
-<pre data-lang="text" data-file="Our service: 60 million texts"><code>8-bit numbers in memory      61 GB
-Links of the network         15 GB
+<pre data-lang="text" data-file="Our service: 67 million texts"><code>8-bit numbers in memory      69 GB
+Links of the network         9 GB
 Texts and exact numbers      on disk
 One server with 128 GB       is enough. Two more copies for failures and speed.</code></pre>
 <p>So for most companies, vector search is <strong>not</strong> a big data problem. Three normal servers are enough. The hard parts are in the next two pages: finding the right text, and showing only what the user may see.</p>
 <div class="alt"><h4>What else you could do</h4><ul>
-<li><strong>An extension of the database you already have</strong>, such as pgvector for PostgreSQL. One system less to run, and permissions are in the same place. Good up to some ten million texts.</li>
+<li><strong>An extension of the database you already have</strong>, such as pgvector for PostgreSQL. One system less to run, and permissions are in the same place. Good up to about 5 million texts.</li>
 <li><strong>A special vector database.</strong> Better filters and easier growth to several servers, but one more system and one more copy of the data.</li>
-<li><strong>A normal search engine with vectors</strong>, such as OpenSearch. Word search and vector search in one place. Often the best choice for company documents, because you need both.</li>
+<li><strong>A normal search engine with vectors</strong>, such as OpenSearch. Keykeyword search and vector search in one place. Often the best choice for company documents, because you need both.</li>
 <li><strong>Everything on disk.</strong> Much cheaper for a billion texts, and a little slower. See DiskANN below.</li>
 </ul></div>
 <section class="xtra"><h2>When one server is not enough</h2>
@@ -204,7 +204,7 @@ The answer is as slow as the slowest shard</code></pre>
 <p><strong>How should you split?</strong> At random is a good start: every shard has the same work. Splitting by department looks clever, because then you ask fewer shards. But one department has 60% of the documents, and its shard is always overloaded.</p>
 </section><h2>What goes wrong in production</h2>
 <div class="lvl must">Must know</div>
-<div class="story"><h4>An invented incident: search became worse, and nobody changed it</h4><p>The model team updates the embedding model to a new version. New documents get numbers from the new model. The 60 million old ones keep their old numbers. No error appears. But questions about new pages find old and unrelated ones. It takes three weeks until somebody notices, because the answers still look like answers.</p></div>
+<div class="story"><h4>An invented incident: search became worse, and nobody changed it</h4><p>The model team updates the embedding model to a new version. New documents get numbers from the new model. The 67 million old ones keep their old numbers. No error appears. But questions about new pages find old and unrelated ones. It takes three weeks until somebody notices, because the answers still look like answers.</p></div>
 <p>The numbers of two models live in different worlds. Comparing them gives a score, but the score means nothing. Three rules prevent this:</p>
 <ul>
 <li>Store the name and version of the model <strong>with every vector</strong>.</li>
@@ -223,7 +223,7 @@ The answer is as slow as the slowest shard</code></pre>
 <tr>
 <td>Codes and names are not found</td>
 <td>Embeddings do not know them</td>
-<td>Add word search, see <a href="#hybrid-search">Chunking, hybrid search and reranking</a></td>
+<td>Add keyword search, see <a href="#hybrid-search">Chunking, hybrid search and reranking</a></td>
 </tr>
 <tr>
 <td>Recall falls slowly</td>
@@ -291,21 +291,21 @@ The answer is as slow as the slowest shard</code></pre>
 </tr>
 </tbody>
 </table>
-<div class="say"><h4>Say it in the interview</h4><p>"An embedding turns a text into numbers, so that similar meanings are close. For 60 million pieces I need about 76 GB in memory with 8-bit numbers, so one server and two copies are enough. I use an approximate index with about 95% recall, and I measure that every night against an exact search. It fails on codes and names, so I always combine it with word search."</p></div>
+<div class="say"><h4>Say it in the interview</h4><p>"An embedding turns a text into numbers, so that similar meanings are close. For 67 million chunks I need about 78 GB in memory with 8-bit numbers, so one server and two copies are enough for the size. I use an approximate index with about 95% recall, and I measure that every night against an exact search. It fails on codes and names, so I always combine it with keyword search."</p></div>
 <h3>Research and sources</h3>
 <ol class="refs">
 <li>Subramanya et al., "DiskANN", NeurIPS 2019. The authors wanted to search one billion vectors on one normal computer with 64 GB of memory and an SSD. They kept small versions of the vectors in memory and the network with the exact numbers on disk. The result: more than 5,000 questions per second, under 3 ms on average, and the true nearest text found in more than 95% of cases. What it means for you: very large collections do not need very large memory. The vectors in the test had only 128 numbers, so yours will need more space. <a target="_blank" rel="noopener" href="https://www.microsoft.com/en-us/research/publication/diskann-fast-accurate-billion-point-nearest-neighbor-search-on-a-single-node/">Paper</a></li>
-<li>Thakur et al., "BEIR", NeurIPS 2021. The authors tested ten search methods on 18 different collections, without training them for each one. Old word search (<button type="button" class="tm" data-n="BM25" data-x="The usual method for word search. Rare words count more, and long texts do not win only because they are long.">BM25</button>) was a strong and stable base. Methods with a second, more careful step were best on average, but cost more. Embedding search alone was often worse than word search. What it means for you: never trust embeddings alone on texts that they were not trained for. Models are better today, but the test on your own data is still necessary. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2104.08663">Paper</a></li>
+<li>Thakur et al., "BEIR", NeurIPS 2021. The authors tested ten search methods on 18 different collections, without training them for each one. Old keyword search (<button type="button" class="tm" data-n="BM25" data-x="The usual method for keyword search. Rare words count more, and long texts do not win only because they are long.">BM25</button>) was a strong and stable base. Methods with a second, more careful step were best on average, but cost more. Embedding search alone was often worse than keyword search. What it means for you: never trust embeddings alone on texts that they were not trained for. Models are better today, but the test on your own data is still necessary. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2104.08663">Paper</a></li>
 </ol>
 <h2>Spot the mistake</h2>
 <div class="lvl must">Must know</div>
 <p>Each statement sounds right, and is easy to say under pressure. Find the problem before you open it.</p>
 <details class="qa"><summary><span>&quot;We only accept texts with a score above 0.8.&quot;</span></summary><div><p>The range is different for each model, and often for each kind of question. A fixed limit throws away good texts for one question and lets bad ones in for another. Take the best 50 and let a second step judge them.</p></div></details>
 <details class="qa"><summary><span>&quot;Our vector database has 99% recall, so our search is 99% correct.&quot;</span></summary><div><p>Recall here only means: it finds the same texts as the exact search. If the embedding itself puts the wrong text first, both are wrong together. Measure with real questions and known right answers.</p></div></details>
-<details class="qa"><summary><span>&quot;Vector search understands meaning, so we can remove the old word search.&quot;</span></summary><div><p>Then "error TS-999", order numbers and product names are no longer found. Keep both.</p></div></details>
-<details class="qa"><summary><span>&quot;We have 60 million texts, so we need a cluster of 20 servers.&quot;</span></summary><div><p>With 8-bit numbers they fit into the memory of one server. You need two or three copies for safety, not 20 parts.</p></div></details>
+<details class="qa"><summary><span>&quot;Vector search understands meaning, so we can remove the old keyword search.&quot;</span></summary><div><p>Then "error TS-999", order numbers and product names are no longer found. Keep both.</p></div></details>
+<details class="qa"><summary><span>&quot;We have 67 million texts, so we need a cluster of 20 servers.&quot;</span></summary><div><p>With 8-bit numbers they fit into the memory of one server. You need two or three copies for safety, not 20 parts.</p></div></details>
 <section class="xtra"><h2>Check yourself</h2>
 <div class="lvl extra">Extra depth</div>
 <details class="qa"><summary><span>A larger model gives 3,072 numbers for each text, not 1,024. What changes?</span></summary><div><p>Three times the memory and about three times the reading for each comparison. Quality may be only a little better. Many modern models are trained so that you can cut the list and use only the first part. So test 1,024 against 3,072 with your own questions before you pay for it.</p></div></details>
 <details class="qa"><summary><span>How would you find almost identical documents in the collection?</span></summary><div><p>Search the nearest neighbors of each document and look at very high scores. Then compare the words, because "price 100" and "price 200" are almost the same for an embedding. For exact copies, a hash of the text is enough and much cheaper.</p></div></details>
-<details class="qa"><summary><span>Users ask in Hindi, and the documents are in English. What do you need?</span></summary><div><p>An embedding model that was trained on pairs in both languages, so that the same meaning is close in both. Test it with real Hindi questions. The word search does not help here, so also translate the question into English and search with both.</p></div></details></section>
+<details class="qa"><summary><span>Users ask in Hindi, and the documents are in English. What do you need?</span></summary><div><p>An embedding model that was trained on pairs in both languages, so that the same meaning is close in both. Test it with real Hindi questions. The keyword search does not help here, so also translate the question into English and search with both.</p></div></details></section>

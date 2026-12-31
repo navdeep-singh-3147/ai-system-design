@@ -33,9 +33,9 @@ Note the answer. It does not say "you may not see this file", because that would
 ## Three places to check {must}
 @flow Where permissions are checked. Click a box.
 col: a|Question|who is it?|bx|The user is signed in. The service reads the user's groups from the company directory, not from the request.
-col: b|Filter in the search|groups|b|Each piece in the index carries the groups that may read it. The search only looks at pieces with at least one group of this user.
-col: c|Check at the source|live, top 50|r|For the few pieces that were found, ask the original system: may this user open this document now?
-col: d|Model|sees only the rest|t|The model gets only pieces that passed both checks.
+col: b|Filter in the search|groups|b|Each chunk in the index carries the groups that may read it. The search only looks at chunks with at least one group of this user.
+col: c|Check at the source|live, sensitive ones|r|Only for sources such as salaries and legal: for the 8 chunks after the reranker, ask the original system: may this user open this document now?
+col: d|Model|sees only the rest|t|The model gets only chunks that passed both checks.
 col: e|Links|check again|a|When the user clicks a source, the original system checks once more.
 edge: a>b, b>c, c>d, d>e
 @end
@@ -44,16 +44,16 @@ Why two checks before the model? They protect against different things.
 
 | Check | Protects against | Weakness |
 |---|---|---|
-| Filter in the index | Finding forbidden pieces at all | The index is a copy, so it can be some minutes old |
-| Live check at the source | A right that was removed a minute ago | Too slow for thousands of pieces, fine for 50 |
+| Filter in the index | Finding forbidden chunks at all | The index is a copy, so it can be some minutes old |
+| Live check at the source | A right that was removed a minute ago | Too slow for thousands of chunks. Good for the last 8, from sensitive sources |
 
 @live The interviewer pushes on the two checks
 I: You check live at the source. Then why do you need the filter in the index?
-Y: Because of what is left. Say the intern may see 2% of all documents. Without the filter, I find the best 100 pieces of the whole company and then remove what is forbidden. On average only 2 remain, and in 13% of the questions none.
-I: Then take 1,000 pieces instead of 100.
-Y: Then I must ask the source system 1,000 times for one question. And a person who may see 0.1% still gets only one piece. The filter must be inside the search.
+Y: Because of what is left. Say the intern may see 2% of all documents. Without the filter, I find the best 100 chunks of the whole company and then remove what is forbidden. On average only 2 remain, and in 13% of the questions none.
+I: Then take 1,000 chunks instead of 100.
+Y: Then I must check 1,000 documents for one question. And a person who may see 0.1% still gets only one chunk. The filter must be inside the search.
 I: And why not only the filter?
-Y: Because the index is a copy. When HR removes somebody from a group at 10:00, the index may learn it at 10:05. For most files that is acceptable. For salary files it is not. The live check closes these five minutes.
+Y: Because the index is a copy. When HR removes somebody from a group at 10:00, the index may learn it at 10:05. For most files that is acceptable. For salary files it is not. There, the live check closes these five minutes, for the few chunks that would go to the model.
 N: The candidate had a number for each side: 13% empty answers without the filter, five minutes of risk without the live check.
 @end
 
@@ -69,13 +69,13 @@ This is a technical detail that interviewers like.
 So the filter must work *during* the search. But a network index has a problem with this: it walks from neighbor to neighbor, and if most neighbors are forbidden, the way is blocked. Good engines do one of these things:
 
 - **Walk through forbidden texts, but never return them.** Works well if the user may see more than about 5%.
-- **If the allowed set is small, compare with all of it.** 0.1% of 60 million is 60,000 texts. An exact search in them takes some milliseconds, and it is perfect.
+- **If the allowed set is small, compare with all of it.** 0.1% of 67 million is 67,000 texts. An exact search in them takes some milliseconds, and it is perfect.
 - **Choose between the two** by the size of the allowed set. This is what you want.
 
 Ask this question when you choose a database: "What happens with a filter that allows 0.1%?" Many products become slow or return too little.
 
-## What do you store with each piece? {must}
-```json file="One piece in the index"
+## What do you store with each chunk? {must}
+```json file="One chunk in the index"
 {
   "piece_id": "doc-8812#4",
   "text": "In Mumbai and Delhi, it is 9,000 rupees ...",
@@ -88,12 +88,12 @@ Ask this question when you choose a database: "What happens with a filter that a
   "source_version": 17
 }
 ```
-**Store groups, not people.** Suppose a file is open to "all-staff" with 40,000 people. With names, you store 40,000 entries on every piece. And when one person joins, millions of pieces must change. With groups, you store one word, and a new person changes nothing in the index.
+**Store groups, not people.** These entries are often called **ACL tokens**: a group, a single user, or one token for everybody. Suppose a file is open to "all-staff" with 20,000 people. With names, you store 20,000 entries on every chunk. And when one person joins, millions of chunks must change. With groups, you store one word, and a new person changes nothing in the index.
 
 ```text file="Who changes what?"
 Priya leaves the finance group      The index does not change. Her next question has fewer groups. At once.
-A file is opened for marketing      Only the pieces of this file change. Some minutes.
-A whole folder gets new rights      Maybe 200,000 pieces change. This is the slow case. Plan for it.
+A file is opened for marketing      Only the chunks of this file change. Some minutes.
+A whole folder gets new rights      Maybe 200,000 chunks change. This is the slow case. Plan for it.
 ```
 
 ### Difficult rights
@@ -104,7 +104,9 @@ A whole folder gets new rights      Maybe 200,000 pieces change. This is the slo
 | A file shared by a link | No group at all | Leave it out, or treat it as private |
 | Different systems, different names | "HR" in one system is "People" in another | One table that connects them. If unsure, no access |
 
-The last three words are the most important rule: **if unsure, no access.**
+The last three words are the most important rule: **if unsure, no access.** This is called **fail closed**. If the rights of a document cannot be read, it is stored for "nobody", and an alarm goes off.
+
+**Keep the rights apart from the vectors.** If only the rights change, you change the small list and not the embeddings. That is 100 to 1,000 times cheaper, so it can be fast.
 
 ## Leaks that a filter does not stop {must}
 Even with perfect filters, secrets can escape in other ways. Interviewers like these, because few people think of them.
@@ -112,12 +114,12 @@ Even with perfect filters, secrets can escape in other ways. Interviewers like t
 - **The answer cache.** The head of HR asks for the salary table. The answer is stored. Then the intern asks the same question and gets the stored answer. So the groups must be part of the cache key, or answers from restricted files are never stored.
 - **The conversation history.** Priya asked about a project, then left the team. The old answer is still in her chat. Decide what should happen, and write it down.
 - **Titles and counts.** "I found 3 documents, but you may not see them" already says a lot. "Restructuring Pune office.docx" says everything.
-- **Logs.** The complete prompt, with the secret pieces, is stored in the log, and 50 engineers can read the logs. Logs need the same rights as the documents.
+- **Logs.** The complete prompt, with the secret chunks, is stored in the log, and 50 engineers can read the logs. Logs need the same rights as the documents.
 - **Training.** If a model is trained on all documents, nobody can remove a secret from it later. So never train on restricted texts. Search in them.
 
 @live The interviewer pushes on leaks
 I: Two people ask exactly the same question. Do you use the stored answer?
-Y: Only if both would find the same pieces. I use the question and the sorted list of the user's groups as the key. In practice, that helps mostly for questions to documents that everybody may read.
+Y: Only if both would find the same chunks. I use the question and the sorted list of the user's groups as the key. In practice, that helps mostly for questions to documents that everybody may read.
 I: The security team says: the assistant itself has access to everything. If somebody attacks it, everything is lost.
 Y: They are right about the danger. So the assistant has no right of its own. It passes on the user's identity, and the search runs with the user's rights. If somebody takes over the assistant, they get what this one user could see anyway.
 I: And the program that fills the index? It must read everything.
@@ -133,16 +135,16 @@ A policy changes at 9:00. When does the assistant know it? Follow one change:
 | 09:00:00 | HR saves version 18 of the travel policy |
 | 09:00:02 | The source sends a message: "document 8812 changed" |
 | 09:00:10 | The import reads the new version and its rights |
-| 09:00:15 | It is cut into 12 pieces. 10 are the same as before, 2 are new |
-| 09:00:17 | Only the 2 new pieces get new embeddings |
-| 09:00:20 | New pieces are added, and in the same step the old ones are removed |
+| 09:00:15 | It is cut into 12 chunks. 10 are the same as before, 2 are new |
+| 09:00:17 | Only the 2 new chunks get new embeddings |
+| 09:00:20 | New chunks are added, and in the same step the old ones are removed |
 | 09:00:21 | The next question finds version 18 |
 
 Three details decide if this works:
 
 @steps
-1. **Compare pieces by a hash of their text.** Then a small change costs 2 embeddings and not 12. For 200,000 changed documents a day, that is the difference between hours and minutes.
-2. **Add and remove together.** If you remove first, there is a moment without an answer. If you add first, there is a moment with two different answers. So give all pieces of a document a version number, and switch the number in one step.
+1. **Compare chunks by a hash of their text.** Then a small change costs 2 embeddings and not 12. For 200,000 changed documents a day, that is the difference between hours and minutes.
+2. **Add and remove together.** If you remove first, there is a moment without an answer. If you add first, there is a moment with two different answers. So give all chunks of a document a version number, and switch the number in one step.
 3. **Do not trust the messages alone.** Messages get lost. So every night, a second job compares the list of all documents in the source with the index and repairs the differences.
 @end
 
@@ -161,7 +163,7 @@ So write down for every answer **which documents were used**. Without this list,
 
 @live The interviewer pushes on freshness
 I: How fresh do you promise to be?
-Y: Three promises, because three things have different risks. A changed text: 15 minutes. A deleted file or a removed right: 1 minute, and the live check makes it immediate. A completely new source with a million files: one or two days.
+Y: Three promises, because three things have different risks. A changed text: 95% within 5 minutes. A deleted file or a removed right: 95% within 60 seconds and all within 15 minutes, and for sensitive sources the live check makes it immediate. A completely new source with a million files: one or two days.
 I: Your import is behind. It has 300,000 documents in the queue. What do you do first?
 Y: Not first come, first served. First deletions and rights, because a mistake there is a leak. Then changes to documents that people really open. Last the rest.
 I: How do users know that something is not fresh?
@@ -183,22 +185,22 @@ The assistant did nothing wrong. The rights were wrong before, but nobody could 
 | What you see | Likely cause | What you do |
 |---|---|---|
 | "I found nothing" for people in small teams | Filtering after the search | Filter inside the search |
-| An answer from a deleted file | A lost message | Nightly comparison, live check |
-| Different answers for the same question | Old and new pieces at the same time | One version number per document, switched in one step |
+| An answer from a deleted file | A lost message | Nightly comparison |
+| Different answers for the same question | Old and new chunks at the same time | One version number per document, switched in one step |
 | Search is slow for some users | They are in 2,000 groups | Combine groups, and store a short list per user |
-| A removed person still gets answers | Groups are kept too long | Keep them for one minute, check live |
+| A removed person still gets answers | Groups are kept too long | Keep them for 30 to 60 seconds |
 
 ## Decisions to remember {must}
 | Decision | Choose | Because | Look again when |
 |---|---|---|---|
 | Who protects secrets | The search, never the prompt | The model cannot tell what it never saw | Never |
 | What to store | Groups, allowed and denied | People change all the time, groups rarely | Never |
-| Filter | Inside the search, plus a live check for 50 pieces | No empty answers, no old rights | The source system is too slow |
+| Filter | Inside the search, plus a live check for sensitive sources | No empty answers, no old rights where it matters | The source system is too slow |
 | If unsure | No access | A missing answer is better than a leak | Never |
 | Updates | Messages, plus a nightly comparison | Messages get lost | Never only one of them |
 
 @say
-"What the user may not see never reaches the model. Each piece stores the groups that may read it, and the filter runs inside the search. For the 50 pieces that are found, I ask the source system live, so a removed right works at once. Texts are fresh within 15 minutes, deletions within one. And the cache, the logs and the chat history follow the same rights, because they are copies too."
+"What the user may not see never reaches the model. Each chunk stores the groups that may read it, and the filter runs inside the search. For sensitive sources, I also ask the source system live for the few final chunks, so a removed right works at once. Edited texts are fresh within 5 minutes, removed rights within 60 seconds in 95% of the cases. And the cache, the logs and the chat history follow the same rights, because they are copies too."
 @end
 
 ### Research and sources
@@ -215,8 +217,8 @@ The model has already read them. A clever question, or a hidden text in another 
 @q "We filter the results after the search, that is simple and safe."
 Safe, yes. But a person who may see 2% of the documents gets no result in 13% of the questions, although the answer exists.
 @end
-@q "We store all user names that may read a file with each piece."
-Then one new employee changes millions of pieces. Store groups, and find out the user's groups at question time.
+@q "We store all user names that may read a file with each chunk."
+Then one new employee changes millions of chunks. Store groups, and find out the user's groups at question time.
 @end
 @q "We cache answers, because many people ask the same."
 The next person may have other rights. Put the groups into the key, or only store answers from open documents.
@@ -224,7 +226,7 @@ The next person may have other rights. Put the groups into the key, or only stor
 
 ## Check yourself {extra}
 @q The source system can only answer 10 permission checks per second. What do you do?
-Ask for all 50 pieces in one call, if it allows that. Keep each result for 30 to 60 seconds. For open documents, skip the check. And for the most sensitive sources, keep it always, even if it is slow: a slow answer is better than a leak.
+Ask for all 8 chunks in one call, if it allows that. Keep each result for 30 to 60 seconds. For normal documents, the filter is enough. For the most sensitive sources, keep the check always, even if it is slow: a slow answer is better than a leak.
 @end
 @q A manager asks: "Summarize all feedback about my team." She may read each single file. Is there still a problem?
 Maybe. Each file alone is allowed, but together they can show something that nobody wanted to show, such as who wrote the anonymous comments. Rights for single files do not cover this. Talk to HR and the legal team, and leave such sources out until it is clear.

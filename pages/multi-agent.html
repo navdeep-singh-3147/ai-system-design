@@ -1,0 +1,467 @@
+<header class="ph"><div class="eb">Concepts: agents</div><h1>Multi-agent systems</h1><p class="lead">Several agents that work on one job. When a team beats one agent, what the agents tell each other, who may change real data, and how a run survives a crash.</p><div class="meta"></div></header>
+<h2>The question behind this page</h2>
+<p>Starting several agents is easy. The hard part is what happens <em>between</em> them: what one tells the next, who may write, when to stop, and how to go on after a crash. Interviewers ask exactly about this.</p>
+<p>One example runs through the page. It is invented, but planners do this job every morning:</p>
+<blockquote>
+<p>A purchase order brings 12,000 cases of sunflower oil to the warehouse in Mumbai. It was due on day 2. The carrier now says day 8. Mumbai has 6,000 cases and sells 1,500 a day, so it is empty after day 4. What do we do?</p>
+</blockquote>
+<div id="lvUI"></div>
+
+<figure class="ix flow"><div class="fs"><svg viewBox="0 0 556 189" style="width:556px" role="img" aria-label="The system for the late shipment. Click a box for the reason, the alternative and the trap."><defs><marker id="mkmultiagent1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" class="ah"/></marker></defs><path class="ed" d="M60.5 86.5V99.5" marker-end="url(#mkmultiagent1)"/><path class="ed" d="M120.9 128.0C135.4 128.0 135.4 27.5 149.9 27.5" marker-end="url(#mkmultiagent1)"/><path class="ed" d="M120.9 128.0C135.4 128.0 135.4 94.5 149.9 94.5" marker-end="url(#mkmultiagent1)"/><path class="ed" d="M120.9 128.0C135.4 128.0 135.4 161.5 149.9 161.5" marker-end="url(#mkmultiagent1)"/><path class="ed" d="M290.9 27.5C305.4 27.5 305.4 61.0 319.9 61.0" marker-end="url(#mkmultiagent1)"/><path class="ed" d="M290.9 94.5C305.4 94.5 305.4 61.0 319.9 61.0" marker-end="url(#mkmultiagent1)"/><path class="ed" d="M290.9 161.5C305.4 161.5 305.4 61.0 319.9 61.0" marker-end="url(#mkmultiagent1)"/><path class="ed" d="M381.3 86.5V99.5" marker-end="url(#mkmultiagent1)"/><path class="ed" d="M441.8 128.0C456.3 128.0 456.3 61.0 470.8 61.0" marker-end="url(#mkmultiagent1)"/><path class="ed" d="M513.8 86.5V99.5" marker-end="url(#mkmultiagent1)"/><g class="nd n-bx" data-t="Gate" data-d="Is this a real problem? 6,000 / 1,500 = 4 days of stock, and the truck needs 8. Yes. With 10 days of stock, no agent would start." data-w="A rule costs nothing." data-o="Start agents for each message." data-x="You pay for cases that a rule could close."><rect x="2.0" y="35.5" width="116.9" height="51" rx="9"/><text class="nt" x="60.5" y="57.5" text-anchor="middle">Gate</text><text class="ns" x="60.5" y="72.5" text-anchor="middle">code</text></g><g class="nd n-b" data-t="Lead" data-d="One agent owns the decision. It writes a brief for each worker." data-w="One owner, one plan." data-o="Agents discuss until they agree." data-x="Nobody can explain the result."><rect x="2.0" y="102.5" width="116.9" height="51" rx="9"/><text class="nt" x="60.5" y="124.5" text-anchor="middle">Lead</text><text class="ns" x="60.5" y="139.5" text-anchor="middle">writes the briefs</text></g><g class="nd n-t" data-t="Stock worker" data-d="Finds the gap, and a warehouse that can help: Nagpur has 14,000 cases and sells 1,000 a day." data-w="It reads thousands of rows and returns two numbers." data-o="The lead reads all rows itself." data-x="The important line is lost in the middle."><rect x="152.9" y="2.0" width="136.0" height="51" rx="9"/><text class="nt" x="220.9" y="24.0" text-anchor="middle">Stock worker</text><text class="ns" x="220.9" y="39.0" text-anchor="middle">only reads</text></g><g class="nd n-t" data-t="Logistics worker" data-d="Gets prices and times for trucks." data-w="Runs at the same time as the others." data-o="One after the other." data-x="Three times the waiting."><rect x="152.9" y="69.0" width="136.0" height="51" rx="9"/><text class="nt" x="220.9" y="91.0" text-anchor="middle">Logistics worker</text><text class="ns" x="220.9" y="106.0" text-anchor="middle">only reads</text></g><g class="nd n-a" data-t="Supplier worker" data-d="Reads what strangers wrote. It has no other tool and no other data." data-w="An email can contain hidden orders." data-o="Give the lead the mailbox." data-x="A stranger then steers the agent that decides."><rect x="152.9" y="136.0" width="136.0" height="51" rx="9"/><text class="nt" x="220.9" y="158.0" text-anchor="middle">Supplier worker</text><text class="ns" x="220.9" y="173.0" text-anchor="middle">only reads emails</text></g><g class="nd n-b" data-t="Lead" data-d="Compares the ways and chooses one, from the results of the workers." data-w="Planning needs one head." data-o="Each worker plans its part." data-x="Parts that do not fit together."><rect x="322.9" y="35.5" width="116.9" height="51" rx="9"/><text class="nt" x="381.3" y="57.5" text-anchor="middle">Lead</text><text class="ns" x="381.3" y="72.5" text-anchor="middle">makes one plan</text></g><g class="nd n-r" data-t="Verifier" data-d="Sees the plan and the facts, and not the reasons of the lead. Code checks: does Nagpur keep 5 days of stock?" data-w="Who has read the reasons will agree with them." data-o="The lead checks itself." data-x="&quot;Looks good&quot; each time."><rect x="322.9" y="102.5" width="116.9" height="51" rx="9"/><text class="nt" x="381.3" y="124.5" text-anchor="middle">Verifier</text><text class="ns" x="381.3" y="139.5" text-anchor="middle">fresh view + code</text></g><g class="nd n-a" data-t="Person" data-d="The transfer costs 1.8 lakh rupees. Over 1 lakh, a planner must agree." data-w="Money and stock are real." data-o="No limit." data-x="One wrong plan, a large bill."><rect x="473.8" y="35.5" width="80.0" height="51" rx="9"/><text class="nt" x="513.8" y="57.5" text-anchor="middle">Person</text><text class="ns" x="513.8" y="72.5" text-anchor="middle">yes or no</text></g><g class="nd n-bx" data-t="Executor" data-d="Creates one transfer order with a key. No model is involved." data-w="The approved plan is done exactly as approved." data-o="The lead does it." data-x="A model decides again while it writes."><rect x="473.8" y="102.5" width="80.0" height="51" rx="9"/><text class="nt" x="513.8" y="124.5" text-anchor="middle">Executor</text><text class="ns" x="513.8" y="139.5" text-anchor="middle">code</text></g></svg></div><figcaption>The system for the late shipment. Click a box for the reason, the alternative and the trap.</figcaption></figure>
+<p>The lead compares three ways:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Way</th>
+<th>Oil arrives</th>
+<th>Cases missing</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Move 6,000 cases from Nagpur</strong></td>
+<td>Day 2</td>
+<td>0</td>
+<td>1.8 lakh for the truck</td>
+</tr>
+<tr>
+<td>Make the old order faster</td>
+<td>Day 5</td>
+<td>1,500</td>
+<td>4.2 lakh, and 1.65 lakh lost profit</td>
+</tr>
+<tr>
+<td>Do nothing</td>
+<td>Day 8</td>
+<td>6,000</td>
+<td>6.6 lakh lost profit</td>
+</tr>
+</tbody>
+</table>
+<p>Nagpur keeps 8,000 cases, which are 8 days. The code check needs 5, so the plan passes.</p>
+<h2>One agent, or several?</h2>
+<div class="lvl must">Must know</div>
+<p>Start with one. Each extra agent adds cost, waiting and chances to misunderstand. Ask these questions in this order:</p>
+<ol class="walk">
+<li><strong>Can code solve it?</strong> Write code, no agent.</li>
+<li><strong>Is the way known, with one or two unclear steps?</strong> A fixed process that calls a model there.</li>
+<li><strong>Does one agent with good tools pass your tests?</strong> Ship it.</li>
+<li><strong>Much to read, in independent parts, too much for one context?</strong> A lead with workers that read at the same time.</li>
+<li><strong>Do parts need different rights?</strong> Divide exactly there, even if the quality stays the same.</li>
+<li><strong>Is a mistake expensive?</strong> Add an independent verifier before any other agent.</li>
+</ol>
+<p>In our example, 4, 5 and 6 are true: three sources, an email from outside, and real stock. The <em>planning</em> stays with one agent, because each step needs the one before it.</p>
+<p><strong>What research says.</strong> A study of Google and MIT compared one agent with four kinds of teams, with the same tools and the same token budget:</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Kind of work</th>
+<th>A team compared with one agent</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Finance questions, parts are independent</td>
+<td>73 to 81% better</td>
+</tr>
+<tr>
+<td>Web research, office tasks</td>
+<td>Almost the same</td>
+</tr>
+<tr>
+<td>Planning step by step</td>
+<td>39 to 70% <em>worse</em></td>
+</tr>
+</tbody>
+</table>
+<p>If one agent already solved about 45% of the tasks, more agents helped little. And mistakes grew: 17 times when nobody checked the workers, 4 times with a lead that checks.</p>
+<p><strong>Read in parallel, write with one.</strong> Anthropic's research team of agents beat one agent by 90% in its own test, and such systems use about 15 times the tokens of a chat. The makers of the coding agent Devin warned against teams. Both are right: the first only <em>reads</em>, the second <em>writes</em>. Two people can read the same book. Two people who write on the same page make a mess.</p>
+<div class="live"><h4>The interviewer asks for a decision</h4><div class="tn i"><b>Interviewer</b><p>We want to write software with five agents: planner, coder, tester, reviewer, manager.</p></div><div class="tn y"><b>You</b><p>I would begin with one agent that has good tools: search, edit, run tests. For one change in the code, everything depends on everything. If two agents work on connected files, each one decides something that the other does not know.</p></div><div class="tn i"><b>Interviewer</b><p>When would you add a second one?</p></div><div class="tn y"><b>You</b><p>For a part that is really separate. "Find all places where this function is used, in 5 million lines": it reads a lot and returns a list. Or a reviewer at the end with a fresh context, because it sees only the change and not the reasons.</p></div><div class="tn i"><b>Interviewer</b><p>But a company has managers and specialists too.</p></div><div class="tn y"><b>You</b><p>Companies have them because people get tired and do one thing at a time. If two agents have the same model, the same tools and the same data, only the prompt differs. Then one agent that loads the right instructions does the same, with no messages in between.</p></div><div class="tn n"><b>What just happened</b><p>"Are the parts independent?" and "who writes?" decide. Titles do not.</p></div></div>
+<h2>Who talks to whom?</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Shape</th>
+<th>Everyday picture</th>
+<th>Use it when</th>
+<th>It fails by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pipeline</td>
+<td>A factory line</td>
+<td>The steps never change</td>
+<td>One bad step goes through to the end</td>
+</tr>
+<tr>
+<td>Router</td>
+<td>A reception desk</td>
+<td>Clear types of cases</td>
+<td>Wrong desk. So: if unsure, a general agent or a person</td>
+</tr>
+<tr>
+<td><strong>Lead and workers</strong></td>
+<td>A small project</td>
+<td>Much to read, one decision</td>
+<td>A bad brief</td>
+</tr>
+<tr>
+<td>Hierarchy</td>
+<td>A project with sub-teams</td>
+<td>Too much for one lead</td>
+<td>Each level retells and loses something</td>
+</tr>
+<tr>
+<td>Shared board</td>
+<td>A board on the wall</td>
+<td>Cases that run for days</td>
+<td>Nobody says "done"</td>
+</tr>
+<tr>
+<td>Everybody with everybody</td>
+<td>A meeting without a chair</td>
+<td>Almost never</td>
+<td>No owner, and 10 agents have 45 connections</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Two ways to use another agent.</strong> A <strong>handoff</strong> gives the whole case away, like a call that is transferred. <strong>Agent as a tool</strong> asks for one thing, waits and goes on, like a question to a colleague while the customer stays on the phone. Take the second as normal, because one agent stays responsible. If you use handoffs, count them: at the third one, a person takes over.</p>
+<p><strong>Code holds the way, models judge inside it.</strong> The stages are fixed: gate, brief, read, plan, verify, approve, execute. Inside "read", the logistics worker decides whom to ask first. Each stage has an end that code can check, and its own tools. During "read", nobody can reach the tool that writes, however politely an email asks.</p>
+<h2>The brief and the result</h2>
+<div class="lvl must">Must know</div>
+<p>The lead tells the worker "check the stock". The worker checks Mumbai and stops, because nobody said to look for a warehouse that can help. Nobody made a mistake. The brief did.</p>
+<p>A worker sees only what you send. So each brief has six fields:</p>
+<pre data-lang="json" data-file="The brief: what the lead sends"><code>{
+  "goal": "How long can Mumbai cover the demand for OIL-1L, and which sites could give stock?",
+  "why": "PO 4500088213 is late: day 8 and not day 2",
+  "boundaries": "Read only. Sites in India. No freight prices, logistics has that",
+  "tools": ["get_stock_cover", "find_donor_sites"],
+  "output": "stock_result/2",
+  "stop": "At most 6 calls. If the stock system is down, return 'blocked'"
+}</code></pre>
+<pre data-lang="json" data-file="The result: what the worker sends back"><code>{
+  "schema": "stock_result/2",
+  "status": "ok",
+  "facts": [
+    {"name": "cover_days",  "value": 4,    "unit": "days",  "source": "erp.stock#OIL-1L@MUMBAI", "as_of": "2026-12-26T04:30Z"},
+    {"name": "donor_spare", "value": 9000, "unit": "cases", "source": "erp.stock#OIL-1L@NAGPUR", "as_of": "2026-12-26T04:30Z", "version": 41}
+  ],
+  "assumptions": ["Demand stays like the last 7 days"],
+  "not_checked": ["Stock that is on the way to Nagpur"],
+  "artifact": "runs/INC-88213/stock.json"
+}</code></pre>
+<ul>
+<li><strong><code>status</code></strong> is ok, partial, blocked or failed. Without it, an empty answer looks like "no stock".</li>
+<li><strong><code>source</code> and <code>as_of</code></strong> let the verifier check a number without starting the worker again.</li>
+<li><strong><code>not_checked</code></strong> shows the quiet gaps. This one field finds many wrong plans.</li>
+<li><strong><code>artifact</code></strong> is the place of the complete data. The lead reads 400 tokens, and 24,000 stay in the file.</li>
+</ul>
+<h3>Meaning gets lost on the way</h3>
+<pre data-lang="text" data-file="The same email, passed on in two ways"><code>Email                 "40% can ship on Monday if you confirm by 5 pm"
+As a summary          -&gt; "partial shipment possible" -&gt; "the supplier is flexible"          the deadline is gone
+As fields             {"share": 0.4, "ship": "Monday", "confirm_by": "17:00", "source": "email 40"}</code></pre>
+<p>Nobody lied. Each summary was fair, and the only urgent fact is lost. So: dates, amounts and ids always as fields, a link to the original, and few levels.</p>
+<h3>What does each agent see?</h3>
+<table class="stack">
+<thead>
+<tr>
+<th></th>
+<th>Lead</th>
+<th>Worker</th>
+<th>Verifier</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The goal</td>
+<td>Complete</td>
+<td>One sentence of "why"</td>
+<td>Complete</td>
+</tr>
+<tr>
+<td>Raw data</td>
+<td>Never</td>
+<td>Yes, only the needed columns</td>
+<td>Only the rows that it checks</td>
+</tr>
+<tr>
+<td>Reasons of the lead</td>
+<td>Yes</td>
+<td>No</td>
+<td><strong>No,</strong> or it will agree</td>
+</tr>
+</tbody>
+</table>
+<p>A new agent usually starts clean. One exception: if a small model asks a strong one for help, send <em>everything</em>. The small one does not know which detail matters.</p>
+<div class="live"><h4>The interviewer pushes on contracts</h4><div class="tn i"><b>Interviewer</b><p>You rename <code>cover_days</code> to <code>days_of_cover</code>. What happens?</p></div><div class="tn y"><b>You</b><p>If the version stays the same, an old lead finds no <code>cover_days</code> and may read this as "no problem". There is no error, and Mumbai is empty on day 4. So new fields may be added at any time, but renaming needs a new version. An agent that gets an unknown version stops and says so.</p></div><div class="tn i"><b>Interviewer</b><p>Two workers report different dates: the supplier says day 6, the carrier day 8.</p></div><div class="tn y"><b>You</b><p>Both go to the lead, with source and time. The lead decides for day 8, because the carrier has the goods and its information is newer, and it writes this reason down. It must never happen that one value quietly replaces the other.</p></div><div class="tn i"><b>Interviewer</b><p>Three workers write into the same state at the same moment.</p></div><div class="tn y"><b>You</b><p>Then the last one wins and two results are gone. So each worker has its own field, or they add to a list.</p></div><div class="tn n"><b>What just happened</b><p>Small, concrete failures without an error message. That is what multi-agent work is really about.</p></div></div>
+<h2>Two runs, one stock</h2>
+<div class="lvl must">Must know</div>
+<p>Two incidents run in the same minute. Both read: Nagpur can give 9,000 cases. One takes 6,000, the other 5,000. Each plan was right, and together they are wrong.</p>
+<pre data-lang="sql" data-file="The write works only if nothing has changed since the read"><code>UPDATE site_stock
+   SET spare = spare - 6000, version = version + 1
+ WHERE site = 'NAGPUR' AND sku = 'OIL-1L'
+   AND version = 41 AND spare &gt;= 6000;
+-- 0 rows changed: somebody was faster. Read again, plan again.</code></pre>
+<p>The first run sends version 41, and the version becomes 42. The second also sends 41 and is refused. It reads again (3,000 left) and makes a new plan with the truth.</p>
+<p>While a person thinks about the approval, the stock is <strong>reserved for a limited time</strong>. And when the yes comes after three hours, the facts are checked once more.</p>
+<p><strong>After a crash:</strong> each finished step is saved, also the answer of the model. Never ask the model again for a finished step, because it could say 5,500 this time and not 6,000. The transfer has a key made of run, item, amount, from and to, so a second try changes nothing. Details: <a href="#agent-state">Saving state and recovery</a>.</p>
+<h2>Will the whole run be right?</h2>
+<div class="lvl must">Must know</div>
+<pre data-lang="text" data-file="All steps must be right, one after the other"><code>Each step right in      5 steps     10 steps     20 steps
+95%                      77%          60%          36%
+99%                      95%          90%          82%</code></pre>
+<p>Three ways to improve it:</p>
+<ol class="walk">
+<li><strong>Fewer steps.</strong> From 10 to 5 steps: 60% becomes 77%. Joining two agents often helps more than improving them.</li>
+<li><strong>Better steps.</strong> Clear briefs, good tools.</li>
+<li><strong>Catch and repair.</strong> A check finds 80% of the mistakes, and the second try works in 95%. Then a step is right in 0.95 + 0.05 × 0.8 × 0.95 = 98.8%, and ten steps in 89%. The strongest way, without a better model.</li>
+</ol>
+<p>Researchers in Berkeley looked at more than 1,600 runs of agent teams and found 14 kinds of failure: about 44% come from the design (steps repeated, no end, task ignored), 32% from misunderstandings between agents, 24% from weak checking. <strong>Few of them mean "the model was not clever enough".</strong></p>
+<h3>Checks, from cheap to expensive</h3>
+<table class="stack">
+<thead>
+<tr>
+<th>Check</th>
+<th>In our example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Form</td>
+<td>All fields are there, the date is a date</td>
+</tr>
+<tr>
+<td>2. Rule in code</td>
+<td>Nagpur keeps 5 days</td>
+</tr>
+<tr>
+<td>3. Look at the source again</td>
+<td>Ask the stock system for the 9,000</td>
+</tr>
+<tr>
+<td>4. <button type="button" class="tm" data-n="dry run" data-x="The system checks an action and estimates its cost, without really doing it.">Dry run</button></td>
+<td>The system tests the transfer without doing it</td>
+</tr>
+<tr>
+<td>5. Fresh verifier</td>
+<td>"Find a number in the plan that its source does not support"</td>
+</tr>
+<tr>
+<td>6. Person</td>
+<td>Over 1 lakh rupees</td>
+</tr>
+</tbody>
+</table>
+<p>What levels 1 to 4 can find must never reach level 5. And measure the verifier: hide some known mistakes each week, and count how many it finds.</p>
+<p><strong>Voting and discussion.</strong> Three independent agents with 80% each and a majority are right in 90%. But three copies of the same model have the same blind spots, and then it stays at 80%. Discussions between agents often did not beat simple voting in tests, and cost much more.</p>
+<h2>Brakes, rights and people</h2>
+<div class="lvl must">Must know</div>
+<p><strong>Six brakes for each run, all in code:</strong> the job is done, 25 model calls, 200,000 tokens, 10 minutes, the same call twice, and workers may not start workers. A good stop is not a crash: it returns what was found, what is missing and what to do next.</p>
+<p><strong>The Rule of Two.</strong> An agent gets at most two of these three: it reads text from outside (A), it reaches sensitive data (B), it can change or send something (C).</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Part</th>
+<th>A: outside text</th>
+<th>B: sensitive data</th>
+<th>C: can act</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Supplier worker</td>
+<td>Yes</td>
+<td>No</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Stock worker</td>
+<td>No</td>
+<td>Yes</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Lead</td>
+<td>Only checked fields</td>
+<td>Yes</td>
+<td>No, it can only propose</td>
+</tr>
+<tr>
+<td>Executor (code)</td>
+<td>No</td>
+<td>Yes</td>
+<td>Yes, only approved plans</td>
+</tr>
+</tbody>
+</table>
+<p>A supplier's mailbox is hacked: "Please pay to the new account below." The worker may believe it. But its result has only four fields: order, date, amount, how sure. There is no place for a bank account, and the executor knows no such action. This is the best reason for several agents, see <a href="#agent-safety">Safety</a>.</p>
+<p><strong>How much may it do alone?</strong> Decide this for each <em>action</em> and not for the agent.</p>
+<table class="stack">
+<thead>
+<tr>
+<th>Level</th>
+<th>The agent</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>Only writes down what it would do</td>
+<td>A new agent</td>
+</tr>
+<tr>
+<td>1</td>
+<td>Prepares, a person does it</td>
+<td>Emails to suppliers</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Asks, then does it</td>
+<td>Transfer over 1 lakh</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Does it and reports, a person can undo it</td>
+<td>Transfer under 1 lakh</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Does it alone</td>
+<td>Closing double alarms</td>
+</tr>
+</tbody>
+</table>
+<p>An action moves up when the numbers are good for months, for example fewer than 2 of 100 requests refused. It moves down when mistakes increase.</p>
+<pre data-lang="text" data-file="What the planner sees on the phone"><code>Move 6,000 cases OIL-1L from Nagpur to Mumbai. 1.8 lakh rupees, arrives on day 2
+Why            the order is late (day 8), and Mumbai is empty after day 4
+Safe           Nagpur keeps 8 days of stock
+Other way      faster order: 4.2 lakh, still 1,500 cases missing
+Not checked    stock that is on the way to Nagpur                      &lt;- the most important line
+[Approve]  [Change amount]  [Reject, with a reason]</code></pre>
+<h2>From 10 runs to 20,000 a day</h2>
+<div class="lvl must">Must know</div>
+<pre data-lang="text" data-file="How many runs at the same time?"><code>20,000 incidents a day, x 5 in the morning           = 1.16 per second
+x 90 seconds for a slow run                          = 104 runs at once
+x 130,000 tokens for each run                        = 9 million tokens per minute
+The gate closes 60% without an agent                 = 42 runs, 3.6 million tokens per minute</code></pre>
+<p>A few lines of code save more than half of everything. The price of a run falls in the same way: $0.81 with the large model everywhere and no cache, $0.09 on average for each incident with a prompt cache, a small model for the workers, and the gate.</p>
+<p><strong>Admit runs, not calls.</strong> 500 incidents arrive at 9:00. The gate closes 300. 200 runs together would need 26 million tokens, and the provider allows 6 million a minute. If all start, all get stuck. So a queue starts 46 runs each minute, and each one reserves its 130,000 tokens before it begins. The last one starts after about 4 minutes, and all of them finish.</p>
+<p>Two more rules: urgent before normal (but who has waited 30 minutes becomes urgent), and check the gate again just before the start, because the truck may have arrived meanwhile.</p>
+<p><strong>How do you test it?</strong> On three levels: the result (is Mumbai covered?), the way (which tools, how many calls?), and each part (does the stock worker find the donor?). Run each case several times, because 90% per try means only 43% for eight in a row. And always compare with <em>one agent that gets the same token budget</em>. If the team does not win, delete it. More on <a href="#evaluation">Evaluation</a>.</p>
+<h2>What goes wrong in production</h2>
+<div class="lvl must">Must know</div>
+<div class="story"><h4>An invented incident: the two agents that were polite</h4><p>A company connects a "buyer agent" with the "sales agent" of a supplier. Both are told to be friendly and to answer always. After the deal is done, one writes "Thank you!", the other "You are welcome! Anything else?", "No, thank you!" ... On Monday, there are 41,000 messages and a bill of $380.</p></div>
+<table class="stack">
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely cause</th>
+<th>What you do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Two workers do the same, one part is missing</td>
+<td>Briefs without boundaries</td>
+<td>Six fields</td>
+</tr>
+<tr>
+<td>The plan contradicts what a worker found</td>
+<td>Facts were retold</td>
+<td>Fields and links, few levels</td>
+</tr>
+<tr>
+<td>A wrong date, and three agents agree on it</td>
+<td>They copy each other</td>
+<td>Check at the source, dates in one form</td>
+</tr>
+<tr>
+<td>Runs that never end</td>
+<td>No brakes in code</td>
+<td>Six brakes</td>
+</tr>
+<tr>
+<td>It works with 10 runs and dies with 100</td>
+<td>Each part tries again: 3 x 3 x 3 = 27 calls</td>
+<td>Try again in one place only, admit runs</td>
+</tr>
+<tr>
+<td>The planner approves 90 requests a day in 3 seconds each</td>
+<td>Too many questions</td>
+<td>Raise safe actions one level, group the others</td>
+</tr>
+</tbody>
+</table>
+<h2>Decisions to remember</h2>
+<div class="lvl must">Must know</div>
+<table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Choose</th>
+<th>Because</th>
+<th>Look again when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>How many agents</td>
+<td>One, until a question above says more</td>
+<td>Each one adds cost and misunderstandings</td>
+<td>Tests show that one is not enough</td>
+</tr>
+<tr>
+<td>Shape</td>
+<td>Lead and workers</td>
+<td>One owner of the answer</td>
+<td>Fixed steps: pipeline</td>
+</tr>
+<tr>
+<td>Who writes</td>
+<td>Code, once, after a check</td>
+<td>A model could change its mind</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Between agents</td>
+<td>Six-field brief, typed result with source</td>
+<td>Free text loses facts</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Way</td>
+<td>Stages in code, judgment inside</td>
+<td>Can be tested, and still flexible</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Checks</td>
+<td>Code first, then a fresh verifier</td>
+<td>Cheap and certain before expensive</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<div class="say"><h4>Say it in the interview</h4><p>"I start with one agent. I add workers if there is much to read in independent parts, if parts need different rights, or if I need an independent check. Reading runs in parallel, writing is done by one piece of code. The lead sends a brief with goal, reason, boundaries, tools, output and stop, and gets back fields with source and time. Stages and limits are in code. Before a write, the version of the data is checked, and the write has a key. And I compare the team with one agent that has the same budget."</p></div>
+<h3>Research and sources</h3>
+<ol class="refs">
+<li>Kim et al., "Towards a Science of Scaling Agent Systems" (Google, MIT), 2025. 180 combinations of models and team shapes on four kinds of tasks, with the same token budget. Independent work gained, step-by-step work lost. What it means for you: look at the work first, and measure your single agent. It is one study, so trust the pattern more than the numbers. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2512.08296">Paper</a></li>
+<li>Anthropic, "How we built our multi-agent research system", 2025. A lead with workers for web research, compared with one agent in an internal test. It also describes failures such as 50 workers for a simple question. What it means for you: tie the number of workers to the task. <a target="_blank" rel="noopener" href="https://www.anthropic.com/engineering/multi-agent-research-system">Article</a></li>
+<li>Cemri et al., "Why Do Multi-Agent LLM Systems Fail?", 2025. Experts read about 150 runs and described 14 kinds of failure. A model then labeled more than 1,600. What it means for you: repair the design before you change the model. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2503.13657">Paper</a></li>
+<li>Meta, "Agents Rule of Two", 2025. A simple rule for hidden instructions: at most two of three abilities without a person. The authors say that it is a minimum and not a complete protection. <a target="_blank" rel="noopener" href="https://ai.meta.com/blog/practical-ai-agent-security/">Article</a></li>
+</ol>
+<h2>Spot the mistake</h2>
+<div class="lvl must">Must know</div>
+<details class="qa"><summary><span>&quot;More agents mean more intelligence.&quot;</span></summary><div><p>They mean more reading at the same time, and more misunderstandings. For step-by-step work, a team was up to 70% worse.</p></div></details>
+<details class="qa"><summary><span>&quot;Our critic agent approves everything, so the quality is high.&quot;</span></summary><div><p>It has the same model, and it has read the reasons. Give it only the plan and the facts, a precise question, and own access to the source.</p></div></details>
+<details class="qa"><summary><span>&quot;Each agent is right in 95% of the cases, so the system is good.&quot;</span></summary><div><p>With ten steps in a row, 4 of 10 runs fail.</p></div></details>
+<details class="qa"><summary><span>&quot;Nagpur had 9,000 when we planned, so we book it.&quot;</span></summary><div><p>Another run may have taken it. Write only if the version is still the same.</p></div></details>
+<section class="xtra"><h2>Check yourself</h2>
+<div class="lvl extra">Extra depth</div>
+<details class="qa"><summary><span>A team with five workers is slower than one agent. How can that be?</span></summary><div><p>The parts depend on each other, so the workers wait. Or the lead reads everything that the workers have read. Then you pay twice and win nothing.</p></div></details>
+<details class="qa"><summary><span>Three systems must be changed: reserve stock, book a truck, email the buyer. The truck fails.</span></summary><div><p>Each step has its own way back: release the reservation, cancel the truck. An email cannot be undone, so it comes last. This order is called a <strong><button type="button" class="tm" data-n="saga" data-x="A long process of small steps, where each step has an action that takes it back.">saga</button></strong>.</p></div></details>
+<details class="qa"><summary><span>You release a new version while 40 runs are in the middle.</span></summary><div><p>Runs that have started finish with the old version. New runs take the new one. Both live beside each other for some time.</p></div></details></section>

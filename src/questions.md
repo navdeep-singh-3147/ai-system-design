@@ -160,14 +160,14 @@ By position and not by points, because the points have different scales. For eac
 @q What does a reranker do, and why not use it for everything?
 It reads question and text together, which is exact and slow. So only for the best 50.
 @end
-@q How do you choose the size of the pieces?
+@q How do you choose the size of the chunks?
 By structure: headings, tables, a question with its answer. Then test 2 or 3 sizes with real questions.
 @end
 @q How do you test search without the language model?
-Questions with the known right piece. Recall in the first 5, 10, 50. So you see in which step it gets lost.
+Questions with the known right chunk. Recall in the first 5, 10, 50. So you see in which step it gets lost.
 @end
 @q How do you handle permissions?
-Filter inside the search by the user's groups, and ask the source again for the final pieces. Never ask the model to keep a secret. [More](#access-freshness)
+Filter inside the search by the user's groups, and for sensitive sources ask the source again for the final chunks. Never ask the model to keep a secret. [More](#access-freshness)
 @end
 @q What is a hard negative?
 A wrong text that looks right to the present search. It teaches the most when you train an embedding model. [More](#embedding-training)
@@ -199,7 +199,7 @@ If the steps are always the same. A fixed process is cheaper, faster and can be 
 A common form to connect tools with assistants. It solves the connection and not the rights, and not bad descriptions.
 @end
 @q When several agents?
-Independent parts at the same time, separate context for much reading, or separate rights. Not to play roles. [More](#agent-patterns)
+Independent parts at the same time, separate context for much reading, or separate rights. Not to play roles. [More](#multi-agent)
 @end
 @q What is prompt injection, and how do you stop it?
 Text from outside that gives orders to the model. It cannot be stopped surely. So limit what the agent can do after it has read foreign text: no private data together with a way out. [More](#agent-safety)

@@ -117,7 +117,7 @@ Do this part *first* if you apply for a research or ML role. For an applied role
 | 78 * | [Reasoning models](#reasoning) | When does a vote help, and when does it harm? |
 | 79 * | [Prompting](#prompting), [Hallucination](#hallucination) | Sort 20 real mistakes of a prompt by cause |
 | 80 | [Training embedding models](#embedding-training) | Find five hard negatives in your own search |
-| 81 * | [Advanced RAG](#advanced-rag), [Agent patterns](#agent-patterns) | Say "no" to a graph and to five agents, with reasons |
+| 81 * | [Advanced RAG](#advanced-rag), [Agent patterns](#agent-patterns), [Multi-agent systems](#multi-agent) | Say "no" to a graph and to five agents, with reasons. Draw the late shipment |
 | 82 * | [Benchmarks](#benchmarks), [Releasing and operating](#llmops) | Take a public table apart with the four questions |
 | 83 | [Vision-language models](#vision), [Image generation](#diffusion) | Calculate tokens and GPUs for one product |
 | 84 | [Alignment](#alignment), [Looking inside a model](#interpretability) | Explain "there" and "used" |

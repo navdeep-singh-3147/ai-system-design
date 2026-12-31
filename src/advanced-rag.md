@@ -3,7 +3,7 @@ title: Advanced RAG and its alternatives
 lead: What to do when simple search and answer is not enough: search in several rounds, knowledge graphs, long context or training, and how to choose between them.
 ---
 ## The question behind this page
-Your assistant answers "What is our travel policy?" very well. Then somebody asks: "Which of our suppliers in Pune had more than two late deliveries, and do their contracts allow a penalty?" The answer stands in no single text. Simple RAG finds five similar pieces and writes something that sounds right.
+Your assistant answers "What is our travel policy?" very well. Then somebody asks: "Which of our suppliers in Pune had more than two late deliveries, and do their contracts allow a penalty?" The answer stands in no single text. Simple RAG finds five similar chunks and writes something that sounds right.
 
 The simple way is on [Chunking, hybrid search and reranking](#hybrid-search). First make that one good. Most problems are solved there.
 
@@ -24,7 +24,7 @@ Different questions need different machines. So the first step of a good system 
 | **Not in the documents** | "What will the weather be?" | Say no, or another tool |
 
 @live The interviewer gives you a difficult question
-I: "How many contracts end in 2027?" Your search finds 20 pieces with "2027". What does the model answer?
+I: "How many contracts end in 2027?" Your search finds 20 chunks with "2027". What does the model answer?
 Y: It counts what it sees, perhaps 14, and says it with confidence. The truth may be 340. This is one of the most dangerous mistakes of RAG, because the answer looks exact. So such questions must not go to the search at all.
 I: Where do they go?
 Y: When a contract is imported, a model reads the fields once: partner, start, end, amount. They go into a normal table. Then "how many" is one SQL query, and it is complete. See [design 20](#case-text2sql).
@@ -62,9 +62,9 @@ A question and its answer often use different words. There are tricks on both si
 |---|---|---|---|
 | Several versions of the question | Question | Search with three wordings, join the lists | Some 100 ms |
 | **HyDE** | Question | Let the model write an *invented* answer, and search with it. An invented answer looks more like the real one than the question does | One model call. Bad if it invents in a wrong direction |
-| Questions for each text | Text | Store three possible questions with each piece | Once, at the import |
-| Context for each piece | Text | One sentence: "This is from the policy for contractors, 2026" | Once |
-| Small to find, large to read | Text | Search with small pieces, but give the model the whole section around it | A larger prompt |
+| Questions for each text | Text | Store three possible questions with each chunk | Once, at the import |
+| Context for each chunk | Text | One sentence: "This is from the policy for contractors, 2026" | Once |
+| Small to find, large to read | Text | Search with small chunks, but give the model the whole section around it | A larger prompt |
 
 The tricks on the text side cost money once. The tricks on the question side cost time for every question. For a busy system, the text side is better.
 
@@ -73,7 +73,7 @@ A graph stores things and their relations: *supplier A — delivers to — facto
 
 @flow From texts to a graph, and two ways to use it. Click a box.
 col: a|Texts|contracts, emails|bx|The same material as before.
-col: b|Extract|things, relations|a|A model reads each piece: which companies, people, places are here, and how are they connected?
+col: b|Extract|things, relations|a|A model reads each chunk: which companies, people, places are here, and how are they connected?
 col: c|Join|same thing, one node|r|"Tata Motors", "Tata Motors Ltd." and "TML" must become one. This is the hardest step.
 col: d|Graph|nodes, edges|t|Now you can follow relations over several steps. ;; e|Summaries|for each group|b|Things that belong together form a group. Each group gets a summary, written before anybody asks.
 col: f|Answer|follow or read|bx|Questions with several steps follow the edges. Overview questions read the summaries.
@@ -168,7 +168,7 @@ A mistake in normal search shows a wrong *text*, and the reader can notice it. A
 For questions about one fact, it is often not better, and it costs much more. It has its own field: relations and overviews.
 @end
 @q "The answer lists 14 contracts with sources, so 14 is right."
-Each of the 14 is right. The number is not. The search showed only the best 20 pieces.
+Each of the 14 is right. The number is not. The search showed only the best 20 chunks.
 @end
 @q "With a window of 1 million tokens, RAG is dead."
 Rights, cost and size remain. See [Positions and long context](#positions).

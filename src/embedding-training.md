@@ -54,7 +54,7 @@ N: "The loss is zero, so my data is too easy" is an answer that separates people
 
 ## Teach it your words, in five steps {must}
 @steps
-1. **Questions from texts.** You have 50,000 pieces of text and no questions. Let a language model write two or three questions for each: "Which question would an employee ask, if this is the answer? Use the words that employees use." Add real questions from your log.
+1. **Questions from texts.** You have 50,000 chunks of text and no questions. Let a language model write two or three questions for each: "Which question would an employee ask, if this is the answer? Use the words that employees use." Add real questions from your log.
 2. **Remove bad ones.** "What does the text say?" fits every text. Test: does the present search find the text in the first 100? If not, a person looks at it.
 3. **Hard negatives** from your own search, checked by a reranker.
 4. **Train** a small open embedding model. One GPU, one to three hours.
@@ -66,7 +66,7 @@ N: "The loss is zero, so my data is too easy" is an answer that separates people
 Model as downloaded                  88%                     61%
 After training                       87%                     84%
 ```
-**Cost:** 60 million pieces must be embedded again. That is the largest part, see the import in [design 2](#case-rag). So do it once and well, and not each week.
+**Cost:** 67 million chunks must be embedded again. That is the largest part, see the import in [design 2](#case-rag). So do it once and well, and not each week.
 
 ## Three shapes of a search model {must}
 | Shape | How it compares | Speed | Exactness | Use |

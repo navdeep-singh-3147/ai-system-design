@@ -1,5 +1,9 @@
 # Only terms that are specific to LLM serving or cluster scheduling. No general engineering words.
 T=[
+(r'nDCG(?:@\d+)?','nDCG','A number for the order of search results, from 0 to 1. A right result at the top counts more than one further down.'),
+(r'fan-out','fan-out','A join that repeats rows. One order with three deliveries appears three times, so its value is added up three times.'),
+(r'dry run','dry run','The system checks an action and estimates its cost, without really doing it.'),
+(r'golden set|gold set','golden set','Real questions with right answers that people have checked. Each change is tested against it.'),
 (r'prefill','prefill','The model reads the whole prompt in one pass, before the first output token. Limited by calculation speed.'),
 (r'decode|decoding','decode','The model writes the output, one token per step. Each step reads all the weights, so it is limited by memory speed.'),
 (r'KV cache|KV memory|KV pages','KV cache','The stored keys and values of all earlier tokens. It saves reading them again at each step, and it grows with the text.'),
@@ -39,7 +43,7 @@ T=[
 (r'goodput','goodput','Requests per second that meet all latency targets. Late answers do not count.'),
 (r'embedding','embedding','A list of numbers that stands for the meaning of a text. Similar meanings have similar numbers.'),
 (r'HNSW','HNSW','A search index in which each text is linked to its nearest neighbours. The search jumps from neighbour to neighbour.'),
-(r'BM25','BM25','The usual method for word search. Rare words count more, and long texts do not win only because they are long.'),
+(r'BM25','BM25','The usual method for keyword search. Rare words count more, and long texts do not win only because they are long.'),
 (r'hybrid search','hybrid search','Search by meaning and by exact words together.'),
 (r'reciprocal rank fusion','reciprocal rank fusion','Combines several result lists by position: each text gets 1 / (60 + position) from each list.'),
 (r'reranker|reranking','reranker','A model that reads the question and one text together and says how well the text answers it.'),

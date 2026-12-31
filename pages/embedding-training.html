@@ -46,7 +46,7 @@ Divided by 0.05       97%      3%      0%      0%       only the similar wrong t
 <h2>Teach it your words, in five steps</h2>
 <div class="lvl must">Must know</div>
 <ol class="walk">
-<li><strong>Questions from texts.</strong> You have 50,000 pieces of text and no questions. Let a language model write two or three questions for each: "Which question would an employee ask, if this is the answer? Use the words that employees use." Add real questions from your log.</li>
+<li><strong>Questions from texts.</strong> You have 50,000 chunks of text and no questions. Let a language model write two or three questions for each: "Which question would an employee ask, if this is the answer? Use the words that employees use." Add real questions from your log.</li>
 <li><strong>Remove bad ones.</strong> "What does the text say?" fits every text. Test: does the present search find the text in the first 100? If not, a person looks at it.</li>
 <li><strong>Hard negatives</strong> from your own search, checked by a reranker.</li>
 <li><strong>Train</strong> a small open embedding model. One GPU, one to three hours.</li>
@@ -55,7 +55,7 @@ Divided by 0.05       97%      3%      0%      0%       only the similar wrong t
 <pre data-lang="text" data-file="A typical result (invented numbers): the right text is in the first 10"><code>                              General questions     Questions with company words
 Model as downloaded                  88%                     61%
 After training                       87%                     84%</code></pre>
-<p><strong>Cost:</strong> 60 million pieces must be embedded again. That is the largest part, see the import in <a href="#case-rag">design 2</a>. So do it once and well, and not each week.</p>
+<p><strong>Cost:</strong> 67 million chunks must be embedded again. That is the largest part, see the import in <a href="#case-rag">design 2</a>. So do it once and well, and not each week.</p>
 <h2>Three shapes of a search model</h2>
 <div class="lvl must">Must know</div>
 <table class="stack">

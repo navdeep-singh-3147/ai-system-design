@@ -16,7 +16,7 @@ meta: 45-minute design round
 - [Saving state and recovery](#agent-state): restarts, and no payment twice
 - [Safety and prompt injection](#agent-safety): the gate for all tools
 
-**Good to know, not required:** [Agent patterns](#agent-patterns), [Observability](#observability), [Rate limits and many customers](#limits-tenancy).
+**Good to know, not required:** [Multi-agent systems](#multi-agent), [Agent patterns](#agent-patterns), [Observability](#observability), [Rate limits and many customers](#limits-tenancy).
 
 <!--/pre-->
 

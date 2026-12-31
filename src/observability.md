@@ -23,7 +23,7 @@ answer_question                                     2,140 ms     $0.0021
   write_answer         model medium-7, prompt v31   1,690 ms     4,020 in / 211 out, first word 390 ms
   check_answer         3 sentences, 1 not supported   +520 ms    after the text was shown
 ```
-With this picture, the question "Why was it slow?" needs ten seconds and not a day. And "Why was it wrong?" too: you see which five pieces the model got. If the right one is missing, the model is not the problem.
+With this picture, the question "Why was it slow?" needs ten seconds and not a day. And "Why was it wrong?" too: you see which five chunks the model got. If the right one is missing, the model is not the problem.
 
 ### What must be stored for each step?
 | Always | Why |
@@ -90,7 +90,7 @@ At 14:20 there is an alarm: "Supported answers fell from 96% to 71%".
 | Time | What you look at | What you see |
 |---|---|---|
 | 14:20 | By topic | Only "travel" is bad |
-| 14:22 | Traces of travel questions | The five pieces are about "travel insurance", not about the travel policy |
+| 14:22 | Traces of travel questions | The five chunks are about "travel insurance", not about the travel policy |
 | 14:24 | What changed? | The index of HR documents got a new version at 13:50 |
 | 14:26 | The import of 13:50 | 340 documents fewer than before. The folder was renamed |
 | 14:28 | Repair | Back to the index version of 13:49. Answers are good again |

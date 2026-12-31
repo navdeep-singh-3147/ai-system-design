@@ -1,9 +1,9 @@
 group: Concepts: retrieval
 title: Embeddings and vector search
-lead: How a computer finds a text that means the same but uses other words, and how it does this in 60 million texts in a few milliseconds.
+lead: How a computer finds a text that means the same but uses other words, and how it does this in 67 million texts in a few milliseconds.
 ---
 ## The question behind this page
-An employee asks: "Can I work from another country?" The right page has the title "Remote work abroad policy". The two texts share almost no words. A normal word search finds nothing useful. How can we find texts by their *meaning*? And how can we do it for a whole company, for thousands of people?
+An employee asks: "Can I work from another country?" The right page has the title "Remote work abroad policy". The two texts share almost no words. A normal keyword search finds nothing useful. How can we find texts by their *meaning*? And how can we do it for a whole company, for thousands of people?
 
 @html
 <div id="lvUI"></div>
@@ -47,16 +47,16 @@ Y: It would have to read all 10 million documents for each question. An embeddin
 I: Two texts have a score of 0.8. Is that good?
 Y: I cannot say from the number. Each embedding model has its own range. With some models, unrelated texts already have 0.7. So I do not use a fixed limit such as "above 0.8". I look at the order, and I let a second step decide what is really relevant.
 I: What happens when a better embedding model comes out?
-Y: The numbers of two models cannot be compared, so I must calculate all texts again. For 60 million pieces that is about 5.6 days on one GPU, or 13 hours on ten. I build the new index beside the old one, test it, and then switch.
+Y: The numbers of two models cannot be compared, so I must calculate all texts again. For 67 million chunks that is about 7.9 days on one GPU, or 19 hours on ten. I build the new index beside the old one, test it, and then switch.
 N: Three short answers that show real use: it is cheap at question time, the score has no fixed meaning, and changing the model is a project.
 @end
 
-## Searching 60 million texts {must}
-Comparing the question with every text gives the perfect result. It is called **exact search**. For 60 million texts it is slow and expensive, because all numbers must be read each time:
+## Searching 67 million texts {must}
+Comparing the question with every text gives the perfect result. It is called **exact search**. For 67 million texts it is slow and expensive, because all numbers must be read each time:
 
 ```text file="How much must be read for one question?"
-60 million texts x 1,024 numbers x 4 bytes  =  246 GB
-At 100 GB per second from memory            =  2.5 seconds for one question, on a whole server
+67 million texts x 1,024 numbers x 4 bytes  =  274 GB
+At 100 GB per second from memory            =  2.7 seconds for one question, on a whole server
 ```
 So we accept a small mistake to be much faster. This is called **approximate search**: it finds *almost* all of the nearest texts. There are two main ideas.
 
@@ -80,22 +80,22 @@ I tested this with 200,000 generated texts in 447 groups. This table is the hear
 Reading 4% of the data finds 96% of the right texts. The last 4% cost 28 times more. So "how exact?" is a setting that you choose, and it has a price. The share that is found is called **recall**.
 
 ### Idea 2: a network of neighbors
-The second idea is used most often. Each text is a point, and it gets links to about 30 to 60 similar texts. This is called a **graph index**, and the best known one is **HNSW**.
+The second idea is used most often. Each text is a point, and it gets links to about 16 to 32 similar texts. This is called a **graph index**, and the best known one is **HNSW**.
 
 @flow How a graph search finds the nearest text. Click a box.
 col: a|Start point|far away|bx|The search always begins at the same few points. A small upper level has long links, so that it can cross the whole collection in a few jumps.
-col: b|Look at links|30 to 60 texts|b|Compare the question with all neighbors of the current point.
+col: b|Look at links|16 to 32 texts|b|Compare the question with all neighbors of the current point.
 col: c|Jump closer|to the best one|a|Go to the neighbor that is closest to the question. Keep a list of the best candidates that were seen.
 col: d|No better one|stop|t|If no neighbor is closer, the search ends. The best texts in the list are the result.
 edge: a>b, b>c, c>d, c>b_:repeat
 @end
 
-It is like asking for the way: from each place you go to the neighbor that is nearest to your goal. For 60 million texts, only some thousand comparisons are needed, a few milliseconds.
+It is like asking for the way: from each place you go to the neighbor that is nearest to your goal. For 67 million texts, only some thousand comparisons are needed, a few milliseconds.
 
 | | Groups (IVF) | Network (HNSW) |
 |---|---|---|
 | Speed at the same recall | Good | Better |
-| Extra memory | Almost none | About 256 bytes for each text, 15 GB for 60 million |
+| Extra memory | Almost none | About 140 bytes for each text, 9 GB for 67 million |
 | Adding texts | Easy | Easy, but slower |
 | Deleting texts | Easy | Harder, because links point to the deleted text |
 | Best for | Very large collections, on disk or GPU | Most services up to some hundred million texts |
@@ -113,11 +113,11 @@ N: "Approximate" sounds dangerous. The candidate showed when it matters, how to 
 ## How much memory do you need? {must}
 Each number can be stored with fewer bits, as in [Smaller and faster models](#smaller-faster).
 
-| Stored as | For one text | For 60 million | What you lose |
+| Stored as | For one text | For 67 million | What you lose |
 |---|---|---|---|
-| 32-bit numbers | 4,096 bytes | 246 GB | Nothing |
-| 8-bit numbers | 1,024 bytes | 61 GB | Very little |
-| 1 bit for each number | 128 bytes | 8 GB | A lot, so you must check again |
+| 32-bit numbers | 4,096 bytes | 274 GB | Nothing |
+| 8-bit numbers | 1,024 bytes | 69 GB | Very little |
+| 1 bit for each number | 128 bytes | 9 GB | A lot, so you must check again |
 
 The trick is to use two steps:
 
@@ -127,18 +127,18 @@ The trick is to use two steps:
 3. Sort them again, and keep the best 50.
 @end
 
-```text file="Our service: 60 million texts"
-8-bit numbers in memory      61 GB
-Links of the network         15 GB
+```text file="Our service: 67 million texts"
+8-bit numbers in memory      69 GB
+Links of the network         9 GB
 Texts and exact numbers      on disk
 One server with 128 GB       is enough. Two more copies for failures and speed.
 ```
 So for most companies, vector search is **not** a big data problem. Three normal servers are enough. The hard parts are in the next two pages: finding the right text, and showing only what the user may see.
 
 @alt
-- **An extension of the database you already have**, such as pgvector for PostgreSQL. One system less to run, and permissions are in the same place. Good up to some ten million texts.
+- **An extension of the database you already have**, such as pgvector for PostgreSQL. One system less to run, and permissions are in the same place. Good up to about 5 million texts.
 - **A special vector database.** Better filters and easier growth to several servers, but one more system and one more copy of the data.
-- **A normal search engine with vectors**, such as OpenSearch. Word search and vector search in one place. Often the best choice for company documents, because you need both.
+- **A normal search engine with vectors**, such as OpenSearch. Keykeyword search and vector search in one place. Often the best choice for company documents, because you need both.
 - **Everything on disk.** Much cheaper for a billion texts, and a little slower. See DiskANN below.
 @end
 
@@ -157,7 +157,7 @@ Because of the last line, each shard needs copies. If one copy is slow, ask the 
 
 ## What goes wrong in production {must}
 @story An invented incident: search became worse, and nobody changed it
-The model team updates the embedding model to a new version. New documents get numbers from the new model. The 60 million old ones keep their old numbers. No error appears. But questions about new pages find old and unrelated ones. It takes three weeks until somebody notices, because the answers still look like answers.
+The model team updates the embedding model to a new version. New documents get numbers from the new model. The 67 million old ones keep their old numbers. No error appears. But questions about new pages find old and unrelated ones. It takes three weeks until somebody notices, because the answers still look like answers.
 @end
 
 The numbers of two models live in different worlds. Comparing them gives a score, but the score means nothing. Three rules prevent this:
@@ -168,7 +168,7 @@ The numbers of two models live in different worlds. Comparing them gives a score
 
 | What you see | Likely cause | What you do |
 |---|---|---|
-| Codes and names are not found | Embeddings do not know them | Add word search, see [Chunking, hybrid search and reranking](#hybrid-search) |
+| Codes and names are not found | Embeddings do not know them | Add keyword search, see [Chunking, hybrid search and reranking](#hybrid-search) |
 | Recall falls slowly | Many changes since the last build | Rebuild the index beside the old one |
 | New pages are never found | The update job has stopped | Alarm on the age of the newest text in the index |
 | Search is slow after a restart | The index is being read from disk into memory | Send users only after a warm-up |
@@ -184,13 +184,13 @@ The numbers of two models live in different worlds. Comparing them gives a score
 | New model | New index beside the old one | Numbers of two models cannot be mixed | Never |
 
 @say
-"An embedding turns a text into numbers, so that similar meanings are close. For 60 million pieces I need about 76 GB in memory with 8-bit numbers, so one server and two copies are enough. I use an approximate index with about 95% recall, and I measure that every night against an exact search. It fails on codes and names, so I always combine it with word search."
+"An embedding turns a text into numbers, so that similar meanings are close. For 67 million chunks I need about 78 GB in memory with 8-bit numbers, so one server and two copies are enough for the size. I use an approximate index with about 95% recall, and I measure that every night against an exact search. It fails on codes and names, so I always combine it with keyword search."
 @end
 
 ### Research and sources
 @refs
 1. Subramanya et al., "DiskANN", NeurIPS 2019. The authors wanted to search one billion vectors on one normal computer with 64 GB of memory and an SSD. They kept small versions of the vectors in memory and the network with the exact numbers on disk. The result: more than 5,000 questions per second, under 3 ms on average, and the true nearest text found in more than 95% of cases. What it means for you: very large collections do not need very large memory. The vectors in the test had only 128 numbers, so yours will need more space. [Paper](https://www.microsoft.com/en-us/research/publication/diskann-fast-accurate-billion-point-nearest-neighbor-search-on-a-single-node/)
-2. Thakur et al., "BEIR", NeurIPS 2021. The authors tested ten search methods on 18 different collections, without training them for each one. Old word search (BM25) was a strong and stable base. Methods with a second, more careful step were best on average, but cost more. Embedding search alone was often worse than word search. What it means for you: never trust embeddings alone on texts that they were not trained for. Models are better today, but the test on your own data is still necessary. [Paper](https://arxiv.org/abs/2104.08663)
+2. Thakur et al., "BEIR", NeurIPS 2021. The authors tested ten search methods on 18 different collections, without training them for each one. Old keyword search (BM25) was a strong and stable base. Methods with a second, more careful step were best on average, but cost more. Embedding search alone was often worse than keyword search. What it means for you: never trust embeddings alone on texts that they were not trained for. Models are better today, but the test on your own data is still necessary. [Paper](https://arxiv.org/abs/2104.08663)
 @end
 
 ## Spot the mistake {must}
@@ -202,10 +202,10 @@ The range is different for each model, and often for each kind of question. A fi
 @q "Our vector database has 99% recall, so our search is 99% correct."
 Recall here only means: it finds the same texts as the exact search. If the embedding itself puts the wrong text first, both are wrong together. Measure with real questions and known right answers.
 @end
-@q "Vector search understands meaning, so we can remove the old word search."
+@q "Vector search understands meaning, so we can remove the old keyword search."
 Then "error TS-999", order numbers and product names are no longer found. Keep both.
 @end
-@q "We have 60 million texts, so we need a cluster of 20 servers."
+@q "We have 67 million texts, so we need a cluster of 20 servers."
 With 8-bit numbers they fit into the memory of one server. You need two or three copies for safety, not 20 parts.
 @end
 
@@ -217,5 +217,5 @@ Three times the memory and about three times the reading for each comparison. Qu
 Search the nearest neighbors of each document and look at very high scores. Then compare the words, because "price 100" and "price 200" are almost the same for an embedding. For exact copies, a hash of the text is enough and much cheaper.
 @end
 @q Users ask in Hindi, and the documents are in English. What do you need?
-An embedding model that was trained on pairs in both languages, so that the same meaning is close in both. Test it with real Hindi questions. The word search does not help here, so also translate the question into English and search with both.
+An embedding model that was trained on pairs in both languages, so that the same meaning is close in both. Test it with real Hindi questions. The keyword search does not help here, so also translate the question into English and search with both.
 @end

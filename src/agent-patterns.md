@@ -76,38 +76,18 @@ N: "What does the critic know that the author did not?" This question ends most 
 @end
 
 ## Several agents {must}
-There are only three good reasons for more than one agent:
+There are four good reasons for more than one agent:
 
 @steps
-1. **Work at the same time.** Five independent questions, five agents, one fifth of the time.
-2. **Separate context.** One reads 80,000 tokens and gives back 1,000. The leader stays clean.
-3. **Separate rights.** The one that reads web pages has no access to customer data.
+1. **Work at the same time.** Independent parts, mostly reading.
+2. **Separate context.** One reads 80,000 tokens and gives back 1,000. The lead stays clean.
+3. **Separate rights.** The one that reads emails from strangers has no access to customer data.
+4. **An independent check,** because a mistake is expensive.
 @end
 
 "One is the manager, one the engineer, one the tester, like a real company" is *not* a reason. It looks nice, and the agents spend their tokens on talking.
 
-| Form | How it works | Use |
-|---|---|---|
-| **Leader and helpers** | One divides, collects and writes | Research, large searches |
-| **Chain** | Each gives its result to the next | Fixed processes |
-| **Handover** | The conversation moves to a specialist, who then has it alone | Support: from general to refunds |
-| **Discussion** | Several answer and criticize each other | Rarely worth it |
-
-```text file="Where teams of agents fail (typical causes)"
-The task was not clear         "Look at the database" -> two helpers do the same, one does nothing
-Knowledge did not travel       Helper 2 chose euros, helper 3 rupees. Nobody told the other
-Nobody checked the end         "Done!" says everyone. The parts do not fit together
-```
-
-@live The interviewer asks for a decision
-I: We want to write software with five agents: planner, coder, tester, reviewer, manager.
-Y: I would begin with one agent that has good tools: search, edit, run tests. For one change in the code, everything depends on everything. If two agents work on connected files, each one decides something that the other does not know.
-I: When would you add a second one?
-Y: For a part that is really separate. For example "find all places where this function is used, in 5 million lines". It reads a lot and returns a list. Or a reviewer at the end with a fresh context, because it sees only the change and not the reasons.
-I: And if I have 12 services that must all be changed in the same way?
-Y: That is perfect for several: 12 independent tasks, the same instruction, each with its own tests. One leader starts them and checks the results.
-N: "Are the parts independent?" decides. Reading can be divided well. Writing connected things cannot.
-@end
+The usual form is a **lead with workers**: the lead divides, the workers read, the lead decides, and one piece of code writes. How they talk, who may write, and how a run survives a crash is a topic of its own: [Multi-agent systems](#multi-agent).
 
 ## The harness: everything around the model {must}
 The same model can solve 40% or 70% of the tasks, depending on the program around it. This program is often called the **harness**.
@@ -133,14 +113,14 @@ Better model, old harness                               61%
 ## Tools from other systems: MCP and agents of others {extra}
 **MCP** (Model Context Protocol) is a common form for connecting tools: one server for your database can be used by many assistants. It solves the *connection*. It does not solve rights, good descriptions or too many tools. See [Tools and the agent loop](#agent-loop).
 
-For agents that talk to agents of other companies, there are also protocols, such as **A2A**: an agent describes what it can do, another gives it a task and asks for the state. The difficult questions are not in the protocol: who pays, who is responsible, and can you trust the text that comes back? Treat it like a web page.
+For agents that talk to agents of other companies, there are also protocols, such as **A2A**: an agent describes what it can do, another gives it a task and asks for the state. MCP connects to a function that answers. A2A connects to a worker that may take hours, ask questions or refuse. Between your own agents in one program, use neither: a function call with typed fields is faster and easier to test. The difficult questions are not in the protocol: who pays, who is responsible, and can you trust the text that comes back? Treat it like a web page.
 
 ## What goes wrong in production {must}
-@story An invented incident: the two agents that were polite
-A company connects a "buyer agent" with the "sales agent" of a supplier. Both are told to be friendly and to answer always. After the deal is done, one writes "Thank you!", the other "You are welcome! Anything else?", "No, thank you!" ... On Monday, there are 41,000 messages and a bill of $380.
+@story An invented incident: the plan that nobody changed
+An agent must move 40 reports to a new system. It makes a plan at 9:00. At report 3, it learns that the new system has no field for "region". The plan says nothing about this, so it leaves the field out, 38 times. At 11:00 it says: "All 40 reports moved."
 @end
 
-Every conversation between machines needs an end that is checked by code: a state "finished", a limit of messages, and a limit of money. No agent may answer a message that contains no question and no task.
+The plan was good at 9:00 and wrong at 9:20. Nobody asked: is the plan still right? The fix is a rule in code: if a step finds something that is not in the plan, stop and plan again. And a check at the end that compares old and new reports, field by field.
 
 | What you see | Likely cause | What you do |
 |---|---|---|
@@ -183,7 +163,4 @@ A framework gives you the loop. The hard parts are tools, checks, rights and wha
 ## Check yourself {extra}
 @q An agent must fill the same tax form for each customer. Which pattern?
 None. A fixed process: read the data, calculate by code, fill the form, check. A model is used only for reading free text.
-@end
-@q A research agent with five helpers is slower than one agent. How can that be?
-The tasks depend on each other, so the helpers wait. Or the leader reads everything that the helpers have read. Then you pay twice and win nothing.
 @end

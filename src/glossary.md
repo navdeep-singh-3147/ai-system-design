@@ -10,7 +10,7 @@ lead: The terms that are special to LLM serving and GPU scheduling, each in one 
 | **all-reduce** | All GPUs add up their partial results, and each one receives the total. |
 | **backfill** | Small jobs may use reserved servers, if they will finish before the reservation starts. |
 | **best of two** | Pick two workers at random and use the less busy one. Also known as "power of two choices". |
-| **BM25** | The usual method for word search. Rare words count more, and long texts do not win only because they are long. |
+| **BM25** | The usual method for keyword search. Rare words count more, and long texts do not win only because they are long. |
 | **BPE** | Byte pair encoding: a way to learn a list of word parts by always joining the most frequent pair. |
 | **calibrated** | "80% sure" is right in 80% of the cases. |
 | **causal mask** | Hides all later tokens in training, so that the model cannot copy the answer. |
@@ -29,11 +29,14 @@ lead: The terms that are special to LLM serving and GPU scheduling, each in one 
 | **double descent** | The error on new data falls, rises and falls again when a model gets larger. |
 | **DPO** | Direct Preference Optimization: training from pairs of a better and a worse answer, without a separate judge. |
 | **draft model** | The small model that guesses the next tokens in speculative decoding. |
+| **dry run** | The system checks an action and estimates its cost, without really doing it. |
 | **embedding** | A list of numbers that stands for the meaning of a text. Similar meanings have similar numbers. |
 | **epoch** | Not a training epoch. Here it is a number that rises with each start of a job, so an old copy can be recognized. |
+| **fan-out** | A join that repeats rows. One order with three deliveries appears three times, so its value is added up three times. |
 | **fencing token** | A rising number that is sent with each write. The storage rejects writes with an older number. |
 | **fragmentation** | Free GPUs that cannot be used, because they are scattered over many servers. |
 | **gang scheduling** | A job gets all its GPUs in one step, or none. |
+| **golden set** | Real questions with right answers that people have checked. Each change is tested against it. |
 | **goodput** | Requests per second that meet all latency targets. Late answers do not count. |
 | **gradients** | Numbers that say how much each weight should change after a training step. |
 | **grouped-query attention** | Several attention heads share one set of keys and values. The KV cache gets much smaller, with little loss of quality. |
@@ -56,6 +59,7 @@ lead: The terms that are special to LLM serving and GPU scheduling, each in one 
 | **MIG** | Multi-Instance GPU: the hardware splits one GPU into up to seven parts, each with its own memory. |
 | **mixing weights** | The average of two versions of the same model. It often keeps skills of both. |
 | **mixture of experts** | A model with many specialist parts, of which only a few are used for each token. All must still be in memory. |
+| **nDCG** | A number for the order of search results, from 0 to 1. A right result at the top counts more than one further down. |
 | **OCR** | A program that finds the letters in a picture of a page. |
 | **on-policy distillation** | A small model writes, and a strong model says for each token how likely it would have been. |
 | **PagedAttention** | The KV cache is stored in small pages, given out as the text grows. This avoids reserved but unused memory. |

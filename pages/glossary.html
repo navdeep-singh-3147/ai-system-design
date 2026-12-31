@@ -30,7 +30,7 @@
 </tr>
 <tr>
 <td><strong>BM25</strong></td>
-<td>The usual method for word search. Rare words count more, and long texts do not win only because they are long.</td>
+<td>The usual method for keyword search. Rare words count more, and long texts do not win only because they are long.</td>
 </tr>
 <tr>
 <td><strong>BPE</strong></td>
@@ -105,12 +105,20 @@
 <td>The small model that guesses the next tokens in speculative decoding.</td>
 </tr>
 <tr>
+<td><strong>dry run</strong></td>
+<td>The system checks an action and estimates its cost, without really doing it.</td>
+</tr>
+<tr>
 <td><strong>embedding</strong></td>
 <td>A list of numbers that stands for the meaning of a text. Similar meanings have similar numbers.</td>
 </tr>
 <tr>
 <td><strong>epoch</strong></td>
 <td>Not a training epoch. Here it is a number that rises with each start of a job, so an old copy can be recognized.</td>
+</tr>
+<tr>
+<td><strong>fan-out</strong></td>
+<td>A join that repeats rows. One order with three deliveries appears three times, so its value is added up three times.</td>
 </tr>
 <tr>
 <td><strong>fencing token</strong></td>
@@ -123,6 +131,10 @@
 <tr>
 <td><strong>gang scheduling</strong></td>
 <td>A job gets all its GPUs in one step, or none.</td>
+</tr>
+<tr>
+<td><strong>golden set</strong></td>
+<td>Real questions with right answers that people have checked. Each change is tested against it.</td>
 </tr>
 <tr>
 <td><strong>goodput</strong></td>
@@ -211,6 +223,10 @@
 <tr>
 <td><strong>mixture of experts</strong></td>
 <td>A model with many specialist parts, of which only a few are used for each token. All must still be in memory.</td>
+</tr>
+<tr>
+<td><strong>nDCG</strong></td>
+<td>A number for the order of search results, from 0 to 1. A right result at the top counts more than one further down.</td>
 </tr>
 <tr>
 <td><strong>OCR</strong></td>

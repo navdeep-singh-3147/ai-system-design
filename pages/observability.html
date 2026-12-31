@@ -15,7 +15,7 @@
   rerank               50 -&gt; 5                         81 ms     best score 0.91
   write_answer         model medium-7, prompt v31   1,690 ms     4,020 in / 211 out, first word 390 ms
   check_answer         3 sentences, 1 not supported   +520 ms    after the text was shown</code></pre>
-<p>With this picture, the question "Why was it slow?" needs ten seconds and not a day. And "Why was it wrong?" too: you see which five pieces the model got. If the right one is missing, the model is not the problem.</p>
+<p>With this picture, the question "Why was it slow?" needs ten seconds and not a day. And "Why was it wrong?" too: you see which five chunks the model got. If the right one is missing, the model is not the problem.</p>
 <h3>What must be stored for each step?</h3>
 <table class="stack">
 <thead>
@@ -120,7 +120,7 @@ Users who ask again: 12% -&gt; 21%, only in one department    their documents we
 <tr>
 <td>14:22</td>
 <td>Traces of travel questions</td>
-<td>The five pieces are about "travel insurance", not about the travel policy</td>
+<td>The five chunks are about "travel insurance", not about the travel policy</td>
 </tr>
 <tr>
 <td>14:24</td>

@@ -38,6 +38,8 @@ col: d|Data theft|all three together|r|Take away any one of the three, and this 
 edge: a>b, b>c, c>d
 @end
 
+Meta has made a similar rule from it, the **Rule of Two**: an agent gets at most two of these three abilities: read text from outside, reach sensitive data, act or send. If a task needs all three, a person must watch. With [several agents](#multi-agent), each one can have different abilities.
+
 This picture is the most useful tool of the page. For each assistant, ask: does it have all three?
 
 | Assistant | Private data | Untrusted text | A way out | Danger |

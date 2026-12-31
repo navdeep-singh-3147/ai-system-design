@@ -118,7 +118,7 @@ Not every task needs an agent. This question comes in almost every interview.
 |---|---|---|---|
 | Fixed process | Your code decides the order. The model does single steps | You know the steps | Cannot handle surprises |
 | One agent | The model decides the next step | The steps depend on what it finds | Harder to test |
-| Many agents | One leads, others do parts at the same time | Independent parts, such as research in ten sources | Expensive, and information is lost between them |
+| Many agents | A lead divides, workers do parts at the same time | Independent parts, such as research in ten sources | Expensive, and information is lost between them |
 
 ```text file="The same task in two ways: a refund request"
 Fixed process    read request -> find order -> check rule (code) -> refund or refuse (code) -> write answer

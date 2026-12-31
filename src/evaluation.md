@@ -30,7 +30,7 @@ edge: a>b, b>c, c>d, d>e, e>a_:next version
 @end
 
 ## Part 1: the test set {must}
-The test set decides everything. A bad one gives you confidence in the wrong thing.
+The test set decides everything. If people have checked the right answers, it is also called a **golden set** or **gold set**. A bad one gives you confidence in the wrong thing.
 
 ```json file="One test case"
 {

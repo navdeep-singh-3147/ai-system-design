@@ -65,10 +65,10 @@ The start decides the tone of the whole round. This is one good version for a qu
 @live "Design a system that answers questions about our company documents."
 I: Design a system that answers questions about our company documents.
 Y: Let me first make sure I build the right thing. Who asks the questions: employees, or customers outside?
-I: Employees. About 40,000.
+I: Employees. About 20,000.
 Y: Then not everybody may see every document. I will treat permissions as a hard requirement. How fresh must it be? If somebody edits a page, should the answer change in minutes or by the next day?
 I: What do you think?
-Y: Minutes for edits. And for a removed permission even less, because showing a page to someone who just lost access is worse than an old answer. I will write 15 minutes and 1 minute. For load, 40,000 employees with 5 questions a day is 200,000, spread over 10 hours about 6 per second, so perhaps 15 at peak. That is small. So this is not a traffic problem. The hard parts are finding the right text and respecting permissions. Is it fine if I spend most of our time there?
+Y: Minutes for edits. And for a removed permission even less, because showing a page to someone who just lost access is worse than an old answer. I will write 5 minutes and 1 minute. For load, I assume that 40% use it on a day, with 8 questions each. That is 64,000, spread over 10 hours about 2 per second, so perhaps 7 at peak. That is small. So this is not a traffic problem. The hard parts are finding the right text and respecting permissions. Is it fine if I spend most of our time there?
 I: Yes, please.
 N: Three questions, each with a result. One calculation that *removes* a topic. And a proposal for the rest of the time, which the interviewer accepted.
 @end
