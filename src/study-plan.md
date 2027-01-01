@@ -101,7 +101,8 @@ One design each day. Do the live interview first, with the blue answers covered.
 | 66 | [Design 17, post-training](#case-posttraining) | Explain why the order is examples, comparisons, tasks |
 | 67 | [Design 18, large-scale training](#case-training) | Calculate the best time between saves for a failure every hour |
 | 68 | [Design 21, multi-agent system](#case-multiagent) | Write the six fields of a brief for a task from your work |
-| 69 to 70 | Nothing new | One full round each day, on a design that somebody else chooses |
+| 69 | [MCP](#mcp), [Design 22, MCP gateway](#case-mcp) | Draw one call with two names and the exchange of the login |
+| 70 | Nothing new | One full round each day, on a design that somebody else chooses |
 
 ## Weeks 11 to 13: models from inside, and the other rounds
 Do this part *first* if you apply for a research or ML role. For an applied role, the days with a star are enough.
@@ -135,7 +136,7 @@ If you have an interview soon, start with the designs for your kind of company.
 | AI lab, infrastructure | 1, 4, 6, 11, 18 |
 | AI lab, product or research | 3, 5, 9, 12, 17 |
 | Large tech company | 1, 2, 3, 10, 14 |
-| Company that builds with LLMs | 2, 8, 15, 16, 20, 21 |
+| Company that builds with LLMs | 2, 8, 15, 16, 20, 21, 22 |
 
 ## Short plan: ten days
 | Day | Read |

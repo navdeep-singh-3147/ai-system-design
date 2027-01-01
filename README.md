@@ -14,7 +14,7 @@ Interview-depth system designs for GenAI. All concept pages and all twenty-one d
 | Using models | Prompting, Hallucination, Machine learning basics |
 | Serving | KV cache and batching, Prompt caching, Models across many GPUs, Streaming, Smaller and faster models |
 | Retrieval | Embeddings and vector search, Chunking and hybrid search and reranking, Permissions and freshness, Training embedding models, Advanced RAG |
-| Agents | Tools and the agent loop, Context and memory, Saving state and recovery, Agent patterns, Multi-agent systems |
+| Agents | Tools and the agent loop, Context and memory, Saving state and recovery, Agent patterns, Multi-agent systems, MCP |
 | Quality | Evaluation, RAG metrics, Agent metrics, Safety and prompt injection, Observability, Benchmarks and metrics |
 | Systems | Queues and retries and failures, Rate limits and many customers, Releasing and operating |
 | Images | Vision-language models, Image generation |
@@ -43,6 +43,7 @@ Interview-depth system designs for GenAI. All concept pages and all twenty-one d
 | 19 | Research agent with citations |
 | 20 | Text-to-SQL |
 | 21 | Multi-agent system |
+| 22 | MCP gateway for a company |
 
 For the other rounds: a question bank with complete answers and follow-ups, ML coding from scratch, debugging a training run, and a page on projects, behaviour and roles. There is also a method for the 45 minutes, a study plan, systems coding practice and a list of technical terms.
 

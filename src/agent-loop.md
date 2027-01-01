@@ -141,7 +141,7 @@ Many teams work on the prompt for weeks, when the tools are the problem. Compare
 Each tool description is text that must be read in every step. 80 tools with 200 tokens each are 16,000 tokens, before the user has said a word. And similar tools confuse the model. Three ways out: give each kind of task its own small list, let the model *search* for a tool first, or combine similar tools into one.
 
 ### One way to connect tools: MCP
-**MCP** (Model Context Protocol) is an open standard. A tool provider writes one server, and every assistant that knows MCP can use it. It is similar to USB: one plug for many devices. It solves the *connection*. It does not solve who may use the tool, and it does not make a badly described tool better. And a tool from somebody else is also a risk: its description goes into your prompt.
+**MCP** (Model Context Protocol) is an open standard. A tool provider writes one server, and every assistant that knows MCP can use it. It is similar to USB: one plug for many devices. It solves the *connection*. It does not solve who may use the tool, and it does not make a badly described tool better. And a tool from somebody else is also a risk: its description goes into your prompt. What is really sent, the login, and the attacks are on [MCP](#mcp). Hundreds of tools for a whole company are [design 22](#case-mcp).
 
 ## One agent, a fixed process, or many agents? {must}
 Not every task needs an agent. This question comes in almost every interview.

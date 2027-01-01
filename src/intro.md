@@ -74,8 +74,8 @@ Terms that are special to this field, such as speculative decoding or gang sched
 ## How to use the live parts
 Concept pages have short dialogues in which the interviewer keeps asking "why?". Cover the blue answers with your hand and say your own first. The yellow boxes are practical examples from ordinary life or work. People, volumes and incidents in them are invented for practice, unless a source is named.
 
-## The 21 designs
-The order follows how often each design appears in public interview reports. Ranks 1 to 6 have the strongest evidence, and the later ones are closer to each other. Companies do not publish their questions, so treat the order as a guide. Number 21 stands outside this order. It is there because questions about teams of agents come up in many agent rounds.
+## The 22 designs
+The order follows how often each design appears in public interview reports. Ranks 1 to 6 have the strongest evidence, and the later ones are closer to each other. Companies do not publish their questions, so treat the order as a guide. Numbers 21 and 22 stand outside this order. They are there because questions about teams of agents and about connecting tools come up in many agent rounds.
 
 | Rank | Design | What makes it difficult |
 |---|---|---|
@@ -100,6 +100,7 @@ The order follows how often each design appears in public interview reports. Ran
 | 19 | [Research agent with citations](#case-research) | To notice what is missing |
 | 20 | [Text-to-SQL](#case-text2sql) | A wrong number without an error |
 | 21 | [Multi-agent system](#case-multiagent) | What happens *between* the agents, and who may write |
+| 22 | [MCP gateway for a company](#case-mcp) | To find the right tool, act in the right name, and trust a stranger's text |
 
 ## About the numbers
 Hardware figures come from vendor datasheets. Figures marked *assumed* are reasonable planning values, not measurements, and you should say so in an interview too. Simulation results in the system designs come from programs that were run. You can read those programs under [Systems coding practice](#coding-practice).

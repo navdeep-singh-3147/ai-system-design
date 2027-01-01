@@ -16,7 +16,7 @@ meta: 45-minute design round
 - [Saving state and recovery](#agent-state): restarts, and no payment twice
 - [Safety and prompt injection](#agent-safety): the gate for all tools
 
-**Good to know, not required:** [Agent metrics](#agent-metrics), [Multi-agent systems](#multi-agent), [Agent patterns](#agent-patterns), [Observability](#observability), [Rate limits and many customers](#limits-tenancy).
+**Good to know, not required:** [MCP, one plug for all tools](#mcp), [Agent metrics](#agent-metrics), [Multi-agent systems](#multi-agent), [Agent patterns](#agent-patterns), [Observability](#observability), [Rate limits and many customers](#limits-tenancy).
 
 <!--/pre-->
 
@@ -118,6 +118,8 @@ edge: s>q, q>w, w>g:wish, g>t, g>h, g>w_:result
 @end
 
 **Why is the gateway a separate service?** A library inside the agent could do the same checks. But then a team can change it, use an old version, or call the API directly. A separate service with the only keys cannot be avoided.
+
+What is *inside* this gateway, when there are 1,000 tools and some come from other companies, is a design of its own: [design 22](#case-mcp).
 
 ### What belongs to the platform, what to the team?
 | Platform | Team |

@@ -287,6 +287,22 @@ The higher levels are not longer lists of tricks. They are about measuring, choo
 **Weak answer:** "We look at the answers." [More](#evaluation)
 @end
 
+@q What changed in MCP in 2026, and why does it matter for a design?
+**Answer.** "Since the version of July 2026, there is no session and no handshake. Each request brings its version, its abilities and its login with it. So any server can answer any request, and a normal load balancer is enough. Before, a user had to come back to the same server, or all servers shared a store. If a tool needs a memory, it gives out an id, for example a cart id, and the model sends it back as an argument. And if the server needs something from the user, it answers 'input required', and the client repeats the call with the answer."
+
+**Next question:** "Is the cart id a secret?" No, it is a name. In each call, the server checks that this cart belongs to this user.
+
+**Weak answer:** "MCP uses sessions and server-sent events." That was the form of 2025. [More](#mcp)
+@end
+
+@q An agent works for Priya. Which key does the tool server see?
+**Answer.** "A short token that is made for exactly this server, with Priya's name, the name of the agent, and only the needed rights. My gateway gets it by exchanging her login at the login server. I do not use a strong service account, because then everybody could reach everything through the agent. And I do not pass her token on, because a token that works everywhere can be misused by one bad server. Allowed is only what Priya *and* the agent may do."
+
+**Next question:** "You keep these tokens for five minutes. What is the key of the cache?" Person, agent and system. If the person is missing, Rahul gets Priya's data.
+
+**Weak answer:** "The agent has an API key in its settings." [More](#case-mcp)
+@end
+
 @q What does MCP solve, and what not?
 **Answer.** "It is a common form to connect tools with assistants, similar to USB. Without it, ten assistants and twenty tools need up to two hundred connections. With it, each tool has one server. It does not solve who may use a tool, it does not make a bad description better, and it does not reduce the number of tools. 80 tools with 200 tokens each are 16,000 tokens in every step. And there is a new danger: the description of a foreign tool goes into my prompt, so it can contain an attack."
 
