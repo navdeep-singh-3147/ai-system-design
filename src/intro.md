@@ -1,6 +1,6 @@
 group: Start here
 title: Introduction
-lead: Twenty-one GenAI system designs at interview depth, the concepts behind them, how models work inside and how they learn, and practice for all other rounds of an AI interview.
+lead: Twenty-two GenAI system designs at interview depth, the concepts behind them, how models work inside and how they learn, and practice for all other rounds of an AI interview.
 ---
 ## What this site prepares you for
 A GenAI design interview gives you one open question and about 45 minutes. "Design an API that serves a large language model" is a complete prompt. The interviewer watches four things:
