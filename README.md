@@ -89,7 +89,7 @@ python3 tools/shell.py    # template + navigation -> index.html
 | `code/` | The simulations and practice programs. `sick.py`, `swarm.py` and `vectors.py` need `numpy` |
 | `tools/` | Build scripts, navigation, simulators and the page template |
 
-`src/glossary.md` is generated from `tools/terms.py`. A new page also needs a line in `tools/nav.js`.
+`src/glossary.md` is generated from `tools/terms.py`. A new page also needs a line in `tools/nav.js`. Other names for the search stand in `tools/names.py`.
 
 ## About the numbers
 
