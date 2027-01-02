@@ -1,6 +1,6 @@
 # GenAI System Design
 
-Interview-depth system designs for GenAI. All concept pages and all twenty-one designs are ready. Each one is worked through the way a 45-minute interview runs, and the concepts behind it are explained separately, in simple English.
+Interview-depth system designs for GenAI. All concept pages and all twenty-two designs are ready. Each one is worked through the way a 45-minute interview runs, and the concepts behind it are explained separately, in simple English.
 
 **Read it here: https://navdeep-singh-3147.github.io/ai-system-design/**
 
