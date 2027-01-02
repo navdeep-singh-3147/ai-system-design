@@ -2,6 +2,7 @@
 import re,html,json,subprocess,sys,pathlib,markdown,tempfile
 ROOT=pathlib.Path(__file__).resolve().parent.parent;SRC=ROOT/'src';OUT=ROOT/'pages';OUT.mkdir(parents=True,exist_ok=True)
 CACHE=ROOT/'tools/run-cache.json';RC=json.loads(CACHE.read_text()) if CACHE.exists() else {}
+NAVJS=ROOT/'tools/nav.js'
 esc=lambda s:html.escape(s,quote=True)
 def md(t):return markdown.markdown(t,extensions=['tables','sane_lists'])
 def flow(pid,k,cap,body):
@@ -166,6 +167,36 @@ def page(p):
     ms=''.join(f'<span>{esc(x)}</span>' for x in M.get('meta','').split(' ;; ') if x)
     OUT.joinpath(pid+'.html').write_text(f'<header class="ph"><div class="eb">{esc(M["group"])}</div><h1>{esc(M["title"])}</h1><p class="lead">{esc(M["lead"])}</p><div class="meta">{ms}</div></header>\n{h}\n')
     return pid,[html.unescape(re.sub('<[^>]+>','',x)) for x in re.findall(r'<h[23]>(.*?)</h[23]>',h)],set(re.findall(r'href="#([\w-]+)"',h)),len(re.sub('<[^>]+>',' ',h).split())
+GENERIC={'Spot the mistake','Research and sources','Check yourself','Decisions to remember','What goes wrong in production','The question behind this page','What to ask','Live interview','Requirements','The answer in one minute','The question','Which technology, and why','Targets, and what each one decides','Architecture','Edge cases on this path','Special cases on this path','How big is it?','Rolling it out','Failures','How answers differ by level','Follow-up questions','The 45 minutes on this question','Decision log','Your turn: review this design','How do you know that it is good?','How do you know that it works?','One question, start to finish','One task, start to finish'}
+def searchindex():
+    """search.json: [kind, page, name, jump, other names, words in the text]. Kinds: 0 page, 1 section, 2 question, 5 term, 6 section that every page has.
+    Only the words are stored, not the text. A '+' after a word: it is there three times or more."""
+    import names,html as HT,unicodedata
+    from collections import Counter
+    nav=re.findall(r"\['([\w-]+)','((?:[^'\\]|\\.)+)'\]",NAVJS.read_text());ids={i for i,_ in nav}
+    assert not set(names.PAGES)-ids,('names.py: unknown page',set(names.PAGES)-ids)
+    assert not set(names.TERMS)-{t[1] for t in T},('names.py: unknown term',set(names.TERMS)-{t[1] for t in T})
+    norm=lambda s:re.sub(r'[^a-z0-9]+',' ',re.sub('[\u0300-\u036f]','',unicodedata.normalize('NFKD',s.lower())).replace('neighbor','neighbour').replace('behavior','behaviour').replace('τ','tau')).split()
+    stem=lambda w:w[:-1] if len(w)>3 and re.search('[^s]s$',w) else w
+    stop=set('a an and are as at be but by can for from has have if in into is it its no not of on one or so than that the then there they this to two use was what when which with you your'.split())
+    plain=lambda h:re.sub(r'\s+',' ',HT.unescape(re.sub('<[^>]+>','',h))).strip()
+    def words(h,t=''):
+        x=HT.unescape(re.sub('<[^>]+>',' ',re.sub(r'<(script|style)\b.*?</\1>',' ',h,flags=re.S)));skip={stem(w) for w in norm(t)}
+        c=Counter(stem(w) for w in norm(x) if len(w)>1 and not w.isdigit() and w not in stop)
+        return ' '.join(w+('+' if n>2 else '') for w,n in sorted(c.items()) if w not in skip)
+    E=[]
+    for p,t in nav:
+        h=(OUT/(p+'.html')).read_text();h1=plain(re.search(r'<h1[^>]*>(.*?)</h1>',h,re.S)[1]);n=re.match(r'(\d+) · ',t)
+        also=([h1] if norm(h1)!=norm(t) else [])+([f'design {n[1]}'] if n else [])+names.PAGES.get(p,[])
+        qs=re.findall(r'<details class="qa[^"]*"><summary><span>(.*?)</span></summary>(.*?)</details>',h,re.S)
+        parts=re.split(r'(<h[23]\b[^>]*>.*?</h[23]>)',re.sub(r'<details class="qa.*?</details>',' ',h,flags=re.S))
+        E.append([0,p,t,'',also,words(parts[0],t)])
+        for a,c in zip(parts[1::2],parts[2::2]):
+            j=plain(a);s=re.sub(r'^\d+\. ','',j)
+            E.append([6 if s in GENERIC else 1,p,s,j,[],words(c,s)])
+        for q,a in qs:E.append([2,p,plain(q),plain(q),[],words(a,plain(q))])
+    for _,n,x in T:E.append([5,'',n,x,names.TERMS.get(n,[]),''])
+    f=OUT/'search.json';f.write_text(json.dumps({'e':E},ensure_ascii=False,separators=(',',':')));print('search:',len(E),'entries',f.stat().st_size//1024,'KB')
 if __name__=='__main__':
     rows='\n'.join(f'| **{n}** | {x} |' for _,n,x in sorted(T,key=lambda t:t[1].lower()))
     SRC.joinpath('glossary.md').write_text(f'''group: Reference
@@ -180,6 +211,7 @@ lead: The terms that are special to LLM serving and GPU scheduling, each in one 
     heads={};links={}
     for p in sorted(SRC.glob('*.md')):
         a,b,c,w=page(p);heads[a]=b;links[a]=c;print(a,w)
-    OUT.joinpath('heads.json').write_text(json.dumps(heads));CACHE.write_text(json.dumps(RC))
+    CACHE.write_text(json.dumps(RC))
     for a,c in links.items():
         for x in c-set(heads):print('BROKEN LINK',a,'->',x)
+    searchindex()

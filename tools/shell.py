@@ -5,6 +5,10 @@ s=open('template.html').read()
 def sub(a,b,n=1):
     global s
     assert a in s,a[:60];s=s.replace(a,b) if n==0 else s.replace(a,b,n)
+# the search: search.js replaces the simple one of the template
+a=s.index('let HEADS=null,jump=null;');b=s.index('\n',s.index('const land=()=>'));s=s[:a]+open('search.js').read().rstrip()+s[b:]
+sub('placeholder="Search pages and headings" aria-label="Search pages and headings"','placeholder="Search topics and questions" aria-label="Search pages, sections, questions and terms. Shortcut: slash"')
+sub('</head>','<style>#hits mark{background:none;padding:0;color:inherit;font-weight:650}#hits .sx{margin:12px 0 2px;padding:0 10px;font:600 12px var(--ui);color:var(--muted)}#hits .sdef{padding:9px 11px;margin:3px 0;border-radius:8px;background:var(--aW);font:13px/1.5 var(--ui);color:var(--ink)}#hits .sdef b{display:block}#hits a:focus-visible{outline:2px solid var(--bA);outline-offset:-2px}.art .sfl{background:var(--aW);box-shadow:0 0 0 5px var(--aW);border-radius:4px}</style></head>')
 s=re.sub(r'<meta name="claude:search"[^>]*>','<meta name="claude:search" content="A documentation site for GenAI system design interviews, laid out like package docs with a collapsible sidebar. Core concept pages explain token generation, GPU and capacity math, latency, KV cache, batching, prompt caching and streaming. Case studies work through full designs such as an LLM inference API, with capacity math, clickable flowcharts, code that was run, trade-offs and follow-up questions.">',s)
 sub('Statistics and probability docs','GenAI system design docs',0)
 sub('Statistics and probability <span>docs</span>','GenAI system design <span>docs</span>')
@@ -27,8 +31,6 @@ p=INDEX;s=open(p).read()
 a="info.innerHTML=`<b>${esc(n.dataset.t)}</b> · ${esc(n.dataset.d||'')}`"
 assert a in s
 s=s.replace(a,a+";for(const [k,l] of [['w','Why it is here'],['o','Alternative'],['x','What goes wrong']])if(n.dataset[k])info.innerHTML+=`<p><b>${l}.</b> ${esc(n.dataset[k])}</p>`")
-s=s.replace("if(h)h.scrollIntoView()}","if(h){const c=h.closest('.sec');if(c&&h.tagName==='H3'&&!c.classList.contains('open')&&$('art').classList.contains('storyonly'))c.querySelector('.opn').click();h.scrollIntoView()}}",1)
-assert "c.querySelector('.opn')" in s
 s=s.replace("route();\n}\n</script>",'''{const p=document.createElement('div');p.className='tip2';p.hidden=true;p.setAttribute('role','status');document.body.append(p);let c=null;const off=()=>{p.hidden=true;if(c)c.classList.remove('on');c=null};
 document.addEventListener('click',e=>{const t=e.target.closest('.tm');if(!t||t===c){if(!p.contains(e.target))off();return}off();c=t;t.classList.add('on');p.innerHTML='<b></b><span></span>';p.firstChild.textContent=t.dataset.n;p.lastChild.textContent=t.dataset.x;p.hidden=false;const r=t.getBoundingClientRect(),w=p.offsetWidth,h=p.offsetHeight;p.style.left=Math.max(10,Math.min(r.left,document.documentElement.clientWidth-w-10))+'px';p.style.top=(r.bottom+h+12<innerHeight?r.bottom+7:r.top-h-7)+'px'});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')off()});addEventListener('scroll',off,{passive:true});addEventListener('hashchange',off)}
